@@ -1,10 +1,11 @@
--- V76.1 INCENDIA COLOR - by billierxz - MISMA GUI V75 + FIX COLOR NO SE APLICABA
--- FIX 1: vuelve a usar tu guardado V75, no te borra tu color / presets
--- FIX 2: filtro de cuerpo solo para Scream, no bloquea Incendia / Ignite / Bruciare
--- FIX 3: al ejecutar, pinta los fuegos que ya estan en Debris, no solo los nuevos
+-- V77 INCENDIA COLOR - by billierxz - COMPLETA
+-- MISMA GUI V75: COLOR / PRESETS / CREAR / AJUSTES
+-- FIX V77: Fire Circle NO es Part, es animacion FireCircle -> se pinta mientras suena la animacion
+-- FIX V77: TreeFire agregado - pinta plantilla ReplicatedStorage.ClientAssets.Particles.Witches.TreeFire + clones
+-- FIX V76.1: lee tu guardado V75 para no perder tu color / presets, y pinta fuegos que ya estan en Debris
 -- G Color | T Auto | H Brillo | J Particulas | K GUI | X cerrar
 
-getgenv().IncColorVersion = "V76.1"
+getgenv().IncColorVersion = "V77"
 getgenv().IncColorPos = getgenv().IncColorPos or UDim2.new(0.4,0,0.15,0)
 getgenv().IncColorEnabled = getgenv().IncColorEnabled == nil and true or getgenv().IncColorEnabled
 getgenv().IncColorAuto = getgenv().IncColorAuto == nil and true or getgenv().IncColorAuto
@@ -49,12 +50,25 @@ local function attachOrbitLine(parentObj,colorSeq,thickness,baseSpeed) local str
 local function attachTextGradient(textObj,colorSeq,speed) textObj.TextColor3=Color3.fromRGB(255,255,255) local grad=Instance.new("UIGradient") grad.Color=colorSeq grad.Offset=Vector2.new(-1,0) grad.Parent=textObj local e={grad=grad,speed=speed or 0.75,phase=math.random()*math.pi*2} table.insert(shimmerGradients,e) return e end
 local THEMES={ON={main=Color3.fromRGB(0,235,165),sec=Color3.fromRGB(0,155,255),bg=Color3.fromRGB(16,48,42),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(0,255,180)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(0,170,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(0,255,180))})},OFF={main=Color3.fromRGB(255,65,95),sec=Color3.fromRGB(145,45,255),bg=Color3.fromRGB(48,18,28),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,65,95)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(150,50,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,65,95))})},TEST_ON={main=Color3.fromRGB(255,195,45),sec=Color3.fromRGB(255,85,170),bg=Color3.fromRGB(52,36,18),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,215,65)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(255,75,175)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,215,65))})},HIDE_ON={main=Color3.fromRGB(185,110,255),sec=Color3.fromRGB(95,175,255),bg=Color3.fromRGB(36,22,54),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(195,115,255)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(95,180,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(195,115,255))})},SEARCH={main=Color3.fromRGB(120,185,255),sec=Color3.fromRGB(190,110,255),bg=Color3.fromRGB(22,24,34),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(110,190,255)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(205,115,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(110,190,255))})},DOT_ON={main=Color3.fromRGB(255,255,255),sec=Color3.fromRGB(0,235,165),bg=Color3.fromRGB(28,32,44),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,255,255)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(0,235,165)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,255,255))})}}
 
--- V76.1: MISMO ARCHIVO V75 PARA NO PERDER TU COLOR
-local SAVE_FILE = "Billierxz_IncendiaColor_V75.txt"
-local SAVE_CUSTOM = "Billierxz_IncendiaCustom_V75.txt"
+-- V77: guarda en V77, pero si no existe lee tu V75 para no perder nada
+local SAVE_FILE = "Billierxz_IncendiaColor_V77.txt"
+local SAVE_CUSTOM = "Billierxz_IncendiaCustom_V77.txt"
+local SAVE_FILE_OLD = "Billierxz_IncendiaColor_V75.txt"
+local SAVE_CUSTOM_OLD = "Billierxz_IncendiaCustom_V75.txt"
 local function saveColor() pcall(function() if writefile then writefile(SAVE_FILE, HttpService:JSONEncode({r=getgenv().IncColorR,g=getgenv().IncColorG,b=getgenv().IncColorB,name=getgenv().IncColorPresetName,mode=getgenv().IncColorPresetMode,pride=getgenv().IncColorPrideColors,rainbow=getgenv().IncColorRainbow,particles=getgenv().IncColorParticles,glow=getgenv().IncColorGlow,brillo=getgenv().IncColorBrillo,enabled=getgenv().IncColorEnabled,auto=getgenv().IncColorAuto})) end end) end
 local function saveCustom() pcall(function() if writefile then writefile(SAVE_CUSTOM, HttpService:JSONEncode(getgenv().IncCustomPresets)) end end) end
-local function loadColor() pcall(function() if readfile and isfile and isfile(SAVE_FILE) then local d=HttpService:JSONDecode(readfile(SAVE_FILE)) if d.r then getgenv().IncColorR=d.r end if d.g then getgenv().IncColorG=d.g end if d.b then getgenv().IncColorB=d.b end if d.name then getgenv().IncColorPresetName=d.name end if d.mode then getgenv().IncColorPresetMode=d.mode end if d.pride then getgenv().IncColorPrideColors=d.pride end if d.rainbow~=nil then getgenv().IncColorRainbow=d.rainbow end if d.particles~=nil then getgenv().IncColorParticles=d.particles end if d.glow~=nil then getgenv().IncColorGlow=d.glow end if d.brillo~=nil then getgenv().IncColorBrillo=d.brillo end end end) pcall(function() if readfile and isfile and isfile(SAVE_CUSTOM) then local d=HttpService:JSONDecode(readfile(SAVE_CUSTOM)) if type(d)=="table" then getgenv().IncCustomPresets=d end end end) end
+local function loadColor()
+    pcall(function()
+        local fileToRead = nil
+        if readfile and isfile then if isfile(SAVE_FILE) then fileToRead = SAVE_FILE elseif isfile(SAVE_FILE_OLD) then fileToRead = SAVE_FILE_OLD end end
+        if fileToRead then local d=HttpService:JSONDecode(readfile(fileToRead)) if d.r then getgenv().IncColorR=d.r end if d.g then getgenv().IncColorG=d.g end if d.b then getgenv().IncColorB=d.b end if d.name then getgenv().IncColorPresetName=d.name end if d.mode then getgenv().IncColorPresetMode=d.mode end if d.pride then getgenv().IncColorPrideColors=d.pride end if d.rainbow~=nil then getgenv().IncColorRainbow=d.rainbow end if d.particles~=nil then getgenv().IncColorParticles=d.particles end if d.glow~=nil then getgenv().IncColorGlow=d.glow end if d.brillo~=nil then getgenv().IncColorBrillo=d.brillo end end
+    end)
+    pcall(function()
+        local fileToRead = nil
+        if readfile and isfile then if isfile(SAVE_CUSTOM) then fileToRead = SAVE_CUSTOM elseif isfile(SAVE_CUSTOM_OLD) then fileToRead = SAVE_CUSTOM_OLD end end
+        if fileToRead then local d=HttpService:JSONDecode(readfile(fileToRead)) if type(d)=="table" then getgenv().IncCustomPresets=d end end
+    end)
+end
 loadColor()
 local function getCurrentColor() return Color3.fromRGB(math.clamp(getgenv().IncColorR,0,255),math.clamp(getgenv().IncColorG,0,255),math.clamp(getgenv().IncColorB,0,255)) end
 
@@ -113,7 +127,6 @@ local function isBlacklistedInst(inst)
     if ok and full then local lf = full:lower() if lf:find("scream") or lf:find("flicker") or lf:find("map.lamps") or lf:find("lamps") then return true end end
     return false
 end
--- Solo para detectar Scream: si es Ragdoll / cuerpo entero, no es fuego
 local function isRagdollOrBody(inst)
     local cur = inst
     for i=1,8 do
@@ -130,18 +143,18 @@ local function isFireAncestor(inst)
         if not cur then return false end
         local n = cur.Name:lower()
         if n:find("scream") or n:find("flicker") or n:find("lamp") then return false end
-        if n:find("fire") or n:find("incendia") or n:find("bruciare") or n:find("ignite") or n:find("circle") or n:find("flame") or n:find("phasmatos") then return true end
+        if n:find("fire") or n:find("incendia") or n:find("bruciare") or n:find("ignite") or n:find("circle") or n:find("flame") or n:find("phasmatos") or n:find("treefire") then return true end
         cur = cur.Parent
     end
     return false
 end
--- V76.1: VUELVE A SER COMO V75, sin bloquear fuegos por estar en personaje
 local function isEffectInst(inst)
     if not inst then return false end
     if isBlacklistedInst(inst) then return false end
     if isRagdollOrBody(inst) then return false end
     local n = inst.Name:lower()
     if n=="flame_att" or n=="firefloor" then return true end
+    if n=="treefire" or n:find("treefire") then return true end
     if n:find("fire circle") or n:find("firecircle") or n=="circle" or n=="ring" or n:find("incendia") or n:find("phasmatos") or n:find("bruciare") or n:find("ignite") or n:find("faciendo ignis") or n:find("supe terram") then return true end
     if n=="fire" or n=="flame" or n=="burn" then return true end
     if n=="explosion" or n=="shockwave" or n=="blast" or n=="shock" or n=="burst" or n=="boom" or n=="smoke" or n=="sparks" or n=="ember" or n=="fireball" then return true end
@@ -204,10 +217,10 @@ local function paintEffect(root)
     tryPaint(root)
     local desc = root:GetDescendants()
     local count = 0
-    for _,d in ipairs(desc) do count = count + 1 if count > 40 then break end tryPaint(d) end
+    for _,d in ipairs(desc) do count = count + 1 if count > 60 then break end tryPaint(d) end
 end
 local function repaintKnown() if not getgenv().IncColorEnabled then return end local now=tick() if now-lastPaintTime<1 then pendingPaint=true return end lastPaintTime=now pendingPaint=false for _,root in ipairs(activeRoots) do if root and root.Parent and not isBlacklistedInst(root) then pcall(function() paintEffect(root) end) end end for i=#activeRoots,1,-1 do if not activeRoots[i] or not activeRoots[i].Parent then table.remove(activeRoots,i) end end end
-local function registerRoot(inst) if isBlacklistedInst(inst) then return end for _,r in ipairs(activeRoots) do if r==inst then return end end table.insert(activeRoots,inst) if #activeRoots>15 then table.remove(activeRoots,1) end end
+local function registerRoot(inst) if isBlacklistedInst(inst) then return end for _,r in ipairs(activeRoots) do if r==inst then return end end table.insert(activeRoots,inst) if #activeRoots>20 then table.remove(activeRoots,1) end end
 local function paintNearPoint(pos, radius)
     if not pos then return end radius = radius or 30
     local g=workspace:FindFirstChild("Game") local debris=g and g:FindFirstChild("Debris") if not debris then return end
@@ -218,7 +231,15 @@ local function paintNearPoint(pos, radius)
         if pp and (pp-pos).Magnitude<=radius then if isEffectInst(d) then registerRoot(d) paintEffect(d) end end
     end
 end
--- V76.1: Fire Circle por Value + Debris respaldo
+local function paintTreeFireTemplate()
+    pcall(function()
+        local ca = ReplicatedStorage:FindFirstChild("ClientAssets")
+        local parts = ca and ca:FindFirstChild("Particles")
+        local witches = parts and parts:FindFirstChild("Witches")
+        local tree = witches and witches:FindFirstChild("TreeFire")
+        if tree then paintEffect(tree) end
+    end)
+end
 local function paintFireCircleValue(charModel)
     if not charModel then return false end
     local col = getCurrentColor()
@@ -232,34 +253,71 @@ local function paintFireCircleValue(charModel)
     end
     return found
 end
+-- V77: Fire Circle NO es Part, es animacion. Se pinta mientras suena.
 local function paintFireCircleOnce(charModel)
     if not charModel then return false end
-    local byValue = paintFireCircleValue(charModel)
-    local hrp = charModel:FindFirstChild("HumanoidRootPart") if not hrp then return byValue end
-    local pos = hrp.Position
-    local g=workspace:FindFirstChild("Game") local debris=g and g:FindFirstChild("Debris") if not debris then return byValue end
-    local found = byValue
-    for _,d in ipairs(debris:GetChildren()) do
-        if isBlacklistedInst(d) then continue end
-        local ln=d.Name:lower()
-        local isCircle = ln:find("circle") or ln:find("firecircle") or ln=="ring" or ln:find("fire circle")
-        if isCircle then
-            local pp=nil
-            if d:IsA("BasePart") then pp=d.Position elseif d:IsA("Attachment") then pp=d.WorldPosition elseif d:IsA("Model") then local p=d:FindFirstChildWhichIsA("BasePart",true) if p then pp=p.Position end end
-            if pp and (pp-pos).Magnitude<=22 then registerRoot(d) paintEffect(d) found=true end
+    paintTreeFireTemplate()
+    paintFireCircleValue(charModel)
+    local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors
+    local flagSeq = isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil
+    task.spawn(function()
+        local endTick = tick() + 5
+        while tick() < endTick do
+            if getgenv().IncColorClosed then break end
+            if not charModel or not charModel.Parent then break end
+            if not getgenv().IncColorEnabled then break end
+            for _, d in ipairs(charModel:GetDescendants()) do
+                if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") or d:IsA("PointLight") then
+                    if not isBlacklistedInst(d) and not isRagdollOrBody(d) then
+                        paintInstance(d, getCurrentColor(), flagSeq, isPride and true or false)
+                    end
+                end
+            end
+            local g = workspace:FindFirstChild("Game")
+            local debris = g and g:FindFirstChild("Debris")
+            if debris then
+                for _, d in ipairs(debris:GetChildren()) do
+                    if d.Name == "TreeFire" or d.Name:lower():find("treefire") or d.Name:lower():find("fire circle") then
+                        if not isBlacklistedInst(d) then registerRoot(d) paintEffect(d) end
+                    end
+                end
+            end
+            task.wait(0.15)
         end
-        if d:IsA("ParticleEmitter") or d:IsA("Attachment") then
-            local pp=nil
-            if d:IsA("Attachment") then pp=d.WorldPosition elseif d.Parent and d.Parent:IsA("BasePart") then pp=d.Parent.Position end
-            if pp and (pp-pos).Magnitude<=10 and isFireAncestor(d) then paintInstance(d, getCurrentColor(), getgenv().IncColorPresetMode=="pride" and makeFlagSequence(getgenv().IncColorPrideColors) or nil, getgenv().IncColorPresetMode=="pride") found=true end
+    end)
+    -- Respaldo: Circle / Ring en Debris cerca de ti
+    local hrp = charModel:FindFirstChild("HumanoidRootPart")
+    if hrp then
+        local pos = hrp.Position
+        local g=workspace:FindFirstChild("Game") local debris=g and g:FindFirstChild("Debris")
+        if debris then
+            for _,d in ipairs(debris:GetChildren()) do
+                if isBlacklistedInst(d) then continue end
+                local ln=d.Name:lower()
+                local isCircle = ln:find("circle") or ln:find("firecircle") or ln=="ring" or ln:find("fire circle")
+                if isCircle then
+                    local pp=nil
+                    if d:IsA("BasePart") then pp=d.Position elseif d:IsA("Attachment") then pp=d.WorldPosition elseif d:IsA("Model") then local p=d:FindFirstChildWhichIsA("BasePart",true) if p then pp=p.Position end end
+                    if pp and (pp-pos).Magnitude<=22 then registerRoot(d) paintEffect(d) end
+                end
+            end
         end
     end
-    return found
+    return true
 end
 local function searchAndPaintEffect(effectName,charArg,targetArg,cframeArg)
     if effectName=="Fire Circle" and charArg and typeof(charArg)=="Instance" then
-        local found = paintFireCircleOnce(charArg)
-        if not found then task.delay(0.35, function() if charArg and charArg.Parent then paintFireCircleOnce(charArg) end end) task.delay(0.8, function() if charArg and charArg.Parent then paintFireCircleOnce(charArg) end end) end
+        paintFireCircleOnce(charArg)
+        task.delay(0.8, function() if charArg and charArg.Parent then paintFireCircleOnce(charArg) end end)
+        return
+    end
+    if effectName=="TreeFire" then
+        paintTreeFireTemplate()
+        local function scan(container) if not container then return end for _,d in ipairs(container:GetChildren()) do if isEffectInst(d) and (d:IsA("Model") or d:IsA("BasePart") or d:IsA("Folder") or d:IsA("Attachment") or d:IsA("Explosion")) then registerRoot(d) paintEffect(d) end end end
+        local g=workspace:FindFirstChild("Game")
+        if g then if g:FindFirstChild("Debris") then scan(g.Debris) end end
+        if charArg and typeof(charArg)=="Instance" then scan(charArg) end
+        if targetArg and typeof(targetArg)=="Instance" then scan(targetArg) end
         return
     end
     local function scan(container) if not container then return end for _,d in ipairs(container:GetChildren()) do if isEffectInst(d) and (d:IsA("Model") or d:IsA("BasePart") or d:IsA("Folder") or d:IsA("Attachment") or d:IsA("Explosion")) then registerRoot(d) paintEffect(d) end end end
@@ -268,22 +326,25 @@ local function searchAndPaintEffect(effectName,charArg,targetArg,cframeArg)
     if charArg and typeof(charArg)=="Instance" then scan(charArg) end
     if targetArg and typeof(targetArg)=="Instance" then scan(targetArg) end
     if cframeArg and typeof(cframeArg)=="CFrame" then table.insert(bruciareZones, {pos=cframeArg.Position, untilTick=tick()+3}) paintNearPoint(cframeArg.Position, 30) task.delay(0.9, function() paintNearPoint(cframeArg.Position, 32) end) end
-    local debris=g and g:FindFirstChild("Debris") if debris then for _,d in ipairs(debris:GetChildren()) do if d.Name=="FireFloor" or d.Name=="Flame_Att" then registerRoot(d) paintEffect(d) end end end
+    local debris=g and g:FindFirstChild("Debris") if debris then for _,d in ipairs(debris:GetChildren()) do if d.Name=="FireFloor" or d.Name=="Flame_Att" or d.Name=="TreeFire" then registerRoot(d) paintEffect(d) end end end
 end
 local function onEffects(...)
     local args={...} local name=args[1] if type(name)~="string" then return end
     if BLACKLIST_EVENTS[name] then return end
     if string.lower(name):find("scream") then return end
     if string.lower(name):find("flicker") then return end
-    if name=="IncendiaOnEquip" or name=="Fire Circle" or name=="Incendia" or name=="Ignite" or name=="Phasmatos Incendia" or name=="Bruciare Supe Terram Faciendo Ignis ga Praemium" then
+    if name=="IncendiaOnEquip" or name=="Fire Circle" or name=="TreeFire" or name=="Incendia" or name=="Ignite" or name=="Phasmatos Incendia" or name=="Bruciare Supe Terram Faciendo Ignis ga Praemium" then
         if args[3]=="End" or args[2]=="End" then return end
         local charArg=args[3] local targetArg=nil local cframeArg=nil
         if name=="Ignite" then charArg=args[2] targetArg=args[3]
         elseif name=="Bruciare Supe Terram Faciendo Ignis ga Praemium" then charArg=args[3] cframeArg=args[4]
         elseif name=="Incendia" then charArg=args[3] targetArg=args[4]
         elseif name=="Phasmatos Incendia" then charArg=args[3] cframeArg=args[4]
-        elseif name=="Fire Circle" then charArg=args[3] end
-        if name=="Fire Circle" then task.delay(0.05,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end) else task.delay(0.08,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end) task.delay(0.5,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end) end
+        elseif name=="Fire Circle" then charArg=args[3]
+        elseif name=="TreeFire" then charArg=args[3] targetArg=args[4] end
+        if name=="Fire Circle" then task.delay(0.05,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
+        elseif name=="TreeFire" then task.delay(0.05,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end) task.delay(0.5,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
+        else task.delay(0.08,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end) task.delay(0.5,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end) end
         return
     end
 end
@@ -292,9 +353,9 @@ pcall(function() local g=workspace:FindFirstChild("Game") local debris=g and g:F
 pcall(function() local g=workspace:FindFirstChild("Game") local chars=g and g:FindFirstChild("Characters") if chars then getgenv().IncColorDescConn2=chars.DescendantAdded:Connect(function(inst) if not getgenv().IncColorEnabled or not getgenv().IncColorAuto then return end if isBlacklistedInst(inst) then return end if isRagdollOrBody(inst) then return end if not isFireAncestor(inst) then return end if inst:IsA("ParticleEmitter") then task.delay(0.05,function() if isBlacklistedInst(inst) then return end if isRagdollOrBody(inst) then return end local isPride=getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors if isPride then paintInstance(inst,getCurrentColor(),makeFlagSequence(getgenv().IncColorPrideColors),true) else paintInstance(inst,getCurrentColor(),nil,false) end end) end end) end end)
 getgenv().IncColorExplosionThread=task.spawn(function() while true do task.wait(1) if getgenv().IncColorClosed then break end for i=#bruciareZones,1,-1 do if tick()>bruciareZones[i].untilTick then table.remove(bruciareZones,i) end end for i=#fireCircleZones,1,-1 do if tick()>fireCircleZones[i].untilTick then table.remove(fireCircleZones,i) end end end end)
 getgenv().IncColorRainbowThread=task.spawn(function() while true do task.wait(0.12) if getgenv().IncColorClosed then break end if getgenv().IncColorRainbow and getgenv().IncColorEnabled and getgenv().IncColorPresetMode=="single" then local h=(tick()%5)/5 local c=Color3.fromHSV(h,1,1) getgenv().IncColorR=math.floor(c.R*255) getgenv().IncColorG=math.floor(c.G*255) getgenv().IncColorB=math.floor(c.B*255) table.clear(paintedCache) repaintKnown() if previewFrame then previewFrame.BackgroundColor3=c end end end end)
--- V76.1 FIX: pintar lo que ya esta en Debris al ejecutar, no esperar a que tires otro fuego
 task.delay(0.5, function()
     if getgenv().IncColorClosed then return end
+    paintTreeFireTemplate()
     local g=workspace:FindFirstChild("Game") local debris=g and g:FindFirstChild("Debris")
     if debris then for _,d in ipairs(debris:GetChildren()) do if isEffectInst(d) then registerRoot(d) paintEffect(d) end end end
 end)
@@ -438,7 +499,7 @@ local function createGui()
     glowBtn=Instance.new("TextButton") glowBtn.Position=UDim2.new(0,12,0,74) glowBtn.Size=UDim2.new(1,-24,0,28) glowBtn.BackgroundColor3=Color3.fromRGB(22,24,34) glowBtn.Text="LIGHT: ON" glowBtn.Font=Enum.Font.GothamBold glowBtn.TextSize=10 glowBtn.AutoButtonColor=false glowBtn.Parent=bodyAjustes Instance.new("UICorner",glowBtn).CornerRadius=UDim.new(0,6) glowOrbit=attachOrbitLine(glowBtn,THEMES.SEARCH.seq,1.35,180) glowTextGrad=attachTextGradient(glowBtn,THEMES.SEARCH.seq,0.7) glowBar=Instance.new("Frame") glowBar.AnchorPoint=Vector2.new(0.5,1) glowBar.Position=UDim2.new(0.5,0,1,-2) glowBar.Size=UDim2.new(0,0,0,2) glowBar.BackgroundColor3=THEMES.ON.main glowBar.BorderSizePixel=0 glowBar.Parent=glowBtn Instance.new("UICorner",glowBar).CornerRadius=UDim.new(1,0)
     glowBtn.MouseButton1Click:Connect(function() getgenv().IncColorGlow=not getgenv().IncColorGlow saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(THEMES.ON.main) updateSelectedPreview() end)
     local info=Instance.new("TextLabel") info.Position=UDim2.new(0,12,0,108) info.Size=UDim2.new(1,-24,0,52) info.BackgroundTransparency=1 info.Text="BRILLO = Neon / mate\nPARTICULAS = chispas / Beam / Trail\nLIGHT = luz que alumbra el piso" info.Font=Enum.Font.Code info.TextSize=9 info.TextColor3=Color3.fromRGB(155,165,190) info.TextXAlignment=Enum.TextXAlignment.Left info.TextYAlignment=Enum.TextYAlignment.Top info.Parent=bodyAjustes
-    local info2=Instance.new("TextLabel") info2.Position=UDim2.new(0,12,0,162) info2.Size=UDim2.new(1,-24,0,14) info2.BackgroundTransparency=1 info2.Text="Guardado: "..getgenv().IncColorPresetName.." • V76.1" info2.Font=Enum.Font.Code info2.TextSize=9 info2.TextColor3=Color3.fromRGB(0,255,170) info2.TextXAlignment=Enum.TextXAlignment.Left info2.Parent=bodyAjustes
+    local info2=Instance.new("TextLabel") info2.Position=UDim2.new(0,12,0,162) info2.Size=UDim2.new(1,-24,0,14) info2.BackgroundTransparency=1 info2.Text="Guardado: "..getgenv().IncColorPresetName.." • V77" info2.Font=Enum.Font.Code info2.TextSize=9 info2.TextColor3=Color3.fromRGB(0,255,170) info2.TextXAlignment=Enum.TextXAlignment.Left info2.Parent=bodyAjustes
     btnMin.MouseButton1Click:Connect(function() getgenv().IncColorMin=not getgenv().IncColorMin if getgenv().IncColorMin then btnMin.Text="+" bodyColor.Visible=false bodyPresets.Visible=false bodyAjustes.Visible=false bodyCrear.Visible=false tabHolder.Visible=false headerBottomFill.Visible=false headerDivider.Visible=false tweenObj(main,TweenInfo.new(0.25,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=UDim2.new(0,360,0,32)}) else btnMin.Text="-" headerBottomFill.Visible=true headerDivider.Visible=true tabHolder.Visible=true tweenObj(main,TweenInfo.new(0.28,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Size=UDim2.new(0,360,0,310)}) task.delay(0.08,function() if not getgenv().IncColorMin then refreshVisualState() end end) end end)
     btnX.MouseButton1Click:Connect(function() getgenv().IncColorClosed=true saveColor() saveCustom() if getgenv().IncColorRenderConn then getgenv().IncColorRenderConn:Disconnect() end if getgenv().IncColorInputConn then getgenv().IncColorInputConn:Disconnect() end if getgenv().IncColorDescConn then getgenv().IncColorDescConn:Disconnect() end if getgenv().IncColorDescConn2 then getgenv().IncColorDescConn2:Disconnect() end if getgenv().IncColorEffectsConn then getgenv().IncColorEffectsConn:Disconnect() end if getgenv().IncColorWatch then task.cancel(getgenv().IncColorWatch) end if getgenv().IncColorRainbowThread then task.cancel(getgenv().IncColorRainbowThread) end if getgenv().IncColorExplosionThread then task.cancel(getgenv().IncColorExplosionThread) end gui:Destroy() end)
     getgenv().IncColorInputConn=UIS.InputBegan:Connect(function(i,gameProcessed) if hexBox and hexBox:IsFocused() then return end if rBox and rBox:IsFocused() then return end if gBox and gBox:IsFocused() then return end if bBox and bBox:IsFocused() then return end if createNameBox and createNameBox:IsFocused() then return end if gameProcessed then return end if i.KeyCode==Enum.KeyCode.G then getgenv().IncColorEnabled=not getgenv().IncColorEnabled saveColor() table.clear(paintedCache) if getgenv().IncColorEnabled then repaintKnown() end refreshVisualState() triggerActionPulse() elseif i.KeyCode==Enum.KeyCode.T then getgenv().IncColorAuto=not getgenv().IncColorAuto saveColor() refreshVisualState() triggerActionPulse(getgenv().IncColorAuto and THEMES.TEST_ON.main or THEMES.SEARCH.main) elseif i.KeyCode==Enum.KeyCode.H then getgenv().IncColorBrillo=not getgenv().IncColorBrillo saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(getgenv().IncColorBrillo and THEMES.HIDE_ON.main or THEMES.SEARCH.main) elseif i.KeyCode==Enum.KeyCode.J then getgenv().IncColorParticles=not getgenv().IncColorParticles saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(THEMES.DOT_ON.main) elseif i.KeyCode==Enum.KeyCode.K then if main.Visible then local hideT=tweenObj(uiScale,TweenInfo.new(0.16,Enum.EasingStyle.Quad),{Scale=0.85}) hideT.Completed:Connect(function() if uiScale.Scale<=0.86 then main.Visible=false end end) else main.Visible=true uiScale.Scale=0.85 tweenObj(uiScale,TweenInfo.new(0.22,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}) end end end)
