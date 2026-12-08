@@ -1,11 +1,11 @@
--- V78.3 INCENDIA COLOR - by billierxz - FIX FIRE CIRCLE RITUALS + NEW SPELLS + HEX
+-- V78.4 INCENDIA COLOR - by billierxz - FIX FIRE CIRCLE RITUALS + NEW SPELLS + HEX
 -- FIX: Scream/HollowScream/Flicker/Cursed/Windbeams/WeaponShop se bloquean SOLO por nombre EXACTO
--- FIX: Fire Circle detectado en Workspace.Game.Rituals
--- FIX LAG: Eliminado el escaneo masivo que causaba tirones severos.
+-- FIX: Fire Circle detectado en Workspace.Game.Rituals (Limites de partes removido para pintarlo completo)
+-- FIX: FireAttack y Explosiones de Telekinesis agregados.
 -- ADD: Soporte para DetereSeDeforum, FumeeChaleurVicieux, FireAttack
 -- ADD: Soporte para agregar colores HEX en CREAR
 
-getgenv().IncColorVersion = "V78.3"
+getgenv().IncColorVersion = "V78.4"
 getgenv().IncColorPos = getgenv().IncColorPos or UDim2.new(0.4,0,0.15,0)
 getgenv().IncColorEnabled = getgenv().IncColorEnabled == nil and true or getgenv().IncColorEnabled
 getgenv().IncColorAuto = getgenv().IncColorAuto == nil and true or getgenv().IncColorAuto
@@ -34,6 +34,7 @@ if getgenv().IncColorDescConn2 then getgenv().IncColorDescConn2:Disconnect() end
 if getgenv().IncColorDescConn3 then getgenv().IncColorDescConn3:Disconnect() end
 if getgenv().IncColorWatch then task.cancel(getgenv().IncColorWatch) end
 if getgenv().IncColorEffectsConn then getgenv().IncColorEffectsConn:Disconnect() end
+if getgenv().IncColorTeleConn then getgenv().IncColorTeleConn:Disconnect() end
 if getgenv().IncColorRainbowThread then task.cancel(getgenv().IncColorRainbowThread) end
 if getgenv().IncColorExplosionThread then task.cancel(getgenv().IncColorExplosionThread) end
 
@@ -187,7 +188,8 @@ local function paintEffect(root)
     end
     doInst(root)
     local desc = root:GetDescendants()
-    for i=1, math.min(#desc, 40) do doInst(desc[i]) end
+    -- FIX: Removido el límite de 40 para que Fire Circle se pinte por completo
+    for i=1, #desc do doInst(desc[i]) end
 end
 
 local function repaintKnown()
@@ -264,6 +266,23 @@ local function onEffects(...)
 end
 pcall(function() local net=ReplicatedStorage:FindFirstChild("Network") local eff=net and net:FindFirstChild("Effects") if eff then getgenv().IncColorEffectsConn=eff.OnClientEvent:Connect(onEffects) end end)
 pcall(function() local net=ReplicatedStorage:FindFirstChild("Scene") local pl=net and net:FindFirstChild("Player") local eff=pl and pl:FindFirstChild("Effects") if eff then eff.OnClientEvent:Connect(onEffects) end end)
+
+-- FIX: Evento de Telekinesis añadido para pintar los impactos y explosiones de FireAttack
+pcall(function() 
+    local net = ReplicatedStorage:FindFirstChild("Network") 
+    local tele = net and net:FindFirstChild("Telekinesis") 
+    if tele then 
+        getgenv().IncColorTeleConn = tele.OnClientEvent:Connect(function(...)
+            local args = {...}
+            if args[1] == "Impact" and args[7] == "Explode" then
+                local cframeArg = args[3]
+                if cframeArg and typeof(cframeArg) == "CFrame" then
+                    table.insert(bruciareZones, {pos = cframeArg.Position, untilTick = tick() + 3})
+                end
+            end
+        end) 
+    end 
+end)
 
 pcall(function() local g=workspace:FindFirstChild("Game") local debris=g and g:FindFirstChild("Debris") if debris then getgenv().IncColorDescConn=debris.DescendantAdded:Connect(function(inst)
     if not getgenv().IncColorEnabled or not getgenv().IncColorAuto then return end
@@ -515,9 +534,9 @@ local function createGui()
     rainbowBtn.MouseButton1Click:Connect(function() getgenv().IncColorRainbow=not getgenv().IncColorRainbow if getgenv().IncColorRainbow then getgenv().IncColorPresetMode="single" getgenv().IncColorPresetName="Arcoiris" end saveColor() refreshVisualState() triggerActionPulse(THEMES.ON.main) updateSelectedPreview() end)
     glowBtn=Instance.new("TextButton") glowBtn.Position=UDim2.new(0,12,0,74) glowBtn.Size=UDim2.new(1,-24,0,28) glowBtn.BackgroundColor3=Color3.fromRGB(22,24,34) glowBtn.Text="LIGHT: ON" glowBtn.Font=Enum.Font.GothamBold glowBtn.TextSize=10 glowBtn.AutoButtonColor=false glowBtn.Parent=bodyAjustes Instance.new("UICorner",glowBtn).CornerRadius=UDim.new(0,6) glowOrbit=attachOrbitLine(glowBtn,THEMES.SEARCH.seq,1.35,180) glowTextGrad=attachTextGradient(glowBtn,THEMES.SEARCH.seq,0.7) glowBar=Instance.new("Frame") glowBar.AnchorPoint=Vector2.new(0.5,1) glowBar.Position=UDim2.new(0.5,0,1,-2) glowBar.Size=UDim2.new(0,0,0,2) glowBar.BackgroundColor3=THEMES.ON.main glowBar.BorderSizePixel=0 glowBar.Parent=glowBtn Instance.new("UICorner",glowBar).CornerRadius=UDim.new(1,0)
     glowBtn.MouseButton1Click:Connect(function() getgenv().IncColorGlow=not getgenv().IncColorGlow saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(THEMES.ON.main) updateSelectedPreview() end)
-    local info2=Instance.new("TextLabel") info2.Position=UDim2.new(0,12,0,108) info2.Size=UDim2.new(1,-24,0,14) info2.BackgroundTransparency=1 info2.Text="Guardado: "..getgenv().IncColorPresetName.." • V78.3" info2.Font=Enum.Font.Code info2.TextSize=9 info2.TextColor3=Color3.fromRGB(0,255,170) info2.TextXAlignment=Enum.TextXAlignment.Left info2.Parent=bodyAjustes
+    local info2=Instance.new("TextLabel") info2.Position=UDim2.new(0,12,0,108) info2.Size=UDim2.new(1,-24,0,14) info2.BackgroundTransparency=1 info2.Text="Guardado: "..getgenv().IncColorPresetName.." • V78.4" info2.Font=Enum.Font.Code info2.TextSize=9 info2.TextColor3=Color3.fromRGB(0,255,170) info2.TextXAlignment=Enum.TextXAlignment.Left info2.Parent=bodyAjustes
     btnMin.MouseButton1Click:Connect(function() getgenv().IncColorMin=not getgenv().IncColorMin if getgenv().IncColorMin then btnMin.Text="+" bodyColor.Visible=false bodyPresets.Visible=false bodyAjustes.Visible=false bodyCrear.Visible=false tabHolder.Visible=false headerBottomFill.Visible=false headerDivider.Visible=false tweenObj(main,TweenInfo.new(0.25,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=UDim2.new(0,360,0,32)}) else btnMin.Text="-" headerBottomFill.Visible=true headerDivider.Visible=true tabHolder.Visible=true tweenObj(main,TweenInfo.new(0.28,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Size=UDim2.new(0,360,0,310)}) task.delay(0.08,function() if not getgenv().IncColorMin then refreshVisualState() end end) end end)
-    btnX.MouseButton1Click:Connect(function() getgenv().IncColorClosed=true saveColor() saveCustom() if getgenv().IncColorRenderConn then getgenv().IncColorRenderConn:Disconnect() end if getgenv().IncColorInputConn then getgenv().IncColorInputConn:Disconnect() end if getgenv().IncColorDescConn then getgenv().IncColorDescConn:Disconnect() end if getgenv().IncColorDescConn2 then getgenv().IncColorDescConn2:Disconnect() end if getgenv().IncColorDescConn3 then getgenv().IncColorDescConn3:Disconnect() end if getgenv().IncColorEffectsConn then getgenv().IncColorEffectsConn:Disconnect() end if getgenv().IncColorWatch then task.cancel(getgenv().IncColorWatch) end if getgenv().IncColorRainbowThread then task.cancel(getgenv().IncColorRainbowThread) end if getgenv().IncColorExplosionThread then task.cancel(getgenv().IncColorExplosionThread) end gui:Destroy() end)
+    btnX.MouseButton1Click:Connect(function() getgenv().IncColorClosed=true saveColor() saveCustom() if getgenv().IncColorRenderConn then getgenv().IncColorRenderConn:Disconnect() end if getgenv().IncColorInputConn then getgenv().IncColorInputConn:Disconnect() end if getgenv().IncColorDescConn then getgenv().IncColorDescConn:Disconnect() end if getgenv().IncColorDescConn2 then getgenv().IncColorDescConn2:Disconnect() end if getgenv().IncColorDescConn3 then getgenv().IncColorDescConn3:Disconnect() end if getgenv().IncColorEffectsConn then getgenv().IncColorEffectsConn:Disconnect() end if getgenv().IncColorTeleConn then getgenv().IncColorTeleConn:Disconnect() end if getgenv().IncColorWatch then task.cancel(getgenv().IncColorWatch) end if getgenv().IncColorRainbowThread then task.cancel(getgenv().IncColorRainbowThread) end if getgenv().IncColorExplosionThread then task.cancel(getgenv().IncColorExplosionThread) end gui:Destroy() end)
     getgenv().IncColorInputConn=UIS.InputBegan:Connect(function(i,gameProcessed) if hexBox and hexBox:IsFocused() then return end if rBox and rBox:IsFocused() then return end if gBox and gBox:IsFocused() then return end if bBox and bBox:IsFocused() then return end if createNameBox and createNameBox:IsFocused() then return end if gameProcessed then return end if i.KeyCode==Enum.KeyCode.G then getgenv().IncColorEnabled=not getgenv().IncColorEnabled saveColor() table.clear(paintedCache) if getgenv().IncColorEnabled then repaintKnown() end refreshVisualState() triggerActionPulse() elseif i.KeyCode==Enum.KeyCode.T then getgenv().IncColorAuto=not getgenv().IncColorAuto saveColor() refreshVisualState() triggerActionPulse(getgenv().IncColorAuto and THEMES.TEST_ON.main or THEMES.SEARCH.main) elseif i.KeyCode==Enum.KeyCode.H then getgenv().IncColorBrillo=not getgenv().IncColorBrillo saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(getgenv().IncColorBrillo and THEMES.HIDE_ON.main or THEMES.SEARCH.main) elseif i.KeyCode==Enum.KeyCode.J then getgenv().IncColorParticles=not getgenv().IncColorParticles saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(THEMES.DOT_ON.main) elseif i.KeyCode==Enum.KeyCode.K then if main.Visible then local hideT=tweenObj(uiScale,TweenInfo.new(0.16,Enum.EasingStyle.Quad),{Scale=0.85}) hideT.Completed:Connect(function() if uiScale.Scale<=0.86 then main.Visible=false end end) else main.Visible=true uiScale.Scale=0.85 tweenObj(uiScale,TweenInfo.new(0.22,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}) end end end)
     refreshVisualState() updateSelectedPreview() return gui
 end
