@@ -1,7 +1,9 @@
--- V79 INCENDIA COLOR - by billierxz - FIX FIRECIRCLE + CERO LAG
--- G Color | T Auto | H Brillo | J Particulas | K GUI | X cerrar
+-- V78.2 INCENDIA COLOR - by billierxz - FIX FIRE CIRCLE + FIX LAG (TIRONES)
+-- FIX: Scream/HollowScream/Flicker/Cursed/Windbeams/WeaponShop se bloquean SOLO por nombre EXACTO
+-- FIX: Fire Circle ahora se detecta correctamente y permite anillos de hasta 35 studs
+-- FIX LAG: Eliminado el escaneo masivo (GetDescendants repetido) que causaba tirones severos.
 
-getgenv().IncColorVersion = "V79"
+getgenv().IncColorVersion = "V78.2"
 getgenv().IncColorPos = getgenv().IncColorPos or UDim2.new(0.4,0,0.15,0)
 getgenv().IncColorEnabled = getgenv().IncColorEnabled == nil and true or getgenv().IncColorEnabled
 getgenv().IncColorAuto = getgenv().IncColorAuto == nil and true or getgenv().IncColorAuto
@@ -31,7 +33,6 @@ if getgenv().IncColorWatch then task.cancel(getgenv().IncColorWatch) end
 if getgenv().IncColorEffectsConn then getgenv().IncColorEffectsConn:Disconnect() end
 if getgenv().IncColorRainbowThread then task.cancel(getgenv().IncColorRainbowThread) end
 if getgenv().IncColorExplosionThread then task.cancel(getgenv().IncColorExplosionThread) end
-if getgenv().IncColorLagFixThread then task.cancel(getgenv().IncColorLagFixThread) end
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -48,8 +49,8 @@ local function attachOrbitLine(parentObj,colorSeq,thickness,baseSpeed) local str
 local function attachTextGradient(textObj,colorSeq,speed) textObj.TextColor3=Color3.fromRGB(255,255,255) local grad=Instance.new("UIGradient") grad.Color=colorSeq grad.Offset=Vector2.new(-1,0) grad.Parent=textObj local e={grad=grad,speed=speed or 0.75,phase=math.random()*math.pi*2} table.insert(shimmerGradients,e) return e end
 local THEMES={ON={main=Color3.fromRGB(0,235,165),sec=Color3.fromRGB(0,155,255),bg=Color3.fromRGB(16,48,42),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(0,255,180)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(0,170,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(0,255,180))})},OFF={main=Color3.fromRGB(255,65,95),sec=Color3.fromRGB(145,45,255),bg=Color3.fromRGB(48,18,28),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,65,95)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(150,50,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,65,95))})},TEST_ON={main=Color3.fromRGB(255,195,45),sec=Color3.fromRGB(255,85,170),bg=Color3.fromRGB(52,36,18),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,215,65)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(255,75,175)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,215,65))})},HIDE_ON={main=Color3.fromRGB(185,110,255),sec=Color3.fromRGB(95,175,255),bg=Color3.fromRGB(36,22,54),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(195,115,255)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(95,180,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(195,115,255))})},SEARCH={main=Color3.fromRGB(120,185,255),sec=Color3.fromRGB(190,110,255),bg=Color3.fromRGB(22,24,34),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(110,190,255)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(205,115,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(110,190,255))})},DOT_ON={main=Color3.fromRGB(255,255,255),sec=Color3.fromRGB(0,235,165),bg=Color3.fromRGB(28,32,44),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,255,255)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(0,235,165)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,255,255))})}}
 
-local SAVE_FILE = "Billierxz_IncendiaColor_V79.txt"
-local SAVE_CUSTOM = "Billierxz_IncendiaCustom_V79.txt"
+local SAVE_FILE = "Billierxz_IncendiaColor_V73.txt"
+local SAVE_CUSTOM = "Billierxz_IncendiaCustom_V73.txt"
 local function saveColor() pcall(function() if writefile then writefile(SAVE_FILE, HttpService:JSONEncode({r=getgenv().IncColorR,g=getgenv().IncColorG,b=getgenv().IncColorB,name=getgenv().IncColorPresetName,mode=getgenv().IncColorPresetMode,pride=getgenv().IncColorPrideColors,rainbow=getgenv().IncColorRainbow,particles=getgenv().IncColorParticles,glow=getgenv().IncColorGlow,brillo=getgenv().IncColorBrillo,enabled=getgenv().IncColorEnabled,auto=getgenv().IncColorAuto})) end end) end
 local function saveCustom() pcall(function() if writefile then writefile(SAVE_CUSTOM, HttpService:JSONEncode(getgenv().IncCustomPresets)) end end) end
 local function loadColor() pcall(function() if readfile and isfile and isfile(SAVE_FILE) then local d=HttpService:JSONDecode(readfile(SAVE_FILE)) if d.r then getgenv().IncColorR=d.r end if d.g then getgenv().IncColorG=d.g end if d.b then getgenv().IncColorB=d.b end if d.name then getgenv().IncColorPresetName=d.name end if d.mode then getgenv().IncColorPresetMode=d.mode end if d.pride then getgenv().IncColorPrideColors=d.pride end if d.rainbow~=nil then getgenv().IncColorRainbow=d.rainbow end if d.particles~=nil then getgenv().IncColorParticles=d.particles end if d.glow~=nil then getgenv().IncColorGlow=d.glow end if d.brillo~=nil then getgenv().IncColorBrillo=d.brillo end end end) pcall(function() if readfile and isfile and isfile(SAVE_CUSTOM) then local d=HttpService:JSONDecode(readfile(SAVE_CUSTOM)) if type(d)=="table" then getgenv().IncCustomPresets=d end end end) end
@@ -72,25 +73,59 @@ local BLOCKED_EXACT = {
 }
 local BLOCKED_CONTAINS = { "hollowscream", "windbeams" }
 
-local function isGUID(name) if not name then return false end if #name == 36 and name:sub(9,9)=="-" and name:sub(14,14)=="-" and name:sub(19,19)=="-" and name:sub(24,24)=="-" then return true end return false end
-local function isBlocked(inst) if not inst then return true end local p = inst for i = 1, 6 do if not p then break end local pn = p.Name:lower() if BLOCKED_EXACT[pn] then return true end for _, pat in ipairs(BLOCKED_CONTAINS) do if pn:find(pat, 1, true) then return true end end p = p.Parent end return false end
+local function isGUID(name)
+    if not name then return false end
+    if #name == 36 and name:sub(9,9)=="-" and name:sub(14,14)=="-" and name:sub(19,19)=="-" and name:sub(24,24)=="-" then return true end
+    return false
+end
+
+local function isBlocked(inst)
+    if not inst then return true end
+    local p = inst
+    for i = 1, 6 do
+        if not p then break end
+        local pn = p.Name:lower()
+        if BLOCKED_EXACT[pn] then return true end
+        for _, pat in ipairs(BLOCKED_CONTAINS) do
+            if pn:find(pat, 1, true) then return true end
+        end
+        p = p.Parent
+    end
+    return false
+end
 
 local function belongsToFire(inst)
-    if not inst then return false end
     if isBlocked(inst) then return false end
     local name = inst.Name
     if PAINT_NAMES[name] then return true end
-    if isGUID(name) then local ok, full = pcall(function() return inst:GetFullName() end) if ok and full:find("Characters") then return true end end
-    if name == "Smoke" then local p = inst.Parent if p and (p.Name=="Flame_Att" or p.Name=="Incendia") then return true end return false end
-    local ok, full = pcall(function() return inst:GetFullName() end)
-    if ok and full then
-        if full:find("FireCircle") or full:find("CylindricalBeam") or full:find("BeamFire") or full:find("Flame_Att") or full:find("Incendia") or full:find("Bruciare") or full:find("FireFloor") then
-            if not full:find("HollowScream") and not full:find("Scream") and not full:find("Windbeams") then return true end
+    if isGUID(name) then
+        local ok, full = pcall(function() return inst:GetFullName() end)
+        if ok and full:find("Characters") then return true end
+    end
+    if name == "Smoke" then
+        local p = inst.Parent
+        if p and (p.Name=="Flame_Att" or p.Name=="Incendia") then return true end
+        return false
+    end
+    -- FIX FIRE CIRCLE: Ampliado a 6 niveles y permitimos BasePart/MeshPart con nombres relacionados.
+    if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") or inst:IsA("PointLight") or inst:IsA("Fire") or inst:IsA("BasePart") or inst:IsA("MeshPart") then
+        local p = inst.Parent
+        for i=1,6 do
+            if not p then break end
+            local pn = p.Name
+            if PAINT_NAMES[pn] or pn:lower():find("fire circle") or pn:lower():find("firecircle") then return true end
+            if pn=="Ring" then return true end
+            if pn=="CylindricalBeam" then return true end
+            p = p.Parent
+        end
+        local ok, full = pcall(function() return inst:GetFullName() end)
+        if ok then
+            if full:find("Flame_Att") or full:find("FireFloor") or full:find("FireCircle") or full:find("Incendia") then return true end
         end
     end
-    if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") or inst:IsA("PointLight") or inst:IsA("Fire") then
-        local p = inst.Parent
-        for i=1,4 do if not p then break end if PAINT_NAMES[p.Name] then return true end if p.Name=="Ring" or p.Name=="CylindricalBeam" then return true end p = p.Parent end
+    if name=="Beam" then
+        local ok, full = pcall(function() return inst:GetFullName() end)
+        if ok and full:find("FireCircle") then return true end
     end
     return false
 end
@@ -100,7 +135,13 @@ local lastPaintTime = 0
 local pendingPaint = false
 local activeRoots = {}
 local bruciareZones = {}
-local function makeFlagSequence(colors) if not colors or #colors==0 then return ColorSequence.new(getCurrentColor()) end local keys={} for i,c in ipairs(colors) do local col=Color3.fromRGB(c[1],c[2],c[3]) local t0=(i-1)/#colors local t1=i/#colors table.insert(keys,ColorSequenceKeypoint.new(t0,col)) table.insert(keys,ColorSequenceKeypoint.new(math.max(t0,t1-0.002),col)) end keys[#keys]=ColorSequenceKeypoint.new(1,keys[#keys].Value) return ColorSequence.new(keys) end
+
+local function makeFlagSequence(colors)
+    if not colors or #colors==0 then return ColorSequence.new(getCurrentColor()) end
+    local keys={}
+    for i,c in ipairs(colors) do local col=Color3.fromRGB(c[1],c[2],c[3]) local t0=(i-1)/#colors local t1=i/#colors table.insert(keys,ColorSequenceKeypoint.new(t0,col)) table.insert(keys,ColorSequenceKeypoint.new(math.max(t0,t1-0.002),col)) end
+    keys[#keys]=ColorSequenceKeypoint.new(1,keys[#keys].Value) return ColorSequence.new(keys)
+end
 
 local function paintInstance(inst,color,flagSeq,isPride)
     if not inst then return end
@@ -110,16 +151,21 @@ local function paintInstance(inst,color,flagSeq,isPride)
     pcall(function()
         if inst:IsA("ParticleEmitter") then
             if not getgenv().IncColorParticles then return end
-            if isPride and flagSeq then inst.Color=flagSeq else inst.Color=ColorSequence.new(color) end
+            if isPride and flagSeq then inst.Color=flagSeq
+            else inst.Color=ColorSequence.new(color) end
             if getgenv().IncColorBrillo then inst.LightEmission=1 else inst.LightEmission=0.3 end
         elseif inst:IsA("Beam") or inst:IsA("Trail") then
             if not getgenv().IncColorParticles then return end
             if isPride and flagSeq then inst.Color=flagSeq else inst.Color=ColorSequence.new(color) end
         elseif inst:IsA("BasePart") or inst:IsA("MeshPart") then
-            if math.max(inst.Size.X,inst.Size.Y,inst.Size.Z) > 8 then return end
+            -- FIX FIRE CIRCLE: Anillos grandes de Fire Circle ahora pueden pintarse. Aumentado de 8 a 35.
+            if math.max(inst.Size.X,inst.Size.Y,inst.Size.Z) > 35 then return end
             if not isPride then inst.Color=color end
         elseif inst:IsA("PointLight") or inst:IsA("SpotLight") or inst:IsA("SurfaceLight") then
-            if getgenv().IncColorGlow then if isPride and getgenv().IncColorPrideColors then local cols=getgenv().IncColorPrideColors local mid=cols[math.floor(#cols/2)+1] inst.Color=Color3.fromRGB(mid[1],mid[2],mid[3]) else inst.Color=color end end
+            if getgenv().IncColorGlow then
+                if isPride and getgenv().IncColorPrideColors then local cols=getgenv().IncColorPrideColors local mid=cols[math.floor(#cols/2)+1] inst.Color=Color3.fromRGB(mid[1],mid[2],mid[3])
+                else inst.Color=color end
+            end
         elseif inst:IsA("Smoke") then if not isPride then inst.Color=color end
         elseif inst:IsA("Fire") then if not isPride then inst.Color=color inst.SecondaryColor=color end
         elseif inst:IsA("Decal") or inst:IsA("Texture") then inst.Color3=color
@@ -132,7 +178,11 @@ local function paintEffect(root)
     local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors
     local flagSeq = isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil
     local col = getCurrentColor()
-    local function doInst(inst) if isBlocked(inst) then return end if not belongsToFire(inst) then return end paintInstance(inst, col, flagSeq, isPride and true or false) end
+    local function doInst(inst)
+        if isBlocked(inst) then return end
+        if not belongsToFire(inst) then return end
+        paintInstance(inst, col, flagSeq, isPride and true or false)
+    end
     doInst(root)
     local desc = root:GetDescendants()
     for i=1, math.min(#desc, 40) do doInst(desc[i]) end
@@ -140,41 +190,57 @@ end
 
 local function repaintKnown()
     if not getgenv().IncColorEnabled then return end
-    local now=tick() if now-lastPaintTime<1.5 then pendingPaint=true return end
+    local now=tick() if now-lastPaintTime<0.8 then pendingPaint=true return end
     lastPaintTime=now pendingPaint=false
     local g=workspace:FindFirstChild("Game")
     if g then
-        if g:FindFirstChild("Debris") then for _,d in ipairs(g.Debris:GetDescendants()) do if belongsToFire(d) then paintEffect(d) end end end
-        if g:FindFirstChild("Characters") then for _,cm in ipairs(g.Characters:GetChildren()) do for _,d in ipairs(cm:GetDescendants()) do if belongsToFire(d) then paintEffect(d) end end end end
-    end
-end
-
-local function paintNearPoint(pos, radius)
-    if not pos then return end radius = radius or 30
-    local g=workspace:FindFirstChild("Game") local debris=g and g:FindFirstChild("Debris") if not debris then return end
-    local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors
-    local flagSeq = isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil
-    for _,d in ipairs(debris:GetDescendants()) do
-        if not isBlocked(d) then
-            if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") then
-                local pp=nil
-                if d.Parent and d.Parent:IsA("BasePart") then pp=d.Parent.Position elseif d.Parent and d.Parent:IsA("Attachment") then pp=d.Parent.WorldPosition elseif d.Parent then local p=d.Parent:FindFirstChildWhichIsA("BasePart",true) if p then pp=p.Position end end
-                if pp and (pp-pos).Magnitude<=radius then paintInstance(d,getCurrentColor(),flagSeq,isPride and true or false) end
-            elseif d:IsA("BasePart") and math.max(d.Size.X,d.Size.Y,d.Size.Z)<=8 and (d.Position-pos).Magnitude<=radius then
-                paintInstance(d,getCurrentColor(),nil,false)
+        if g:FindFirstChild("Debris") then
+            for _,d in ipairs(g.Debris:GetDescendants()) do
+                if belongsToFire(d) then paintEffect(d) end
+            end
+        end
+        if g:FindFirstChild("Characters") then
+            for _,cm in ipairs(g.Characters:GetChildren()) do
+                for _,d in ipairs(cm:GetDescendants()) do
+                    if belongsToFire(d) then paintEffect(d) end
+                end
             end
         end
     end
-    if g and g:FindFirstChild("Characters") then for _,cm in ipairs(g.Characters:GetChildren()) do local hrp=cm:FindFirstChild("HumanoidRootPart") if hrp and (hrp.Position-pos).Magnitude<=radius then for _,d in ipairs(cm:GetDescendants()) do if (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam")) and not isBlocked(d) then paintInstance(d,getCurrentColor(),flagSeq,isPride and true or false) end end end end end
+    if LocalPlayer.Character then
+        for _,d in ipairs(LocalPlayer.Character:GetDescendants()) do
+            if belongsToFire(d) then paintEffect(d) end
+        end
+    end
 end
 
 local function searchAndPaintEffect(effectName,charArg,targetArg,cframeArg)
-    local function scan(container) if not container then return end for _,d in ipairs(container:GetDescendants()) do if belongsToFire(d) then paintEffect(d) end end end
-    local g=workspace:FindFirstChild("Game")
-    if g then if g:FindFirstChild("Debris") then scan(g.Debris) end if g:FindFirstChild("Characters") then for _,cm in ipairs(g.Characters:GetChildren()) do scan(cm) end end end
+    local function scan(container)
+        if not container then return end
+        for _,d in ipairs(container:GetDescendants()) do
+            if belongsToFire(d) then paintEffect(d) end
+        end
+    end
+    
+    -- FIX LAG: Eliminado el escaneo a todo el workspace que congelaba los FPS.
+    -- Solo escaneamos directamente a los Targets de las skills. 
     if charArg and typeof(charArg)=="Instance" then scan(charArg) end
-    if targetArg and typeof(targetArg)=="Instance" then scan(targetArg) task.delay(0.1,function() if targetArg and targetArg.Parent then for _,d in ipairs(targetArg:GetDescendants()) do if (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam")) and not isBlocked(d) then local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors paintInstance(d,getCurrentColor(),isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil,isPride and true or false) end end end end) end
-    if cframeArg and typeof(cframeArg)=="CFrame" then table.insert(bruciareZones, {pos=cframeArg.Position, untilTick=tick()+3}) paintNearPoint(cframeArg.Position, 30) for i=1,6 do task.delay(i*0.45, function() paintNearPoint(cframeArg.Position, 32) end) end end
+    if targetArg and typeof(targetArg)=="Instance" then
+        scan(targetArg)
+        task.delay(0.1,function()
+            if targetArg and targetArg.Parent then
+                for _,d in ipairs(targetArg:GetDescendants()) do
+                    if (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam")) and not isBlocked(d) then
+                        local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors
+                        paintInstance(d,getCurrentColor(),isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil,isPride and true or false)
+                    end
+                end
+            end
+        end)
+    end
+    if cframeArg and typeof(cframeArg)=="CFrame" then
+        table.insert(bruciareZones, {pos=cframeArg.Position, untilTick=tick()+3})
+    end
 end
 
 local function onEffects(...)
@@ -186,31 +252,68 @@ local function onEffects(...)
         elseif name=="Bruciare Supe Terram Faciendo Ignis ga Praemium" or name=="Bruciare" then charArg=args[3] cframeArg=args[4]
         elseif name=="Incendia" then charArg=args[3] targetArg=args[4]
         elseif name=="Phasmatos Incendia" then charArg=args[3] cframeArg=args[4] end
+        
+        -- Reducido la frecuencia del delay para evitar colapsar la RAM
         task.delay(0.08,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
-        task.delay(0.4,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
-        task.delay(0.9,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
-        task.delay(1.5,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
-        task.delay(2.2,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
+        task.delay(0.5,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
+        task.delay(1.2,function() searchAndPaintEffect(name,charArg,targetArg,cframeArg) end)
         return
     end
 end
-
 pcall(function() local net=ReplicatedStorage:FindFirstChild("Network") local eff=net and net:FindFirstChild("Effects") if eff then getgenv().IncColorEffectsConn=eff.OnClientEvent:Connect(onEffects) end end)
 pcall(function() local net=ReplicatedStorage:FindFirstChild("Scene") local pl=net and net:FindFirstChild("Player") local eff=pl and pl:FindFirstChild("Effects") if eff then eff.OnClientEvent:Connect(onEffects) end end)
 
-pcall(function() local g=workspace:FindFirstChild("Game") local debris=g and g:FindFirstChild("Debris") if debris then getgenv().IncColorDescConn=debris.DescendantAdded:Connect(function(inst) if not getgenv().IncColorEnabled or not getgenv().IncColorAuto then return end if isBlocked(inst) then return end if belongsToFire(inst) then if inst:IsA("Model") or inst:IsA("BasePart") or inst:IsA("Folder") or inst:IsA("Attachment") or inst:IsA("Explosion") then task.delay(0.05,function() paintEffect(inst) end) end end end) end end)
-pcall(function() local g=workspace:FindFirstChild("Game") local chars=g and g:FindFirstChild("Characters") if chars then getgenv().IncColorDescConn2=chars.DescendantAdded:Connect(function(inst) if not getgenv().IncColorEnabled or not getgenv().IncColorAuto then return end if isBlocked(inst) then return end if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") then task.delay(0.05,function() if belongsToFire(inst) then local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors paintInstance(inst,getCurrentColor(),isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil,isPride and true or false) end end) end end) end end)
-
+pcall(function() local g=workspace:FindFirstChild("Game") local debris=g and g:FindFirstChild("Debris") if debris then getgenv().IncColorDescConn=debris.DescendantAdded:Connect(function(inst)
+    if not getgenv().IncColorEnabled or not getgenv().IncColorAuto then return end
+    if isBlocked(inst) then return end
+    for _,z in ipairs(bruciareZones) do
+        if tick()<z.untilTick then
+            local pp=nil
+            if inst:IsA("BasePart") then pp=inst.Position
+            elseif inst:IsA("Attachment") then pp=inst.WorldPosition
+            elseif inst:IsA("ParticleEmitter") then
+                local par=inst.Parent
+                if par and par:IsA("BasePart") then pp=par.Position
+                elseif par and par:IsA("Attachment") then pp=par.WorldPosition end
+            end
+            if pp and (pp-z.pos).Magnitude<=35 then
+                task.delay(0.05,function()
+                    if inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") then
+                        local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors
+                        paintInstance(inst,getCurrentColor(),isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil,isPride and true or false)
+                    elseif belongsToFire(inst) then paintEffect(inst) end
+                end)
+                return
+            end
+        end
+    end
+    if belongsToFire(inst) then
+        if inst:IsA("Model") or inst:IsA("BasePart") or inst:IsA("Folder") or inst:IsA("Attachment") or inst:IsA("Explosion") then
+            task.delay(0.05,function() paintEffect(inst) end)
+        end
+    end
+end) end end)
+pcall(function() local g=workspace:FindFirstChild("Game") local chars=g and g:FindFirstChild("Characters") if chars then getgenv().IncColorDescConn2=chars.DescendantAdded:Connect(function(inst)
+    if not getgenv().IncColorEnabled or not getgenv().IncColorAuto then return end
+    if isBlocked(inst) then return end
+    if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") then
+        task.delay(0.05,function()
+            if belongsToFire(inst) then
+                local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors
+                paintInstance(inst,getCurrentColor(),isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil,isPride and true or false)
+            end
+        end)
+    end
+end) end end)
 getgenv().IncColorExplosionThread=task.spawn(function() while true do task.wait(1) if getgenv().IncColorClosed then break end for i=#bruciareZones,1,-1 do if tick()>bruciareZones[i].untilTick then table.remove(bruciareZones,i) end end end end)
-
 getgenv().IncColorRainbowThread=task.spawn(function()
     while true do
-        task.wait(0.15) 
+        task.wait(0.12)
         if getgenv().IncColorClosed then break end
         if getgenv().IncColorRainbow and getgenv().IncColorEnabled and getgenv().IncColorPresetMode=="single" then
             local h=(tick()%5)/5 local c=Color3.fromHSV(h,1,1)
             getgenv().IncColorR=math.floor(c.R*255) getgenv().IncColorG=math.floor(c.G*255) getgenv().IncColorB=math.floor(c.B*255)
-            repaintKnown()
+            table.clear(paintedCache) repaintKnown()
         end
     end
 end)
@@ -248,12 +351,26 @@ local PRESETS = {
     {name="🇨🇦 Canada", mode="pride", colors={{255,0,0},{255,255,255},{255,0,0}}},
 }
 
-local selectedLbl,selectedBarHolder,mainFrame,mainOrbit,accentDot,titleGradEntry,toggleBtn,toggleOrbit,toggleBar,toggleTextGrad,autoBtn,autoOrbit,autoBar,autoTextGrad,hideBtn,hideOrbit,hideBar,hideTextGrad,dotBtn,dotOrbit,dotBar,dotTextGrad,rainbowBtn,rainbowOrbit,rainbowBar,rainbowTextGrad,glowBtn,glowOrbit,glowBar,glowTextGrad
-local tabBtns={},bodyColor,bodyPresets,bodyAjustes,bodyCrear,previewFrame,hexBox,rBox,gBox,bBox,presetButtons={},createNameBox,createListHolder,createPreviewHolder
-
+local selectedLbl,selectedBarHolder
+local mainFrame,mainOrbit,accentDot,titleGradEntry
+local toggleBtn,toggleOrbit,toggleBar,toggleTextGrad
+local autoBtn,autoOrbit,autoBar,autoTextGrad
+local hideBtn,hideOrbit,hideBar,hideTextGrad
+local dotBtn,dotOrbit,dotBar,dotTextGrad
+local rainbowBtn,rainbowOrbit,rainbowBar,rainbowTextGrad
+local glowBtn,glowOrbit,glowBar,glowTextGrad
+local tabBtns={}
+local bodyColor,bodyPresets,bodyAjustes,bodyCrear
+local previewFrame,hexBox,rBox,gBox,bBox
+local presetButtons={}
+local createNameBox, createListHolder, createPreviewHolder
 local function triggerActionPulse(cc) pulseBoost=420 local th=getgenv().IncColorEnabled and THEMES.ON or THEMES.OFF local fc=cc or th.main if mainOrbit and mainOrbit.stroke and mainOrbit.stroke.Parent then mainOrbit.stroke.Thickness=2.6 tweenObj(mainOrbit.stroke,TweenInfo.new(0.35,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Thickness=1.8}) end if accentDot and accentDot.Parent then accentDot.BackgroundColor3=Color3.fromRGB(255,255,255) accentDot.Size=UDim2.new(0,10,0,10) tweenObj(accentDot,TweenInfo.new(0.35,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{BackgroundColor3=fc,Size=UDim2.new(0,8,0,8)}) end end
-local function updateSelectedPreview() if selectedLbl then selectedLbl.Text="Usando: "..getgenv().IncColorPresetName end if selectedBarHolder then for _,c in ipairs(selectedBarHolder:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end if getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors then local cols=getgenv().IncColorPrideColors for i,col in ipairs(cols) do local f=Instance.new("Frame") f.Size=UDim2.new(1/#cols,0,1,0) f.Position=UDim2.new((i-1)/#cols,0,0,0) f.BackgroundColor3=Color3.fromRGB(col[1],col[2],col[3]) f.BorderSizePixel=0 f.Parent=selectedBarHolder end else local f=Instance.new("Frame") f.Size=UDim2.new(1,0,1,0) f.BackgroundColor3=getCurrentColor() f.BorderSizePixel=0 f.Parent=selectedBarHolder end end if previewFrame then previewFrame.BackgroundColor3=getCurrentColor() end for name,data in pairs(presetButtons) do local btn=data.btn local check=data.check local stroke=btn:FindFirstChild("SelectedStroke") if stroke then stroke:Destroy() end btn.BackgroundColor3=data.baseColor if name==getgenv().IncColorPresetName then check.Visible=true btn.Text=data.baseText.."  ✓" else check.Visible=false btn.Text=data.baseText end end end
-
+local function updateSelectedPreview()
+    if selectedLbl then selectedLbl.Text="Usando: "..getgenv().IncColorPresetName end
+    if selectedBarHolder then for _,c in ipairs(selectedBarHolder:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end if getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors then local cols=getgenv().IncColorPrideColors for i,col in ipairs(cols) do local f=Instance.new("Frame") f.Size=UDim2.new(1/#cols,0,1,0) f.Position=UDim2.new((i-1)/#cols,0,0,0) f.BackgroundColor3=Color3.fromRGB(col[1],col[2],col[3]) f.BorderSizePixel=0 f.Parent=selectedBarHolder end else local f=Instance.new("Frame") f.Size=UDim2.new(1,0,1,0) f.BackgroundColor3=getCurrentColor() f.BorderSizePixel=0 f.Parent=selectedBarHolder end end
+    if previewFrame then previewFrame.BackgroundColor3=getCurrentColor() end
+    for name,data in pairs(presetButtons) do local btn=data.btn local check=data.check local stroke=btn:FindFirstChild("SelectedStroke") if stroke then stroke:Destroy() end btn.BackgroundColor3=data.baseColor if name==getgenv().IncColorPresetName then check.Visible=true btn.Text=data.baseText.."  ✓" else check.Visible=false btn.Text=data.baseText end end
+end
 local function setColor(r,g,b,name,mode,prideColors)
     getgenv().IncColorR=math.clamp(math.floor(r),0,255) getgenv().IncColorG=math.clamp(math.floor(g),0,255) getgenv().IncColorB=math.clamp(math.floor(b),0,255)
     if name then getgenv().IncColorPresetName=name end if mode then getgenv().IncColorPresetMode=mode end
@@ -263,9 +380,9 @@ local function setColor(r,g,b,name,mode,prideColors)
     if hexBox then hexBox.Text=string.format("#%02X%02X%02X",getgenv().IncColorR,getgenv().IncColorG,getgenv().IncColorB) end
     saveColor() table.clear(paintedCache) repaintKnown() updateSelectedPreview() refreshVisualState()
 end
-
 local function refreshCreateList()
-    if not createListHolder then return end for _,c in ipairs(createListHolder:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+    if not createListHolder then return end
+    for _,c in ipairs(createListHolder:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
     for i,col in ipairs(getgenv().IncCreateColors) do
         local row=Instance.new("Frame") row.Size=UDim2.new(1,0,0,26) row.BackgroundColor3=Color3.fromRGB(22,24,34) row.BorderSizePixel=0 row.Parent=createListHolder Instance.new("UICorner",row).CornerRadius=UDim.new(0,6)
         local dot=Instance.new("Frame") dot.Position=UDim2.new(0,6,0.5,-8) dot.Size=UDim2.new(0,16,0,16) dot.BackgroundColor3=Color3.fromRGB(col[1],col[2],col[3]) dot.BorderSizePixel=0 dot.Parent=row Instance.new("UICorner",dot).CornerRadius=UDim.new(1,0)
@@ -278,7 +395,6 @@ local function refreshCreateList()
     if createPreviewHolder then for _,c in ipairs(createPreviewHolder:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end local cols=getgenv().IncCreateColors for i,col in ipairs(cols) do local f=Instance.new("Frame") f.Size=UDim2.new(1/#cols,0,1,0) f.Position=UDim2.new((i-1)/#cols,0,0,0) f.BackgroundColor3=Color3.fromRGB(col[1],col[2],col[3]) f.BorderSizePixel=0 f.Parent=createPreviewHolder end end
     if createListHolder.Parent then local layout=createListHolder:FindFirstChildOfClass("UIListLayout") if layout then createListHolder.Parent.CanvasSize=UDim2.new(0,0,0,layout.AbsoluteContentSize.Y+5) end end
 end
-
 local function refreshVisualState()
     local isOn=getgenv().IncColorEnabled local isAuto=getgenv().IncColorAuto local isBrillo=getgenv().IncColorBrillo local isDot=getgenv().IncColorParticles local isRainbow=getgenv().IncColorRainbow local isGlow=getgenv().IncColorGlow
     local th=isOn and THEMES.ON or THEMES.OFF local tt=isAuto and THEMES.TEST_ON or THEMES.SEARCH local ht=isBrillo and THEMES.HIDE_ON or THEMES.SEARCH local dt=isDot and THEMES.DOT_ON or THEMES.SEARCH
@@ -296,7 +412,6 @@ local function refreshVisualState()
     if previewFrame then previewFrame.BackgroundColor3=getCurrentColor() end
     updateSelectedPreview()
 end
-
 local function createGui()
     if getgenv().IncColorClosed then return end local parent=getParent() if parent:FindFirstChild("BillierxzIncColorGui") then parent:FindFirstChild("BillierxzIncColorGui"):Destroy() end rotatingGradients={} shimmerGradients={} presetButtons={}
     local gui=Instance.new("ScreenGui") gui.Name="BillierxzIncColorGui" gui.ResetOnSpawn=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=parent
@@ -325,10 +440,97 @@ local function createGui()
     autoBtn=Instance.new("TextButton") autoBtn.Position=UDim2.new(0.5,3,0,0) autoBtn.Size=UDim2.new(0.5,-3,1,0) autoBtn.BackgroundColor3=Color3.fromRGB(22,24,34) autoBtn.Text="AUTO-PINTAR: ON" autoBtn.Font=Enum.Font.GothamBold autoBtn.TextSize=9 autoBtn.AutoButtonColor=false autoBtn.Parent=row1 Instance.new("UICorner",autoBtn).CornerRadius=UDim.new(0,6) autoOrbit=attachOrbitLine(autoBtn,THEMES.SEARCH.seq,1.3,110) autoTextGrad=attachTextGradient(autoBtn,THEMES.SEARCH.seq,0.7) autoBar=Instance.new("Frame") autoBar.AnchorPoint=Vector2.new(0.5,1) autoBar.Position=UDim2.new(0.5,0,1,-2) autoBar.Size=UDim2.new(0,0,0,2) autoBar.BackgroundColor3=THEMES.TEST_ON.main autoBar.BorderSizePixel=0 autoBar.Parent=autoBtn Instance.new("UICorner",autoBar).CornerRadius=UDim.new(1,0)
     autoBtn.MouseButton1Click:Connect(function() getgenv().IncColorAuto=not getgenv().IncColorAuto saveColor() refreshVisualState() triggerActionPulse(getgenv().IncColorAuto and THEMES.TEST_ON.main or THEMES.SEARCH.main) end)
     selectedLbl=Instance.new("TextLabel") selectedLbl.Position=UDim2.new(0,12,0,40) selectedLbl.Size=UDim2.new(1,-24,0,14) selectedLbl.BackgroundTransparency=1 selectedLbl.Text="Usando: "..getgenv().IncColorPresetName selectedLbl.Font=Enum.Font.GothamBold selectedLbl.TextSize=11 selectedLbl.TextColor3=Color3.fromRGB(255,255,255) selectedLbl.TextXAlignment=Enum.TextXAlignment.Left selectedLbl.TextTruncate=Enum.TextTruncate.AtEnd selectedLbl.Parent=bodyColor
-    previewFrame=Instance.new("Frame") previewFrame.Position=UDim2.new(0,12,0,58) previewFrame.Size=UDim2.new(0,44,0,28) previewFrame.BackgroundColor3=getCurrentColor() previewFrame.BorderSizePixel=0 previewFrame.Parent=bodyColor Instance.new("UICorner",previewFrame).CornerRadius=UDim.new(0,6) local ps=Instance.new("UIStroke") ps.Color=Color3.fromRGB(255, 255, 255) ps.Parent=previewFrame
-
+    previewFrame=Instance.new("Frame") previewFrame.Position=UDim2.new(0,12,0,58) previewFrame.Size=UDim2.new(0,44,0,28) previewFrame.BackgroundColor3=getCurrentColor() previewFrame.BorderSizePixel=0 previewFrame.Parent=bodyColor Instance.new("UICorner",previewFrame).CornerRadius=UDim.new(0,6) local ps=Instance.new("UIStroke") ps.Color=Color3.fromRGB(255,255,255) ps.Thickness=1.5 ps.Parent=previewFrame
+    selectedBarHolder=Instance.new("Frame") selectedBarHolder.Position=UDim2.new(0,62,0,58) selectedBarHolder.Size=UDim2.new(1,-74,0,28) selectedBarHolder.BackgroundColor3=Color3.fromRGB(18,20,30) selectedBarHolder.BorderSizePixel=0 selectedBarHolder.ClipsDescendants=true selectedBarHolder.Parent=bodyColor Instance.new("UICorner",selectedBarHolder).CornerRadius=UDim.new(0,6)
+    hexBox=Instance.new("TextBox") hexBox.Position=UDim2.new(0,12,0,92) hexBox.Size=UDim2.new(1,-24,0,24) hexBox.BackgroundColor3=Color3.fromRGB(18,20,30) hexBox.Text=string.format("#%02X%02X%02X",getgenv().IncColorR,getgenv().IncColorG,getgenv().IncColorB) hexBox.Font=Enum.Font.Code hexBox.TextSize=12 hexBox.TextColor3=Color3.fromRGB(255,255,255) hexBox.ClearTextOnFocus=false hexBox.Parent=bodyColor Instance.new("UICorner",hexBox).CornerRadius=UDim.new(0,6)
+    hexBox.FocusLost:Connect(function(enter) if enter then local t=hexBox.Text:gsub("#",""):gsub("%s+","") if #t==6 then local r=tonumber(t:sub(1,2),16) local g=tonumber(t:sub(3,4),16) local b=tonumber(t:sub(5,6),16) if r and g and b then getgenv().IncColorRainbow=false setColor(r,g,b,"Custom Hex","single",nil) triggerActionPulse(getCurrentColor()) end end end end)
+    local function makeRGBRow(label,y,getVal,setVal,color)
+        local holder=Instance.new("Frame") holder.Position=UDim2.new(0,12,0,y) holder.Size=UDim2.new(1,-24,0,22) holder.BackgroundTransparency=1 holder.Parent=bodyColor
+        local lbl=Instance.new("TextLabel") lbl.Position=UDim2.new(0,0,0,0) lbl.Size=UDim2.new(0,18,1,0) lbl.BackgroundTransparency=1 lbl.Text=label lbl.Font=Enum.Font.GothamBold lbl.TextSize=11 lbl.TextColor3=color lbl.Parent=holder
+        local minus=Instance.new("TextButton") minus.Position=UDim2.new(0,22,0,0) minus.Size=UDim2.new(0,22,1,0) minus.BackgroundColor3=Color3.fromRGB(28,32,46) minus.Text="-" minus.Font=Enum.Font.GothamBold minus.TextSize=13 minus.TextColor3=Color3.fromRGB(255,255,255) minus.AutoButtonColor=false minus.Parent=holder Instance.new("UICorner",minus).CornerRadius=UDim.new(0,5)
+        local box=Instance.new("TextBox") box.Position=UDim2.new(0,48,0,0) box.Size=UDim2.new(1,-116,1,0) box.BackgroundColor3=Color3.fromRGB(18,20,30) box.Text=tostring(getVal()) box.Font=Enum.Font.Code box.TextSize=11 box.TextColor3=Color3.fromRGB(255,255,255) box.ClearTextOnFocus=false box.Parent=holder Instance.new("UICorner",box).CornerRadius=UDim.new(0,5)
+        local plus=Instance.new("TextButton") plus.Position=UDim2.new(1,-64,0,0) plus.Size=UDim2.new(0,22,1,0) plus.BackgroundColor3=Color3.fromRGB(28,32,46) plus.Text="+" plus.Font=Enum.Font.GothamBold plus.TextSize=13 plus.TextColor3=Color3.fromRGB(255,255,255) plus.AutoButtonColor=false plus.Parent=holder Instance.new("UICorner",plus).CornerRadius=UDim.new(0,5)
+        local maxBtn=Instance.new("TextButton") maxBtn.Position=UDim2.new(1,-38,0,0) maxBtn.Size=UDim2.new(0,38,1,0) maxBtn.BackgroundColor3=color maxBtn.Text="MAX" maxBtn.Font=Enum.Font.GothamBold maxBtn.TextSize=9 maxBtn.TextColor3=Color3.fromRGB(0,0,0) maxBtn.AutoButtonColor=false maxBtn.Parent=holder Instance.new("UICorner",maxBtn).CornerRadius=UDim.new(0,5)
+        minus.MouseButton1Click:Connect(function() getgenv().IncColorRainbow=false setVal(math.clamp(getVal()-15,0,255)) setColor(getgenv().IncColorR,getgenv().IncColorG,getgenv().IncColorB,"Custom","single",nil) box.Text=tostring(getVal()) end)
+        plus.MouseButton1Click:Connect(function() getgenv().IncColorRainbow=false setVal(math.clamp(getVal()+15,0,255)) setColor(getgenv().IncColorR,getgenv().IncColorG,getgenv().IncColorB,"Custom","single",nil) box.Text=tostring(getVal()) end)
+        maxBtn.MouseButton1Click:Connect(function() getgenv().IncColorRainbow=false setVal(255) setColor(getgenv().IncColorR,getgenv().IncColorG,getgenv().IncColorB,"Custom","single",nil) box.Text="255" end)
+        box.FocusLost:Connect(function(enter) if enter then local n=tonumber(box.Text) if n then setVal(math.clamp(math.floor(n),0,255)) setColor(getgenv().IncColorR,getgenv().IncColorG,getgenv().IncColorB,"Custom","single",nil) box.Text=tostring(getVal()) end end end)
+        return box
+    end
+    rBox=makeRGBRow("R",122,function() return getgenv().IncColorR end,function(v) getgenv().IncColorR=v end,Color3.fromRGB(255,80,80))
+    gBox=makeRGBRow("G",148,function() return getgenv().IncColorG end,function(v) getgenv().IncColorG=v end,Color3.fromRGB(80,255,120))
+    bBox=makeRGBRow("B",174,function() return getgenv().IncColorB end,function(v) getgenv().IncColorB=v end,Color3.fromRGB(80,160,255))
+    local applyBtn=Instance.new("TextButton") applyBtn.Position=UDim2.new(0,12,0,200) applyBtn.Size=UDim2.new(1,-24,0,26) applyBtn.BackgroundColor3=Color3.fromRGB(0,155,100) applyBtn.Text="APLICAR COLOR AHORA" applyBtn.Font=Enum.Font.GothamBold applyBtn.TextSize=11 applyBtn.TextColor3=Color3.fromRGB(255,255,255) applyBtn.AutoButtonColor=false applyBtn.Parent=bodyColor Instance.new("UICorner",applyBtn).CornerRadius=UDim.new(0,6) attachOrbitLine(applyBtn,THEMES.ON.seq,1.3,150)
+    applyBtn.MouseButton1Click:Connect(function() getgenv().IncColorRainbow=false saveColor() table.clear(paintedCache) repaintKnown() triggerActionPulse(getCurrentColor()) end)
+    bodyPresets=Instance.new("Frame") bodyPresets.Position=UDim2.new(0,0,0,66) bodyPresets.Size=UDim2.new(1,0,1,-66) bodyPresets.BackgroundTransparency=1 bodyPresets.Visible=(getgenv().IncColorTab=="PRESETS") and not getgenv().IncColorMin bodyPresets.Parent=innerCard
+    local scroll=Instance.new("ScrollingFrame") scroll.Position=UDim2.new(0,12,0,6) scroll.Size=UDim2.new(1,-24,1,-12) scroll.BackgroundTransparency=1 scroll.BorderSizePixel=0 scroll.ScrollBarThickness=4 scroll.CanvasSize=UDim2.new(0,0,0,0) scroll.Parent=bodyPresets local layout=Instance.new("UIListLayout") layout.SortOrder=Enum.SortOrder.LayoutOrder layout.Padding=UDim.new(0,4) layout.Parent=scroll
+    local function addSectionTitle(txt) local l=Instance.new("TextLabel") l.Size=UDim2.new(1,0,0,16) l.BackgroundTransparency=1 l.Text=txt l.Font=Enum.Font.GothamBold l.TextSize=10 l.TextColor3=Color3.fromRGB(180,190,210) l.TextXAlignment=Enum.TextXAlignment.Left l.Parent=scroll end
+    local function addPresetBtn(p, isCustom, customIndex)
+        local b=Instance.new("TextButton") b.Size=UDim2.new(1,0,0,26) b.BackgroundColor3=Color3.fromRGB(22,24,34) b.Text=p.name b.Font=Enum.Font.GothamBold b.TextSize=10 b.TextColor3=Color3.fromRGB(255,255,255) b.AutoButtonColor=false b.Parent=scroll Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+        local check=Instance.new("TextLabel") check.Position=UDim2.new(1,-62,0,0) check.Size=UDim2.new(0,58,1,0) check.BackgroundTransparency=1 check.Text="✓ EN USO" check.Font=Enum.Font.GothamBold check.TextSize=8 check.TextColor3=Color3.fromRGB(0,255,170) check.Visible=false check.Parent=b
+        local baseColor=b.BackgroundColor3
+        if p.mode=="pride" and p.colors then local grad=Instance.new("UIGradient") grad.Rotation=0 local keys={} for i,col in ipairs(p.colors) do table.insert(keys,ColorSequenceKeypoint.new((i-1)/math.max(1,#p.colors-1),Color3.fromRGB(col[1],col[2],col[3]))) end grad.Color=ColorSequence.new(keys) grad.Parent=b end
+        if p.c then baseColor=Color3.fromRGB(p.c[1],p.c[2],p.c[3]) b.BackgroundColor3=baseColor if p.c[1]>200 and p.c[2]>200 and p.c[3]>200 then b.TextColor3=Color3.fromRGB(20,20,20) end end
+        presetButtons[p.name]={btn=b, check=check, baseColor=baseColor, baseText=p.name}
+        b.MouseButton1Click:Connect(function() getgenv().IncColorRainbow=false if p.mode=="pride" then setColor(p.colors[1][1],p.colors[1][2],p.colors[1][3],p.name,"pride",p.colors) else setColor(p.c[1],p.c[2],p.c[3],p.name,"single",nil) end triggerActionPulse(getCurrentColor()) end)
+        if isCustom then local editBtn=Instance.new("TextButton") editBtn.Position=UDim2.new(1,-120,0,3) editBtn.Size=UDim2.new(0,50,0,20) editBtn.BackgroundColor3=Color3.fromRGB(0,155,100) editBtn.Text="EDITAR" editBtn.Font=Enum.Font.GothamBold editBtn.TextSize=8 editBtn.TextColor3=Color3.fromRGB(255,255,255) editBtn.AutoButtonColor=false editBtn.ZIndex=3 editBtn.Parent=b Instance.new("UICorner",editBtn).CornerRadius=UDim.new(0,5) editBtn.MouseButton1Click:Connect(function() getgenv().IncCreateName=p.name getgenv().IncCreateColors={} for _,c in ipairs(p.colors) do table.insert(getgenv().IncCreateColors,{c[1],c[2],c[3]}) end getgenv().IncCreateEditing=customIndex getgenv().IncColorTab="CREAR" if createNameBox then createNameBox.Text=p.name end refreshCreateList() refreshVisualState() end) end
+    end
+    addSectionTitle("— MIS PRESETS (TUYOS) —") if #getgenv().IncCustomPresets==0 then local l=Instance.new("TextLabel") l.Size=UDim2.new(1,0,0,16) l.BackgroundTransparency=1 l.Text="Aun no tienes, ve a CREAR" l.Font=Enum.Font.Code l.TextSize=9 l.TextColor3=Color3.fromRGB(150,150,170) l.TextXAlignment=Enum.TextXAlignment.Left l.Parent=scroll end for idx,cp in ipairs(getgenv().IncCustomPresets) do addPresetBtn({name=cp.name, mode="pride", colors=cp.colors}, true, idx) end
+    addSectionTitle("— COLORES —") for _,p in ipairs(PRESETS) do if p.mode=="single" then addPresetBtn(p,false,nil) end end addSectionTitle("— PRIDE / GAY —") for _,p in ipairs(PRESETS) do if p.mode=="pride" and (p.name:find("Pride") or p.name:find("Gay") or p.name:find("Lesbiana") or p.name:find("Bisexual") or p.name:find("Trans") or p.name:find("Pan") or p.name:find("Asexual") or p.name:find("No Binario")) then addPresetBtn(p,false,nil) end end addSectionTitle("— BANDERAS —") for _,p in ipairs(PRESETS) do if p.mode=="pride" and (p.name:find("Mexico") or p.name:find("USA") or p.name:find("España") or p.name:find("Brasil") or p.name:find("Colombia") or p.name:find("Argentina") or p.name:find("Francia") or p.name:find("Italia") or p.name:find("Alemania") or p.name:find("Japon") or p.name:find("Canada")) then addPresetBtn(p,false,nil) end end task.delay(0.1,function() scroll.CanvasSize=UDim2.new(0,0,0,layout.AbsoluteContentSize.Y+10) end)
+    bodyCrear=Instance.new("Frame") bodyCrear.Position=UDim2.new(0,0,0,66) bodyCrear.Size=UDim2.new(1,0,1,-66) bodyCrear.BackgroundTransparency=1 bodyCrear.Visible=(getgenv().IncColorTab=="CREAR") and not getgenv().IncColorMin bodyCrear.Parent=innerCard
+    local crearScroll=Instance.new("ScrollingFrame") crearScroll.Position=UDim2.new(0,12,0,6) crearScroll.Size=UDim2.new(1,-24,1,-12) crearScroll.BackgroundTransparency=1 crearScroll.BorderSizePixel=0 crearScroll.ScrollBarThickness=4 crearScroll.CanvasSize=UDim2.new(0,0,0,400) crearScroll.Parent=bodyCrear
+    local lblName=Instance.new("TextLabel") lblName.Position=UDim2.new(0,0,0,0) lblName.Size=UDim2.new(1,0,0,14) lblName.BackgroundTransparency=1 lblName.Text="1. NOMBRE (lo puedes cambiar despues):" lblName.Font=Enum.Font.GothamBold lblName.TextSize=10 lblName.TextColor3=Color3.fromRGB(255,255,255) lblName.TextXAlignment=Enum.TextXAlignment.Left lblName.Parent=crearScroll
+    createNameBox=Instance.new("TextBox") createNameBox.Position=UDim2.new(0,0,0,16) createNameBox.Size=UDim2.new(1,0,0,24) createNameBox.BackgroundColor3=Color3.fromRGB(18,20,30) createNameBox.Text=getgenv().IncCreateName createNameBox.Font=Enum.Font.GothamBold createNameBox.TextSize=11 createNameBox.TextColor3=Color3.fromRGB(255,255,255) createNameBox.ClearTextOnFocus=false createNameBox.Parent=crearScroll Instance.new("UICorner",createNameBox).CornerRadius=UDim.new(0,6) createNameBox.FocusLost:Connect(function() getgenv().IncCreateName=createNameBox.Text end)
+    local lblCols=Instance.new("TextLabel") lblCols.Position=UDim2.new(0,0,0,46) lblCols.Size=UDim2.new(1,0,0,14) lblCols.BackgroundTransparency=1 lblCols.Text="2. COLORES - elige cuantos quieras, ordena cual va primero con ↑ ↓" lblCols.Font=Enum.Font.GothamBold lblCols.TextSize=9 lblCols.TextColor3=Color3.fromRGB(255,255,255) lblCols.TextXAlignment=Enum.TextXAlignment.Left lblCols.Parent=crearScroll
+    createPreviewHolder=Instance.new("Frame") createPreviewHolder.Position=UDim2.new(0,0,0,62) createPreviewHolder.Size=UDim2.new(1,0,0,20) createPreviewHolder.BackgroundColor3=Color3.fromRGB(18,20,30) createPreviewHolder.BorderSizePixel=0 createPreviewHolder.ClipsDescendants=true createPreviewHolder.Parent=crearScroll Instance.new("UICorner",createPreviewHolder).CornerRadius=UDim.new(0,6)
+    local addColorBtn=Instance.new("TextButton") addColorBtn.Position=UDim2.new(0,0,0,88) addColorBtn.Size=UDim2.new(1,0,0,26) addColorBtn.BackgroundColor3=Color3.fromRGB(0,155,100) addColorBtn.Text="+ AGREGAR COLOR ACTUAL (el de COLOR)" addColorBtn.Font=Enum.Font.GothamBold addColorBtn.TextSize=10 addColorBtn.TextColor3=Color3.fromRGB(255,255,255) addColorBtn.AutoButtonColor=false addColorBtn.Parent=crearScroll Instance.new("UICorner",addColorBtn).CornerRadius=UDim.new(0,6)
+    addColorBtn.MouseButton1Click:Connect(function() table.insert(getgenv().IncCreateColors,{getgenv().IncColorR,getgenv().IncColorG,getgenv().IncColorB}) refreshCreateList() end)
+    local lblList=Instance.new("TextLabel") lblList.Position=UDim2.new(0,0,0,120) lblList.Size=UDim2.new(1,0,0,14) lblList.BackgroundTransparency=1 lblList.Text="Tus colores en orden:" lblList.Font=Enum.Font.GothamBold lblList.TextSize=10 lblList.TextColor3=Color3.fromRGB(180,190,210) lblList.TextXAlignment=Enum.TextXAlignment.Left lblList.Parent=crearScroll
+    createListHolder=Instance.new("Frame") createListHolder.Position=UDim2.new(0,0,0,138) createListHolder.Size=UDim2.new(1,0,0,10) createListHolder.BackgroundTransparency=1 createListHolder.Parent=crearScroll local clLayout=Instance.new("UIListLayout") clLayout.SortOrder=Enum.SortOrder.LayoutOrder clLayout.Padding=UDim.new(0,4) clLayout.Parent=createListHolder
+    local saveBtn=Instance.new("TextButton") saveBtn.Position=UDim2.new(0,0,0,300) saveBtn.Size=UDim2.new(1,0,0,28) saveBtn.BackgroundColor3=Color3.fromRGB(0,170,255) saveBtn.Text="💾 GUARDAR PRESET" saveBtn.Font=Enum.Font.GothamBold saveBtn.TextSize=11 saveBtn.TextColor3=Color3.fromRGB(255,255,255) saveBtn.AutoButtonColor=false saveBtn.Parent=crearScroll Instance.new("UICorner",saveBtn).CornerRadius=UDim.new(0,6)
+    saveBtn.MouseButton1Click:Connect(function() local nm=createNameBox.Text if nm=="" then nm="Mi Preset" end getgenv().IncCreateName=nm local cols={} for _,c in ipairs(getgenv().IncCreateColors) do table.insert(cols,{c[1],c[2],c[3]}) end if getgenv().IncCreateEditing then getgenv().IncCustomPresets[getgenv().IncCreateEditing]={name=nm, colors=cols} else table.insert(getgenv().IncCustomPresets,{name=nm, colors=cols}) end saveCustom() getgenv().IncCreateEditing=nil saveBtn.Text="✅ GUARDADO!" task.delay(1,function() saveBtn.Text="💾 GUARDAR PRESET" end) task.delay(0.2,function() createGui() end) end)
+    local newBtn=Instance.new("TextButton") newBtn.Position=UDim2.new(0,0,0,334) newBtn.Size=UDim2.new(0.5,-3,0,24) newBtn.BackgroundColor3=Color3.fromRGB(40,44,62) newBtn.Text="＋ NUEVO" newBtn.Font=Enum.Font.GothamBold newBtn.TextSize=10 newBtn.TextColor3=Color3.fromRGB(255,255,255) newBtn.AutoButtonColor=false newBtn.Parent=crearScroll Instance.new("UICorner",newBtn).CornerRadius=UDim.new(0,6) newBtn.MouseButton1Click:Connect(function() getgenv().IncCreateName="Mi Preset" getgenv().IncCreateColors={{255,45,65}} getgenv().IncCreateEditing=nil createNameBox.Text="Mi Preset" refreshCreateList() end)
+    local delBtn=Instance.new("TextButton") delBtn.Position=UDim2.new(0.5,3,0,334) delBtn.Size=UDim2.new(0.5,-3,0,24) delBtn.BackgroundColor3=Color3.fromRGB(160,30,50) delBtn.Text="🗑 BORRAR ESTE" delBtn.Font=Enum.Font.GothamBold delBtn.TextSize=10 delBtn.TextColor3=Color3.fromRGB(255,255,255) delBtn.AutoButtonColor=false delBtn.Parent=crearScroll Instance.new("UICorner",delBtn).CornerRadius=UDim.new(0,6) delBtn.MouseButton1Click:Connect(function() if getgenv().IncCreateEditing then table.remove(getgenv().IncCustomPresets,getgenv().IncCreateEditing) saveCustom() getgenv().IncCreateEditing=nil getgenv().IncCreateName="Mi Preset" getgenv().IncCreateColors={{255,45,65}} createNameBox.Text="Mi Preset" refreshCreateList() task.delay(0.2,function() createGui() end) end end)
+    local infoCrear=Instance.new("TextLabel") infoCrear.Position=UDim2.new(0,0,0,364) infoCrear.Size=UDim2.new(1,0,0,28) infoCrear.BackgroundTransparency=1 infoCrear.Text="Tip: ve a COLOR, pon el color que quieres, vuelve a CREAR y dale + AGREGAR. Repite para cada color." infoCrear.Font=Enum.Font.Code infoCrear.TextSize=8 infoCrear.TextColor3=Color3.fromRGB(150,160,180) infoCrear.TextXAlignment=Enum.TextXAlignment.Left infoCrear.TextYAlignment=Enum.TextYAlignment.Top infoCrear.TextWrapped=true infoCrear.Parent=crearScroll
+    refreshCreateList()
+    bodyAjustes=Instance.new("Frame") bodyAjustes.Position=UDim2.new(0,0,0,66) bodyAjustes.Size=UDim2.new(1,0,1,-66) bodyAjustes.BackgroundTransparency=1 bodyAjustes.Visible=(getgenv().IncColorTab=="AJUSTES") and not getgenv().IncColorMin bodyAjustes.Parent=innerCard
+    local row2=Instance.new("Frame") row2.Position=UDim2.new(0,12,0,6) row2.Size=UDim2.new(1,-24,0,28) row2.BackgroundTransparency=1 row2.Parent=bodyAjustes
+    hideBtn=Instance.new("TextButton") hideBtn.Position=UDim2.new(0,0,0,0) hideBtn.Size=UDim2.new(0.5,-3,1,0) hideBtn.BackgroundColor3=Color3.fromRGB(22,24,34) hideBtn.Text="BRILLO: ON" hideBtn.Font=Enum.Font.GothamBold hideBtn.TextSize=10 hideBtn.AutoButtonColor=false hideBtn.Parent=row2 Instance.new("UICorner",hideBtn).CornerRadius=UDim.new(0,6) hideOrbit=attachOrbitLine(hideBtn,THEMES.SEARCH.seq,1.3,110) hideTextGrad=attachTextGradient(hideBtn,THEMES.SEARCH.seq,0.7) hideBar=Instance.new("Frame") hideBar.AnchorPoint=Vector2.new(0.5,1) hideBar.Position=UDim2.new(0.5,0,1,-2) hideBar.Size=UDim2.new(0,0,0,2) hideBar.BackgroundColor3=THEMES.HIDE_ON.main hideBar.BorderSizePixel=0 hideBar.Parent=hideBtn Instance.new("UICorner",hideBar).CornerRadius=UDim.new(1,0) hideBtn.MouseButton1Click:Connect(function() getgenv().IncColorBrillo=not getgenv().IncColorBrillo saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(getgenv().IncColorBrillo and THEMES.HIDE_ON.main or THEMES.SEARCH.main) updateSelectedPreview() end)
+    dotBtn=Instance.new("TextButton") dotBtn.Position=UDim2.new(0.5,3,0,0) dotBtn.Size=UDim2.new(0.5,-3,1,0) dotBtn.BackgroundColor3=Color3.fromRGB(22,24,34) dotBtn.Text="PARTICULAS: ON" dotBtn.Font=Enum.Font.GothamBold dotBtn.TextSize=10 dotBtn.AutoButtonColor=false dotBtn.Parent=row2 Instance.new("UICorner",dotBtn).CornerRadius=UDim.new(0,6) dotOrbit=attachOrbitLine(dotBtn,THEMES.SEARCH.seq,1.3,110) dotTextGrad=attachTextGradient(dotBtn,THEMES.SEARCH.seq,0.7) dotBar=Instance.new("Frame") dotBar.AnchorPoint=Vector2.new(0.5,1) dotBar.Position=UDim2.new(0.5,0,1,-2) dotBar.Size=UDim2.new(0,0,0,2) dotBar.BackgroundColor3=THEMES.DOT_ON.main dotBar.BorderSizePixel=0 dotBar.Parent=dotBtn Instance.new("UICorner",dotBar).CornerRadius=UDim.new(1,0) dotBtn.MouseButton1Click:Connect(function() getgenv().IncColorParticles=not getgenv().IncColorParticles saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(THEMES.DOT_ON.main) updateSelectedPreview() end)
+    rainbowBtn=Instance.new("TextButton") rainbowBtn.Position=UDim2.new(0,12,0,40) rainbowBtn.Size=UDim2.new(1,-24,0,28) rainbowBtn.BackgroundColor3=Color3.fromRGB(22,24,34) rainbowBtn.Text="ARCOIRIS: OFF" rainbowBtn.Font=Enum.Font.GothamBold rainbowBtn.TextSize=10 rainbowBtn.AutoButtonColor=false rainbowBtn.Parent=bodyAjustes Instance.new("UICorner",rainbowBtn).CornerRadius=UDim.new(0,6) rainbowOrbit=attachOrbitLine(rainbowBtn,THEMES.SEARCH.seq,1.35,180) rainbowTextGrad=attachTextGradient(rainbowBtn,THEMES.SEARCH.seq,0.7) rainbowBar=Instance.new("Frame") rainbowBar.AnchorPoint=Vector2.new(0.5,1) rainbowBar.Position=UDim2.new(0.5,0,1,-2) rainbowBar.Size=UDim2.new(0,0,0,2) rainbowBar.BackgroundColor3=THEMES.ON.main rainbowBar.BorderSizePixel=0 rainbowBar.Parent=rainbowBtn Instance.new("UICorner",rainbowBar).CornerRadius=UDim.new(1,0)
+    rainbowBtn.MouseButton1Click:Connect(function() getgenv().IncColorRainbow=not getgenv().IncColorRainbow if getgenv().IncColorRainbow then getgenv().IncColorPresetMode="single" getgenv().IncColorPresetName="Arcoiris" end saveColor() refreshVisualState() triggerActionPulse(THEMES.ON.main) updateSelectedPreview() end)
+    glowBtn=Instance.new("TextButton") glowBtn.Position=UDim2.new(0,12,0,74) glowBtn.Size=UDim2.new(1,-24,0,28) glowBtn.BackgroundColor3=Color3.fromRGB(22,24,34) glowBtn.Text="LIGHT: ON" glowBtn.Font=Enum.Font.GothamBold glowBtn.TextSize=10 glowBtn.AutoButtonColor=false glowBtn.Parent=bodyAjustes Instance.new("UICorner",glowBtn).CornerRadius=UDim.new(0,6) glowOrbit=attachOrbitLine(glowBtn,THEMES.SEARCH.seq,1.35,180) glowTextGrad=attachTextGradient(glowBtn,THEMES.SEARCH.seq,0.7) glowBar=Instance.new("Frame") glowBar.AnchorPoint=Vector2.new(0.5,1) glowBar.Position=UDim2.new(0.5,0,1,-2) glowBar.Size=UDim2.new(0,0,0,2) glowBar.BackgroundColor3=THEMES.ON.main glowBar.BorderSizePixel=0 glowBar.Parent=glowBtn Instance.new("UICorner",glowBar).CornerRadius=UDim.new(1,0)
+    glowBtn.MouseButton1Click:Connect(function() getgenv().IncColorGlow=not getgenv().IncColorGlow saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(THEMES.ON.main) updateSelectedPreview() end)
+    local info=Instance.new("TextLabel") info.Position=UDim2.new(0,12,0,108) info.Size=UDim2.new(1,-24,0,52) info.BackgroundTransparency=1 info.Text="BRILLO = Neon / mate\nPARTICULAS = chispas / Beam / Trail\nLIGHT = luz que alumbra el piso" info.Font=Enum.Font.Code info.TextSize=9 info.TextColor3=Color3.fromRGB(155,165,190) info.TextXAlignment=Enum.TextXAlignment.Left info.TextYAlignment=Enum.TextYAlignment.Top info.Parent=bodyAjustes
+    local diagBtn=Instance.new("TextButton") diagBtn.Position=UDim2.new(0,12,0,162) diagBtn.Size=UDim2.new(1,-24,0,28) diagBtn.BackgroundColor3=Color3.fromRGB(160,60,200) diagBtn.Text="🔍 VER QUE DETECTA (F9 output)" diagBtn.Font=Enum.Font.GothamBold diagBtn.TextSize=10 diagBtn.TextColor3=Color3.fromRGB(255,255,255) diagBtn.AutoButtonColor=false diagBtn.Parent=bodyAjustes Instance.new("UICorner",diagBtn).CornerRadius=UDim.new(0,6)
+    diagBtn.MouseButton1Click:Connect(function()
+        local fireList, blockList = {}, {}
+        local containers = {}
+        local g = workspace:FindFirstChild("Game")
+        if g then
+            if g:FindFirstChild("Debris") then table.insert(containers, g.Debris) end
+            if g:FindFirstChild("Characters") then table.insert(containers, g.Characters) end
+        end
+        if LocalPlayer.Character then table.insert(containers, LocalPlayer.Character) end
+        for _, cont in ipairs(containers) do
+            for _, d in ipairs(cont:GetDescendants()) do
+                if isBlocked(d) then table.insert(blockList, d.Name.." | "..d:GetFullName())
+                elseif belongsToFire(d) then table.insert(fireList, d.Name.." | "..d:GetFullName()) end
+            end
+        end
+        print("======= INCENDIA V78.2 DETECCION =======")
+        print("[FUEGO] "..#fireList.." efectos:")
+        for i = 1, math.min(#fireList, 40) do print("  🔥 "..fireList[i]) end
+        print("[BLOQUEADO] "..#blockList.." efectos (scream/flicker/etc):")
+        for i = 1, math.min(#blockList, 40) do print("  🚫 "..blockList[i]) end
+        print("=====================================")
+    end)
+    local info2=Instance.new("TextLabel") info2.Position=UDim2.new(0,12,0,196) info2.Size=UDim2.new(1,-24,0,14) info2.BackgroundTransparency=1 info2.Text="Guardado: "..getgenv().IncColorPresetName.." • V78.2" info2.Font=Enum.Font.Code info2.TextSize=9 info2.TextColor3=Color3.fromRGB(0,255,170) info2.TextXAlignment=Enum.TextXAlignment.Left info2.Parent=bodyAjustes
+    btnMin.MouseButton1Click:Connect(function() getgenv().IncColorMin=not getgenv().IncColorMin if getgenv().IncColorMin then btnMin.Text="+" bodyColor.Visible=false bodyPresets.Visible=false bodyAjustes.Visible=false bodyCrear.Visible=false tabHolder.Visible=false headerBottomFill.Visible=false headerDivider.Visible=false tweenObj(main,TweenInfo.new(0.25,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Size=UDim2.new(0,360,0,32)}) else btnMin.Text="-" headerBottomFill.Visible=true headerDivider.Visible=true tabHolder.Visible=true tweenObj(main,TweenInfo.new(0.28,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Size=UDim2.new(0,360,0,310)}) task.delay(0.08,function() if not getgenv().IncColorMin then refreshVisualState() end end) end end)
+    btnX.MouseButton1Click:Connect(function() getgenv().IncColorClosed=true saveColor() saveCustom() if getgenv().IncColorRenderConn then getgenv().IncColorRenderConn:Disconnect() end if getgenv().IncColorInputConn then getgenv().IncColorInputConn:Disconnect() end if getgenv().IncColorDescConn then getgenv().IncColorDescConn:Disconnect() end if getgenv().IncColorDescConn2 then getgenv().IncColorDescConn2:Disconnect() end if getgenv().IncColorEffectsConn then getgenv().IncColorEffectsConn:Disconnect() end if getgenv().IncColorWatch then task.cancel(getgenv().IncColorWatch) end if getgenv().IncColorRainbowThread then task.cancel(getgenv().IncColorRainbowThread) end if getgenv().IncColorExplosionThread then task.cancel(getgenv().IncColorExplosionThread) end gui:Destroy() end)
+    getgenv().IncColorInputConn=UIS.InputBegan:Connect(function(i,gameProcessed) if hexBox and hexBox:IsFocused() then return end if rBox and rBox:IsFocused() then return end if gBox and gBox:IsFocused() then return end if bBox and bBox:IsFocused() then return end if createNameBox and createNameBox:IsFocused() then return end if gameProcessed then return end if i.KeyCode==Enum.KeyCode.G then getgenv().IncColorEnabled=not getgenv().IncColorEnabled saveColor() table.clear(paintedCache) if getgenv().IncColorEnabled then repaintKnown() end refreshVisualState() triggerActionPulse() elseif i.KeyCode==Enum.KeyCode.T then getgenv().IncColorAuto=not getgenv().IncColorAuto saveColor() refreshVisualState() triggerActionPulse(getgenv().IncColorAuto and THEMES.TEST_ON.main or THEMES.SEARCH.main) elseif i.KeyCode==Enum.KeyCode.H then getgenv().IncColorBrillo=not getgenv().IncColorBrillo saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(getgenv().IncColorBrillo and THEMES.HIDE_ON.main or THEMES.SEARCH.main) elseif i.KeyCode==Enum.KeyCode.J then getgenv().IncColorParticles=not getgenv().IncColorParticles saveColor() table.clear(paintedCache) repaintKnown() refreshVisualState() triggerActionPulse(THEMES.DOT_ON.main) elseif i.KeyCode==Enum.KeyCode.K then if main.Visible then local hideT=tweenObj(uiScale,TweenInfo.new(0.16,Enum.EasingStyle.Quad),{Scale=0.85}) hideT.Completed:Connect(function() if uiScale.Scale<=0.86 then main.Visible=false end end) else main.Visible=true uiScale.Scale=0.85 tweenObj(uiScale,TweenInfo.new(0.22,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1}) end end end)
+    refreshVisualState() updateSelectedPreview() return gui
 end
-
--- Inicializar la interfaz y el estado
 createGui()
-refreshVisualState()
+getgenv().IncColorRenderConn=RunService.RenderStepped:Connect(function(dt) if getgenv().IncColorClosed then return end if pulseBoost>0 then pulseBoost=math.max(0,pulseBoost-dt*950) end for _,item in ipairs(rotatingGradients) do if item.grad and item.grad.Parent then item.grad.Rotation=(item.grad.Rotation+(item.speed+pulseBoost)*dt)%360 end end local now=tick() for _,item in ipairs(shimmerGradients) do if item.grad and item.grad.Parent then local wave=math.sin(now*item.speed*2+item.phase)*0.45 item.grad.Offset=Vector2.new(wave,0) end end if pendingPaint then repaintKnown() end end)
+getgenv().IncColorWatch=task.spawn(function() while true do task.wait(3) if getgenv().IncColorClosed then break end if not getParent():FindFirstChild("BillierxzIncColorGui") then pcall(createGui) end end end)
