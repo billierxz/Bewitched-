@@ -56,7 +56,6 @@ local function loadColor() pcall(function() if readfile and isfile and isfile(SA
 loadColor()
 local function getCurrentColor() return Color3.fromRGB(math.clamp(getgenv().IncColorR,0,255),math.clamp(getgenv().IncColorG,0,255),math.clamp(getgenv().IncColorB,0,255)) end
 
--- ============ LISTA DE NOMBRES ============
 local PAINT_NAMES = {
     ["Incendia"]=true, ["IncendiaOnEquip"]=true, ["Flame_Att"]=true,
     ["Fire31"]=true, ["BeamFire beam 2"]=true, ["glowtrail"]=true,
@@ -76,7 +75,6 @@ local BLOCKED_CONTAINS = { "hollowscream", "windbeams" }
 local function isGUID(name) if not name then return false end if #name == 36 and name:sub(9,9)=="-" and name:sub(14,14)=="-" and name:sub(19,19)=="-" and name:sub(24,24)=="-" then return true end return false end
 local function isBlocked(inst) if not inst then return true end local p = inst for i = 1, 6 do if not p then break end local pn = p.Name:lower() if BLOCKED_EXACT[pn] then return true end for _, pat in ipairs(BLOCKED_CONTAINS) do if pn:find(pat, 1, true) then return true end end p = p.Parent end return false end
 
--- FIX FIRECIRCLE: Detecta el Beam y cualquier cosa dentro de FireCircle / CylindricalBeam / Ring
 local function belongsToFire(inst)
     if not inst then return false end
     if isBlocked(inst) then return false end
@@ -84,18 +82,12 @@ local function belongsToFire(inst)
     if PAINT_NAMES[name] then return true end
     if isGUID(name) then local ok, full = pcall(function() return inst:GetFullName() end) if ok and full:find("Characters") then return true end end
     if name == "Smoke" then local p = inst.Parent if p and (p.Name=="Flame_Att" or p.Name=="Incendia") then return true end return false end
-    
-    -- Si está dentro de algo de fuego
     local ok, full = pcall(function() return inst:GetFullName() end)
     if ok and full then
         if full:find("FireCircle") or full:find("CylindricalBeam") or full:find("BeamFire") or full:find("Flame_Att") or full:find("Incendia") or full:find("Bruciare") or full:find("FireFloor") then
-            -- Pero que no sea de Scream/Hollow (por seguridad)
-            if not full:find("HollowScream") and not full:find("Scream") and not full:find("Windbeams") then
-                return true
-            end
+            if not full:find("HollowScream") and not full:find("Scream") and not full:find("Windbeams") then return true end
         end
     end
-    
     if inst:IsA("ParticleEmitter") or inst:IsA("Beam") or inst:IsA("Trail") or inst:IsA("PointLight") or inst:IsA("Fire") then
         local p = inst.Parent
         for i=1,4 do if not p then break end if PAINT_NAMES[p.Name] then return true end if p.Name=="Ring" or p.Name=="CylindricalBeam" then return true end p = p.Parent end
@@ -110,7 +102,6 @@ local activeRoots = {}
 local bruciareZones = {}
 local function makeFlagSequence(colors) if not colors or #colors==0 then return ColorSequence.new(getCurrentColor()) end local keys={} for i,c in ipairs(colors) do local col=Color3.fromRGB(c[1],c[2],c[3]) local t0=(i-1)/#colors local t1=i/#colors table.insert(keys,ColorSequenceKeypoint.new(t0,col)) table.insert(keys,ColorSequenceKeypoint.new(math.max(t0,t1-0.002),col)) end keys[#keys]=ColorSequenceKeypoint.new(1,keys[#keys].Value) return ColorSequence.new(keys) end
 
--- PINTAR UNA INSTANCIA
 local function paintInstance(inst,color,flagSeq,isPride)
     if not inst then return end
     if inst.Name=="FireFloor" or inst.Name=="Flame_Att" then return end
@@ -147,7 +138,6 @@ local function paintEffect(root)
     for i=1, math.min(#desc, 40) do doInst(desc[i]) end
 end
 
--- REPINTAR CON MENOS LAG
 local function repaintKnown()
     if not getgenv().IncColorEnabled then return end
     local now=tick() if now-lastPaintTime<1.5 then pendingPaint=true return end
@@ -165,14 +155,14 @@ local function paintNearPoint(pos, radius)
     local isPride = getgenv().IncColorPresetMode=="pride" and getgenv().IncColorPrideColors
     local flagSeq = isPride and makeFlagSequence(getgenv().IncColorPrideColors) or nil
     for _,d in ipairs(debris:GetDescendants()) do
-        if isBlocked(d) then
-            -- skip
-        elseif d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") then
-            local pp=nil
-            if d.Parent and d.Parent:IsA("BasePart") then pp=d.Parent.Position elseif d.Parent and d.Parent:IsA("Attachment") then pp=d.Parent.WorldPosition elseif d.Parent then local p=d.Parent:FindFirstChildWhichIsA("BasePart",true) if p then pp=p.Position end end
-            if pp and (pp-pos).Magnitude<=radius then paintInstance(d,getCurrentColor(),flagSeq,isPride and true or false) end
-        elseif d:IsA("BasePart") and math.max(d.Size.X,d.Size.Y,d.Size.Z)<=8 and (d.Position-pos).Magnitude<=radius then
-            paintInstance(d,getCurrentColor(),nil,false)
+        if not isBlocked(d) then
+            if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") then
+                local pp=nil
+                if d.Parent and d.Parent:IsA("BasePart") then pp=d.Parent.Position elseif d.Parent and d.Parent:IsA("Attachment") then pp=d.Parent.WorldPosition elseif d.Parent then local p=d.Parent:FindFirstChildWhichIsA("BasePart",true) if p then pp=p.Position end end
+                if pp and (pp-pos).Magnitude<=radius then paintInstance(d,getCurrentColor(),flagSeq,isPride and true or false) end
+            elseif d:IsA("BasePart") and math.max(d.Size.X,d.Size.Y,d.Size.Z)<=8 and (d.Position-pos).Magnitude<=radius then
+                paintInstance(d,getCurrentColor(),nil,false)
+            end
         end
     end
     if g and g:FindFirstChild("Characters") then for _,cm in ipairs(g.Characters:GetChildren()) do local hrp=cm:FindFirstChild("HumanoidRootPart") if hrp and (hrp.Position-pos).Magnitude<=radius then for _,d in ipairs(cm:GetDescendants()) do if (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam")) and not isBlocked(d) then paintInstance(d,getCurrentColor(),flagSeq,isPride and true or false) end end end end end
