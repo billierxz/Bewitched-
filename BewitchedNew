@@ -1,3 +1,17 @@
+-- BEWITCHED FINAL UNICA GUI - by billierxz - Key: NUBPAYEZSCRIPT
+-- COMPAT DELTA / LINEA 1: si tu executor no tiene alguna de estas funciones, aqui se define un respaldo
+-- para que NO de "attempt to call a nil value" al arrancar. Ninguna linea de abajo llama a una funcion sin verificarla antes.
+if type(getgenv) ~= "function" then getgenv = function() return _G end end
+if type(gethui) ~= "function" then gethui = function() return game:GetService("CoreGui") end end
+if type(identifyexecutor) ~= "function" then identifyexecutor = function() return "Delta" end end
+if type(setclipboard) ~= "function" then setclipboard = function(...) return false end end
+if type(writefile) ~= "function" then writefile = function(...) return false end end
+if type(readfile) ~= "function" then readfile = function(...) return "" end end
+if type(isfile) ~= "function" then isfile = function(...) return false end end
+if type(isfolder) ~= "function" then isfolder = function(...) return false end end
+if type(makefolder) ~= "function" then makefolder = function(...) return false end end
+-- A partir de aqui va tu archivo original de la Key tal cual
+
 
 -- ============================================================
 -- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
@@ -5376,7 +5390,7 @@ function openBewitchedMain()
 end
 
 
--- ================= [2] V35 LOGICA COMPLETA - SIN SU GUI APARTE (la controla Airflow) =================
+-- ================= [2] V35 LOGICA COMPLETA =================
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- BEWITCHED V35 - Stomp Safe (Hold Real) + BG+Wheel + Partículas + ESP
@@ -7759,7 +7773,7 @@ end)
 
 print("V35 cargado - Stomp Safe + BG+Wheel en MAIN + partículas opciones + sliders")
 
--- ================= [3] ESP V66 LOGICA COMPLETA - SIN SU GUI APARTE =================
+-- ================= [3] ESP V66 LOGICA COMPLETA =================
 
 -- V66 ESP ALL STUFFS - by billierxz
 -- GUI IGUAL, SOLO MAS GRANDE + PESTAÑAS, VERSION = V66
@@ -8336,7 +8350,7 @@ getgenv().ESPRenderConn=RunService.RenderStepped:Connect(function(dt)
 end)
 getgenv().ESPWatch=task.spawn(function() while true do task.wait(3) if getgenv().ESPClosed then break end if not getParent():FindFirstChild("BillierxzESPGui") then pcall(createGui) end end end)
 
--- ================= [4] INCENDIA V78.4 LOGICA COMPLETA - SIN SU GUI APARTE =================
+-- ================= [4] INCENDIA V78.4 LOGICA COMPLETA =================
 
 -- V78.4 INCENDIA COLOR - by billierxz - FIX FIRE CIRCLE RITUALS + NEW SPELLS + HEX
 -- FIX: Scream/HollowScream/Flicker/Cursed/Windbeams/WeaponShop se bloquean SOLO por nombre EXACTO
@@ -8885,7 +8899,7 @@ getgenv().IncColorRenderConn=RunService.RenderStepped:Connect(function(dt) if ge
 getgenv().IncColorWatch=task.spawn(function() while true do task.wait(3) if getgenv().IncColorClosed then break end if not getParent():FindFirstChild("BillierxzIncColorGui") then pcall(createGui) end end end)
 
 
--- ================= [5] AUTO DRAW LOGICA (su loop lo maneja Airflow, ver autoDrawLoop) =================
+-- ================= [5] AUTO DRAW LOGICA =================
 
 -- auto draw/skip by billierxz
 local Players = game:GetService("Players")
@@ -9222,7 +9236,7 @@ end
 
 createGui()
 
--- ================= [6] AUTO SPAM LOGICA (su loop lo maneja Airflow, ver autoSpamLoop) =================
+-- ================= [6] AUTO SPAM LOGICA =================
 
 -- auto spam by billierxz
 local Players = game:GetService("Players")
@@ -9659,7 +9673,7 @@ end
 createGui()
 
 
--- ================= [7] GRIMOIRE LOGICA (Learn lo maneja Airflow, ver learnSpellSingle) =================
+-- ================= [7] GRIMOIRE LOGICA =================
 
 -- GUI GRIMOIRE AUTO LEARN — Modificada con minimizar y auto-abrir
 local Players = game:GetService("Players")
