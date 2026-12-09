@@ -1,5 +1,5 @@
 -- BEWITCHED FINAL UNICA GUI - by billierxz - Key: NUBPAYEZSCRIPT
--- COMPAT DELTA + OPIUMWARE: ningun llamado a executor truena si falta.
+-- COMPAT DELTA + OPIUMWARE
 if type(getgenv) ~= "function" then getgenv = function() return _G end end
 if type(loadstring) ~= "function" then if type(load) == "function" then loadstring = load end end
 if type(gethui) ~= "function" then gethui = function() return game:GetService("CoreGui") end end
@@ -12,9 +12,32 @@ if type(isfile) ~= "function" then isfile = function(...) return false end end
 if type(delfile) ~= "function" then delfile = function(...) return false end end
 if type(request) ~= "function" then if type(http_request) == "function" then request = http_request elseif type(syn) == "table" and type(syn.request) == "function" then request = syn.request end end
 if type(http_request) ~= "function" then if type(request) == "function" then http_request = request end end
+-- METODO POSTIMG V23.5: ImageLabel NO acepta https directo. Hay que descargar + writefile + getcustomasset.
+-- Si es ID numerico -> rbxassetid, si ya es rbxassetid -> tal cual, si es http -> descargar y getcustomasset.
+function BewitchedGetImage(url)
+    if not url or url == "" then return "" end
+    local id = tostring(url):match("^(%d+)$")
+    if id then return "rbxassetid://" .. id end
+    if tostring(url):find("rbxassetid") then return url end
+    if not tostring(url):find("http") then return url end
+    if type(getcustomasset) ~= "function" or type(writefile) ~= "function" then return url end
+    local fileName = "bewitched_" .. tostring(url):gsub("%W", ""):sub(1, 30) .. ".png"
+    if type(isfile) == "function" and isfile(fileName) then local ok, asset = pcall(function() return getcustomasset(fileName) end) if ok and asset then return asset end end
+    local req = nil
+    if type(http_request) == "function" then req = http_request elseif type(request) == "function" then req = request elseif type(syn) == "table" and type(syn.request) == "function" then req = syn.request end
+    if req then
+        local ok, res = pcall(function() return req({Url = url, Method = "GET"}) end)
+        if ok and res and res.Body and #res.Body > 1000 then
+            local okW = pcall(function() writefile(fileName, res.Body) end)
+            if okW then local ok2, asset2 = pcall(function() return getcustomasset(fileName) end) if ok2 and asset2 then return asset2 end end
+        end
+    end
+    return url
+end
+getgenv().BewitchedGetImage = BewitchedGetImage
 
 -- ================= [1] KEY GUI =================
-(function()
+;(function()
 
 -- ============================================================
 -- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
@@ -452,7 +475,7 @@ keyBox.FocusLost:Connect(function(enter) if enter then checkKey() end end)
 end)() -- fin [1] KEY GUI
 
 -- ================= [1b] LIBRARY AIRFLOW =================
-(function()
+;(function()
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
@@ -5205,7 +5228,7 @@ local Airflow = Library
 end)() -- fin [1b] LIBRARY AIRFLOW
 
 -- ================= GUI UNICA =================
-(function()
+;(function()
 
 BEWITCHED_SINGLE_GUI = true
 getgenv().BewitchedAutoDraw = getgenv().BewitchedAutoDraw or false
@@ -5264,6 +5287,9 @@ function openBewitchedMain()
     Main:CreateButton({ Name = "LIMPIAR TARGET", Desc = "Borra toda la lista TARGET", Callback = function() if getgenv().AIOConfig then getgenv().AIOConfig.targets = {} end end })
     Main:CreateSection("SKILL CHECK - V35")
     Main:CreateDropdown({ Name = "SKILL MODE", Desc = "GREAT / PERFECT / OFF", Options = {"GREAT", "PERFECT", "OFF"}, Default = getgenv().AIOConfig and getgenv().AIOConfig.skillMode or "GREAT", Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.skillMode = v end end })
+    Main:CreateSection("SONIDO - DE LA GUI VIEJA, AHORA AQUI")
+    Main:CreateToggle({ Name = "SONIDO CLICK", Desc = "Sonido al dar click (V35)", Default = getgenv().AIOConfig and getgenv().AIOConfig.clickSound or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.clickSound = v end end })
+    Main:CreateToggle({ Name = "SONIDO STOMP", Desc = "Sonido al pisar (V35)", Default = getgenv().AIOConfig and getgenv().AIOConfig.stompSound or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.stompSound = v end end })
     local ESP = Window:CreateTab({ Name = "ESP", Desc = "ESP V66 + 6 de V35", Icon = "eye" })
     ESP:CreateSection("ESP - JUGADORES V66")
     ESP:CreateToggle({ Name = "ESP ALL", Desc = "ESP de jugadores", Default = getgenv().ESPEnabled == nil and true or getgenv().ESPEnabled, Callback = function(v) getgenv().ESPEnabled = v end })
@@ -5302,23 +5328,23 @@ function openBewitchedMain()
     AS:CreateButton({ Name = "APRENDER: Unknotting Spell", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("Unknotting Spell") end })
     AS:CreateButton({ Name = "APRENDER: Spirit Sealing", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("Spirit Sealing") end })
     local EX = Window:CreateTab({ Name = "EXTRAS", Desc = "BG + Wheel + Trackers", Icon = "settings" })
-    EX:CreateSection("BG + WHEEL - APLICAN A ESTA GUI")
-    EX:CreateInput({ Name = "BG - link", Desc = "Link BG", Placeholder = "Link BG...", Callback = function(t) getgenv().BewitchedBGInput = t end })
-    EX:CreateButton({ Name = "APLICAR BG", Desc = "Aplica BG a esta GUI", Callback = function() local l = getgenv().BewitchedBGInput if l and l ~= "" then if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.Image = l getgenv().BewitchedAirflowBg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) end if getgenv().AIOConfig then table.insert(getgenv().AIOConfig.bgList or {}, l) end end end })
-    EX:CreateSlider({ Name = "OPACIDAD BG", Desc = "0 = invisible, 100 = solido. Aplica a esta GUI Airflow", Min = 0, Max = 100, Default = (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) * 100, Callback = function(v) local o = v / 100 if getgenv().AIOConfig then getgenv().AIOConfig.bgOpacity = o end if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.ImageTransparency = 1 - o end end })
+    EX:CreateSection("BG + WHEEL - APLICAN A ESTA GUI (METODO V23.5)")
+    EX:CreateInput({ Name = "BG - link", Desc = "Link postimg https://i.postimg.cc/... o solo ID numerico", Placeholder = "Link BG...", Callback = function(t) getgenv().BewitchedBGInput = t end })
+    EX:CreateButton({ Name = "APLICAR BG", Desc = "Descarga y aplica BG a esta GUI (V23.5)", Callback = function() local l = getgenv().BewitchedBGInput if l and l ~= "" then local asset = BewitchedGetImage(l) if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.Image = asset getgenv().BewitchedAirflowBg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) end if getgenv().AIOConfig then table.insert(getgenv().AIOConfig.bgList or {}, l) end end end })
+    EX:CreateSlider({ Name = "OPACIDAD BG", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) * 100, Callback = function(v) local o = v / 100 if getgenv().AIOConfig then getgenv().AIOConfig.bgOpacity = o end if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.ImageTransparency = 1 - o end end })
     EX:CreateInput({ Name = "WHEEL - link", Desc = "Link WHEEL", Placeholder = "Link WHEEL...", Callback = function(t) getgenv().BewitchedWheelInput = t end })
     EX:CreateButton({ Name = "APLICAR WHEEL", Desc = "Aplica Wheel", Callback = function() if getgenv().AIOConfig then local l = getgenv().BewitchedWheelInput if l and l ~= "" then table.insert(getgenv().AIOConfig.wheelList or {}, l) end end end })
     EX:CreateSlider({ Name = "OPACIDAD WHEEL", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = (getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0) * 100, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.wheelOpacity = v / 100 end end })
     EX:CreateSection("TRACKERS")
     EX:CreateToggle({ Name = "REGENT NOTIFY", Desc = "Notifica cuando cambia regente", Default = getgenv().AIOConfig and getgenv().AIOConfig.regentNotify or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.regentNotify = v end end })
     EX:CreateToggle({ Name = "TREE STATUS", Desc = "Muestra cooldown White Tree", Default = getgenv().AIOConfig and getgenv().AIOConfig.treeStatus or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.treeStatus = v end end })
-    EX:CreateLabel({ Text = "Particulas V35: OFF | Sonidos: ON | DeathRose: FUERA | made by billierxz" })
+    EX:CreateLabel({ Text = "Particulas V35: OFF | Sonidos: ON | DeathRose: FUERA | GUI vieja: OFF | made by billierxz" })
     EX:CreateSection("SISTEMA")
     EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
     EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda config de Airflow", Callback = function() Window:SaveConfig("default") end })
     EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra esta GUI", Callback = function() Window:Destroy() end })
     local _bgParent = Window.Root or Window.Gui or Window.Main or nil
-    if _bgParent then local _bg = Instance.new("ImageLabel") _bg.Name = "BewitchedAirflowBg" _bg.Image = "https://i.postimg.cc/W3Y9MjXb/ea8426fe5bd29329b02ee35b8f3a673a-(2).jpg" _bg.BackgroundTransparency = 1 _bg.Size = UDim2.new(1, 0, 1, 0) _bg.Position = UDim2.new(0, 0, 0, 0) _bg.ScaleType = Enum.ScaleType.Crop _bg.ZIndex = 0 _bg.Parent = _bgParent getgenv().BewitchedAirflowBg = _bg end
+    if _bgParent then local _bg = Instance.new("ImageLabel") _bg.Name = "BewitchedAirflowBg" _bg.Image = BewitchedGetImage("https://i.postimg.cc/W3Y9MjXb/ea8426fe5bd29329b02ee35b8f3a673a-(2).jpg") _bg.BackgroundTransparency = 1 _bg.Size = UDim2.new(1, 0, 1, 0) _bg.Position = UDim2.new(0, 0, 0, 0) _bg.ScaleType = Enum.ScaleType.Crop _bg.ZIndex = 0 _bg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) _bg.Parent = _bgParent getgenv().BewitchedAirflowBg = _bg end
     Window:LoadConfig()
     autoDrawLoop()
     autoSpamLoop()
@@ -5327,7 +5353,7 @@ end
 end)() -- fin GUI UNICA
 
 -- ================= [2] V35 =================
-(function()
+;(function()
 -- ═══════════════════════════════════════════════════════════════════════
 -- BEWITCHED V35 - Stomp Safe (Hold Real) + BG+Wheel + Partículas + ESP
 -- ═══════════════════════════════════════════════════════════════════════
@@ -5405,12 +5431,13 @@ local Gui = Instance.new("ScreenGui")
 Gui.Name = GUI_RANDOM
 Gui.ResetOnSpawn = false
 Gui.IgnoreGuiInset = true
-Gui.Parent = getGuiParent()
+Gui.Parent = nil -- GUI VIEJA BEWITCHED OLD SUPRIMIDA, solo logica, no se muestra
 Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 Gui:SetAttribute("V34", true)
 if syn and syn.protect_gui then pcall(function() syn.protect_gui(Gui) end) end
 
-local function ensureGui() if BEWITCHED_SINGLE_GUI then return end -- GUI aparte V35 suprimida
+local function ensureGui() return end
+local function ensureGui_OLD()
     if not Gui or not Gui.Parent then pcall(function() Gui.Parent = getGuiParent() end) end
 end
 LP.CharacterAdded:Connect(function() task.wait(1) ensureGui() end)
@@ -7711,7 +7738,7 @@ print("V35 cargado - Stomp Safe + BG+Wheel en MAIN + partículas opciones + slid
 end)() -- fin [2] V35
 
 -- ================= [3] ESP V66 =================
-(function()
+;(function()
 -- V66 ESP ALL STUFFS - by billierxz
 -- GUI IGUAL, SOLO MAS GRANDE + PESTAÑAS, VERSION = V66
 -- Pestañas: [ ESP ] [ ESP Only ] [ ESP Stuff ]
@@ -8290,7 +8317,7 @@ getgenv().ESPWatch=task.spawn(function() while true do task.wait(3) if getgenv()
 end)() -- fin [3] ESP V66
 
 -- ================= [4] INCENDIA =================
-(function()
+;(function()
 -- V78.4 INCENDIA COLOR - by billierxz - FIX FIRE CIRCLE RITUALS + NEW SPELLS + HEX
 -- FIX: Scream/HollowScream/Flicker/Cursed/Windbeams/WeaponShop se bloquean SOLO por nombre EXACTO
 -- FIX: Fire Circle detectado en Workspace.Game.Rituals (Limites de partes removido para pintarlo completo)
@@ -8841,7 +8868,7 @@ getgenv().IncColorWatch=task.spawn(function() while true do task.wait(3) if getg
 end)() -- fin [4] INCENDIA
 
 -- ================= [5] AUTO DRAW =================
-(function()
+;(function()
 -- auto draw/skip by billierxz
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9180,7 +9207,7 @@ createGui()
 end)() -- fin [5] AUTO DRAW
 
 -- ================= [6] AUTO SPAM =================
-(function()
+;(function()
 -- auto spam by billierxz
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9619,7 +9646,7 @@ createGui()
 end)() -- fin [6] AUTO SPAM
 
 -- ================= [7] GRIMOIRE =================
-(function()
+;(function()
 -- GUI GRIMOIRE AUTO LEARN — Modificada con minimizar y auto-abrir
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9947,22 +9974,30 @@ end
 createGui()
 end)() -- fin [7] GRIMOIRE
 
+-- KILLER GUI VIEJA: mata por marca V34 (nombre aleatorio F1234567) y por nombres conocidos. NO toca BewitchedKey ni Airflow.
 task.spawn(function()
-    local KILL = {BillierxzESPGui=true, BillierxzIncColorGui=true, AutoDrawGui=true, AutoSpamGui=true, GrimoireAutoLearnGui=true, ForceGUI=true, IncendiaColorGui=true, ESPGui=true, AutoDrawSkipGui=true}
     while true do task.wait(0.5) pcall(function()
         local parents = {} local ok1, h = pcall(function() return gethui() end) if ok1 and h then table.insert(parents, h) end
         local lp = game:GetService("Players").LocalPlayer if lp then local pg = lp:FindFirstChild("PlayerGui") if pg then table.insert(parents, pg) end end
-        for _, par in ipairs(parents) do for _, g in ipairs(par:GetChildren()) do if g:IsA("ScreenGui") and KILL[g.Name] then g:Destroy() end end end
+        for _, par in ipairs(parents) do for _, g in ipairs(par:GetChildren()) do
+            if g:IsA("ScreenGui") then
+                local isOld = false
+                pcall(function() if g:GetAttribute("V34") == true then isOld = true end end)
+                if g.Name == "BillierxzESPGui" or g.Name == "BillierxzIncColorGui" or g.Name == "AutoDrawGui" or g.Name == "AutoSpamGui" or g.Name == "GrimoireAutoLearnGui" or g.Name == "ForceGUI" or g.Name == "IncendiaColorGui" or g.Name == "ESPGui" or g.Name == "AutoDrawSkipGui" then isOld = true end
+                if isOld and g.Name ~= "BewitchedKey" then g:Destroy() end
+            end
+        end end
     end) end
 end)
+-- FOTO POSTIMG con metodo V23.5 (descargar + getcustomasset), NO https directo
 task.spawn(function() task.wait(0.5) pcall(function()
     local parents = {} local ok1, h = pcall(function() return gethui() end) if ok1 and h then table.insert(parents, h) end
     local lp = game:GetService("Players").LocalPlayer if lp then local pg = lp:FindFirstChild("PlayerGui") if pg then table.insert(parents, pg) end end
     for _, par in ipairs(parents) do for _, g in ipairs(par:GetChildren()) do
         if g:IsA("ScreenGui") and (g.Name:find("Bewitched") or g.Name:find("Key")) and not g:FindFirstChild("BewitchedBluePhoto") then
-            local img = Instance.new("ImageLabel") img.Name = "BewitchedBluePhoto" img.Image = "https://i.postimg.cc/W3Y9MjXb/ea8426fe5bd29329b02ee35b8f3a673a-(2).jpg" img.BackgroundTransparency = 1 img.Size = UDim2.new(0, 180, 0, 180) img.Position = UDim2.new(1, -190, 0, 10) img.ScaleType = Enum.ScaleType.Fit img.ZIndex = 50 img.Parent = g
+            local img = Instance.new("ImageLabel") img.Name = "BewitchedBluePhoto" img.Image = BewitchedGetImage("https://i.postimg.cc/W3Y9MjXb/ea8426fe5bd29329b02ee35b8f3a673a-(2).jpg") img.BackgroundTransparency = 1 img.Size = UDim2.new(0, 180, 0, 180) img.Position = UDim2.new(1, -190, 0, 10) img.ScaleType = Enum.ScaleType.Fit img.ZIndex = 50 img.Parent = g
         end
     end end
 end) end)
 
-print("BEWITCHED FINAL UNICA GUI cargado - by billierxz - Delta + Opiumware")
+print("BEWITCHED FINAL UNICA GUI cargado - by billierxz - Delta + Opiumware - GUI vieja OFF - postimg V23.5")
