@@ -1,6 +1,5 @@
 -- BEWITCHED FINAL UNICA GUI - by billierxz - Key: NUBPAYEZSCRIPT
--- COMPAT DELTA / LINEA 1: si tu executor no tiene alguna de estas funciones, aqui se define un respaldo
--- para que NO de "attempt to call a nil value" al arrancar. Ninguna linea de abajo llama a una funcion sin verificarla antes.
+-- FIX 1: COMPAT DELTA
 if type(getgenv) ~= "function" then getgenv = function() return _G end end
 if type(gethui) ~= "function" then gethui = function() return game:GetService("CoreGui") end end
 if type(identifyexecutor) ~= "function" then identifyexecutor = function() return "Delta" end end
@@ -8,10 +7,12 @@ if type(setclipboard) ~= "function" then setclipboard = function(...) return fal
 if type(writefile) ~= "function" then writefile = function(...) return false end end
 if type(readfile) ~= "function" then readfile = function(...) return "" end end
 if type(isfile) ~= "function" then isfile = function(...) return false end end
-if type(isfolder) ~= "function" then isfolder = function(...) return false end end
-if type(makefolder) ~= "function" then makefolder = function(...) return false end end
--- A partir de aqui va tu archivo original de la Key tal cual
+-- FIX 2: LIMITE 200 LOCALES - CADA modulo va en su propio do ... end, Key incluida.
+-- Library es global para que la GUI unica la use. openBewitchedMain es global.
 
+
+-- ================= [1] KEY + AIRFLOW - EN SU PROPIO do ... end (FIX 200 LOCALES) =================
+do
 
 -- ============================================================
 -- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
@@ -461,7 +462,7 @@ local Players = game:GetService("Players")
 
 local LocalPlayer = Players.LocalPlayer
 
-local Library = {}
+Library = {}  -- FIX: global, para que sobreviva al do ... end de la Key
 
 Library.Flags = {}
 Library.Windows = {}
@@ -5209,6 +5210,11 @@ local Airflow = Library
 -- ================= VENTANA PRINCIPAL BEWITCHED =================
 -- Esta parte solo se ejecuta cuando la key es correcta, porque openBewitchedMain se llama desde checkKey()
 
+end -- fin [1] KEY + AIRFLOW (sus 131 local ya se liberaron)
+
+
+-- ================= GUI UNICA - EN SU PROPIO do ... end (FIX 200 LOCALES) =================
+do
 -- ================= VENTANA UNICA BEWITCHED - 1 SOLA GUI =================
 -- Esta es LA GUI. La Key abre esta ventana Airflow y aqui estan TODAS las funciones.
 -- Ningun modulo crea su GUI aparte: al final de cada modulo su ventana se oculta/destruye
@@ -5388,10 +5394,11 @@ function openBewitchedMain()
     autoDrawLoop()
     autoSpamLoop()
 end
+end -- fin GUI UNICA (cierra do)
 
 
--- ================= [2] V35 LOGICA COMPLETA =================
-
+-- ================= [2] V35 LOGICA COMPLETA - EN SU PROPIO do ... end (FIX 200 LOCALES) =================
+do
 -- ═══════════════════════════════════════════════════════════════════════
 -- BEWITCHED V35 - Stomp Safe (Hold Real) + BG+Wheel + Partículas + ESP
 -- ═══════════════════════════════════════════════════════════════════════
@@ -5474,7 +5481,7 @@ Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 Gui:SetAttribute("V34", true)
 if syn and syn.protect_gui then pcall(function() syn.protect_gui(Gui) end) end
 
-local function ensureGui() if BEWITCHED_SINGLE_GUI then return end -- PATCH: GUI aparte V35 suprimida, usa Airflow
+local function ensureGui() if BEWITCHED_SINGLE_GUI then return end -- PATCH: GUI aparte V35 suprimida
     if not Gui or not Gui.Parent then pcall(function() Gui.Parent = getGuiParent() end) end
 end
 LP.CharacterAdded:Connect(function() task.wait(1) ensureGui() end)
@@ -7772,9 +7779,11 @@ task.spawn(function()
 end)
 
 print("V35 cargado - Stomp Safe + BG+Wheel en MAIN + partículas opciones + sliders")
+end -- fin [2] V35 LOGICA COMPLETA
 
--- ================= [3] ESP V66 LOGICA COMPLETA =================
 
+-- ================= [3] ESP V66 LOGICA COMPLETA - EN SU PROPIO do ... end (FIX 200 LOCALES) =================
+do
 -- V66 ESP ALL STUFFS - by billierxz
 -- GUI IGUAL, SOLO MAS GRANDE + PESTAÑAS, VERSION = V66
 -- Pestañas: [ ESP ] [ ESP Only ] [ ESP Stuff ]
@@ -8349,9 +8358,11 @@ getgenv().ESPRenderConn=RunService.RenderStepped:Connect(function(dt)
     end
 end)
 getgenv().ESPWatch=task.spawn(function() while true do task.wait(3) if getgenv().ESPClosed then break end if not getParent():FindFirstChild("BillierxzESPGui") then pcall(createGui) end end end)
+end -- fin [3] ESP V66 LOGICA COMPLETA
 
--- ================= [4] INCENDIA V78.4 LOGICA COMPLETA =================
 
+-- ================= [4] INCENDIA V78.4 LOGICA COMPLETA - EN SU PROPIO do ... end (FIX 200 LOCALES) =================
+do
 -- V78.4 INCENDIA COLOR - by billierxz - FIX FIRE CIRCLE RITUALS + NEW SPELLS + HEX
 -- FIX: Scream/HollowScream/Flicker/Cursed/Windbeams/WeaponShop se bloquean SOLO por nombre EXACTO
 -- FIX: Fire Circle detectado en Workspace.Game.Rituals (Limites de partes removido para pintarlo completo)
@@ -8898,9 +8909,11 @@ createGui()
 getgenv().IncColorRenderConn=RunService.RenderStepped:Connect(function(dt) if getgenv().IncColorClosed then return end if pulseBoost>0 then pulseBoost=math.max(0,pulseBoost-dt*950) end for _,item in ipairs(rotatingGradients) do if item.grad and item.grad.Parent then item.grad.Rotation=(item.grad.Rotation+(item.speed+pulseBoost)*dt)%360 end end local now=tick() for _,item in ipairs(shimmerGradients) do if item.grad and item.grad.Parent then local wave=math.sin(now*item.speed*2+item.phase)*0.45 item.grad.Offset=Vector2.new(wave,0) end end if pendingPaint then repaintKnown() end end)
 getgenv().IncColorWatch=task.spawn(function() while true do task.wait(3) if getgenv().IncColorClosed then break end if not getParent():FindFirstChild("BillierxzIncColorGui") then pcall(createGui) end end end)
 
+end -- fin [4] INCENDIA V78.4 LOGICA COMPLETA
 
--- ================= [5] AUTO DRAW LOGICA =================
 
+-- ================= [5] AUTO DRAW LOGICA - EN SU PROPIO do ... end (FIX 200 LOCALES) =================
+do
 -- auto draw/skip by billierxz
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9235,9 +9248,11 @@ local function createGui()
 end
 
 createGui()
+end -- fin [5] AUTO DRAW LOGICA
 
--- ================= [6] AUTO SPAM LOGICA =================
 
+-- ================= [6] AUTO SPAM LOGICA - EN SU PROPIO do ... end (FIX 200 LOCALES) =================
+do
 -- auto spam by billierxz
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9672,9 +9687,11 @@ end
 
 createGui()
 
+end -- fin [6] AUTO SPAM LOGICA
 
--- ================= [7] GRIMOIRE LOGICA =================
 
+-- ================= [7] GRIMOIRE LOGICA - EN SU PROPIO do ... end (FIX 200 LOCALES) =================
+do
 -- GUI GRIMOIRE AUTO LEARN — Modificada con minimizar y auto-abrir
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9999,6 +10016,8 @@ local function createGui()
 end
 
 createGui()
+end -- fin [7] GRIMOIRE LOGICA
+
 -- ================= OCULTAR GUIs APARTE: SOLO QUEDA LA GUI AIRFLOW =================
 -- Cada modulo de abajo crea su ventana aparte en su codigo original. Como ya tenemos
 -- LA GUI unica arriba, aqui se oculta/destruye esa ventana aparte al final de cada modulo,
@@ -10026,4 +10045,4 @@ end)
 
 
 
-print("BEWITCHED FINAL UNICA GUI cargado - by billierxz - Key NUBPAYEZSCRIPT")
+print("BEWITCHED FINAL UNICA GUI cargado - by billierxz - Key NUBPAYEZSCRIPT - FIX 200 locales")
