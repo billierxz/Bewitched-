@@ -1,14 +1,20 @@
 -- BEWITCHED FINAL UNICA GUI - by billierxz - Key: NUBPAYEZSCRIPT
+-- COMPAT DELTA + OPIUMWARE: ningun llamado a executor truena si falta.
 if type(getgenv) ~= "function" then getgenv = function() return _G end end
+if type(loadstring) ~= "function" then if type(load) == "function" then loadstring = load end end
 if type(gethui) ~= "function" then gethui = function() return game:GetService("CoreGui") end end
-if type(identifyexecutor) ~= "function" then identifyexecutor = function() return "Delta" end end
+do local _orig_gethui = gethui gethui = function() local ok, h = pcall(_orig_gethui) if ok and h then return h end return game:GetService("CoreGui") end end
+if type(identifyexecutor) ~= "function" then identifyexecutor = function() return "Unknown" end end
 if type(setclipboard) ~= "function" then setclipboard = function(...) return false end end
 if type(writefile) ~= "function" then writefile = function(...) return false end end
 if type(readfile) ~= "function" then readfile = function(...) return "" end end
 if type(isfile) ~= "function" then isfile = function(...) return false end end
+if type(delfile) ~= "function" then delfile = function(...) return false end end
+if type(request) ~= "function" then if type(http_request) == "function" then request = http_request elseif type(syn) == "table" and type(syn.request) == "function" then request = syn.request end end
+if type(http_request) ~= "function" then if type(request) == "function" then http_request = request end end
 
 -- ================= [1] KEY GUI =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 
 -- ============================================================
 -- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
@@ -443,13 +449,10 @@ keyBox.FocusLost:Connect(function(enter) if enter then checkKey() end end)
 
 -- Esta funcion la definimos despues, pero la key GUI la necesita
 -- La declaramos como global local aqui para que no de error
-function openBewitchedMain()
-    -- Se llena abajo despues de la libreria
-end -- cierra stub openBewitchedMain (vacio, se llena abajo)
 end)() -- fin [1] KEY GUI
 
 -- ================= [1b] LIBRARY AIRFLOW =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
@@ -5202,7 +5205,7 @@ local Airflow = Library
 end)() -- fin [1b] LIBRARY AIRFLOW
 
 -- ================= GUI UNICA =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 
 BEWITCHED_SINGLE_GUI = true
 getgenv().BewitchedAutoDraw = getgenv().BewitchedAutoDraw or false
@@ -5216,9 +5219,7 @@ getgenv().BewitchedWheelInput = ""
 local function findPlayerByName(q)
     q = (q or ""):gsub("^%s+",""):gsub("%s+$","")
     if q == "" then return nil end
-    for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
-        if p.Name:lower():find(q:lower(), 1, true) then return p.Name end
-    end
+    for _, p in ipairs(game:GetService("Players"):GetPlayers()) do if p.Name:lower():find(q:lower(), 1, true) then return p.Name end end
     return q
 end
 local function summaryText()
@@ -5229,40 +5230,22 @@ local function summaryText()
     return "Stomp: "..stomp.." | Skill: "..(c and c.skillMode or "GREAT").." | ESP: "..on(getgenv().ESPEnabled).." | Incendia: "..on(getgenv().IncColorEnabled).." | AutoDraw: "..on(getgenv().BewitchedAutoDraw).." | AutoSpam: "..on(getgenv().BewitchedAutoSpam)
 end
 local function autoDrawLoop()
-    task.spawn(function()
-        while true do
-            task.wait(0.25)
-            pcall(function()
-                if not getgenv().BewitchedAutoDraw then return end
-                local LP2 = game:GetService("Players").LocalPlayer local char = LP2.Character if not char then return end
-                local hrp = char:FindFirstChild("HumanoidRootPart") if not hrp then return end
-                for _, tool in ipairs(char:GetChildren()) do
-                    if tool:IsA("Tool") and (string.find(tool.Name, "Sigil", 1, true) or string.find(tool.Name, "Summon", 1, true)) then
-                        local args = {"Placement", "Place", tool.Name, CFrame.new(hrp.Position.X, hrp.Position.Y - 3, hrp.Position.Z)}
-                        game:GetService("ReplicatedStorage").Network.Server:FireServer(unpack(args)) break
-                    end
-                end
-            end)
-        end
-    end)
+    task.spawn(function() while true do task.wait(0.25) pcall(function()
+        if not getgenv().BewitchedAutoDraw then return end
+        local LP2 = game:GetService("Players").LocalPlayer local char = LP2.Character if not char then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart") if not hrp then return end
+        for _, tool in ipairs(char:GetChildren()) do if tool:IsA("Tool") and (string.find(tool.Name, "Sigil", 1, true) or string.find(tool.Name, "Summon", 1, true)) then game:GetService("ReplicatedStorage").Network.Server:FireServer(unpack({"Placement", "Place", tool.Name, CFrame.new(hrp.Position.X, hrp.Position.Y - 3, hrp.Position.Z)})) break end end
+    end) end end)
 end
 local function autoSpamLoop()
-    task.spawn(function()
-        while true do
-            task.wait(math.max(0, getgenv().BewitchedSpamDelay or 0))
-            pcall(function()
-                if not getgenv().BewitchedAutoSpam then return end
-                local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui") if not pg then return end
-                local clasher = pg:FindFirstChild("Clasher") if not clasher or not clasher.Visible then return end
-                local VIM = game:GetService("VirtualInputManager")
-                VIM:SendMouseButtonEvent(0, 0, 0, true, game, 0) VIM:SendMouseButtonEvent(0, 0, 0, false, game, 0)
-            end)
-        end
-    end)
+    task.spawn(function() while true do task.wait(math.max(0, getgenv().BewitchedSpamDelay or 0)) pcall(function()
+        if not getgenv().BewitchedAutoSpam then return end
+        local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui") if not pg then return end
+        local clasher = pg:FindFirstChild("Clasher") if not clasher or not clasher.Visible then return end
+        local VIM = game:GetService("VirtualInputManager") VIM:SendMouseButtonEvent(0, 0, 0, true, game, 0) VIM:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+    end) end end)
 end
-local function learnSpellSingle(name)
-    pcall(function() return game:GetService("ReplicatedStorage").Network.Grimoire:InvokeServer(unpack({"Learn", name})) end)
-end
+local function learnSpellSingle(name) pcall(function() return game:GetService("ReplicatedStorage").Network.Grimoire:InvokeServer(unpack({"Learn", name})) end) end
 function openBewitchedMain()
     local Airflow = Library
     local Window = Airflow:CreateWindow({ Name = "Bewitched", LoadingSubtitle = "by billierxz", ToggleUIKeybind = "RightControl", ConfigurationSaving = { Enabled = true, FolderName = "BewitchedByBillierxz", FileName = "default" }, Home = { Name = "Home", Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" }, Pages = { { Name = "Info", Icon = "info", Content = "Bewitched By Billierxz" } } } })
@@ -5334,12 +5317,8 @@ function openBewitchedMain()
     EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
     EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda config de Airflow", Callback = function() Window:SaveConfig("default") end })
     EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra esta GUI", Callback = function() Window:Destroy() end })
-    -- BG de Airflow: foto azul por defecto, guardada en getgenv para que APLICAR BG la cambie
     local _bgParent = Window.Root or Window.Gui or Window.Main or nil
-    if _bgParent then
-        local _bg = Instance.new("ImageLabel") _bg.Name = "BewitchedAirflowBg" _bg.Image = "https://i.postimg.cc/W3Y9MjXb/ea8426fe5bd29329b02ee35b8f3a673a-(2).jpg" _bg.BackgroundTransparency = 1 _bg.Size = UDim2.new(1, 0, 1, 0) _bg.Position = UDim2.new(0, 0, 0, 0) _bg.ScaleType = Enum.ScaleType.Crop _bg.ZIndex = 0 _bg.Parent = _bgParent
-        getgenv().BewitchedAirflowBg = _bg
-    end
+    if _bgParent then local _bg = Instance.new("ImageLabel") _bg.Name = "BewitchedAirflowBg" _bg.Image = "https://i.postimg.cc/W3Y9MjXb/ea8426fe5bd29329b02ee35b8f3a673a-(2).jpg" _bg.BackgroundTransparency = 1 _bg.Size = UDim2.new(1, 0, 1, 0) _bg.Position = UDim2.new(0, 0, 0, 0) _bg.ScaleType = Enum.ScaleType.Crop _bg.ZIndex = 0 _bg.Parent = _bgParent getgenv().BewitchedAirflowBg = _bg end
     Window:LoadConfig()
     autoDrawLoop()
     autoSpamLoop()
@@ -5348,7 +5327,7 @@ end
 end)() -- fin GUI UNICA
 
 -- ================= [2] V35 =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 -- ═══════════════════════════════════════════════════════════════════════
 -- BEWITCHED V35 - Stomp Safe (Hold Real) + BG+Wheel + Partículas + ESP
 -- ═══════════════════════════════════════════════════════════════════════
@@ -5431,7 +5410,7 @@ Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 Gui:SetAttribute("V34", true)
 if syn and syn.protect_gui then pcall(function() syn.protect_gui(Gui) end) end
 
-local function ensureGui() if BEWITCHED_SINGLE_GUI then return end
+local function ensureGui() if BEWITCHED_SINGLE_GUI then return end -- GUI aparte V35 suprimida
     if not Gui or not Gui.Parent then pcall(function() Gui.Parent = getGuiParent() end) end
 end
 LP.CharacterAdded:Connect(function() task.wait(1) ensureGui() end)
@@ -7732,7 +7711,7 @@ print("V35 cargado - Stomp Safe + BG+Wheel en MAIN + partículas opciones + slid
 end)() -- fin [2] V35
 
 -- ================= [3] ESP V66 =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 -- V66 ESP ALL STUFFS - by billierxz
 -- GUI IGUAL, SOLO MAS GRANDE + PESTAÑAS, VERSION = V66
 -- Pestañas: [ ESP ] [ ESP Only ] [ ESP Stuff ]
@@ -8134,7 +8113,6 @@ end
 
 local function createGui()
     if BEWITCHED_SINGLE_GUI then return end
-    if BEWITCHED_SINGLE_GUI then return end
     if getgenv().ESPClosed then return end local parent=getParent() if parent:FindFirstChild("BillierxzESPGui") then parent:FindFirstChild("BillierxzESPGui"):Destroy() end rotatingGradients={} shimmerGradients={} lastStatus1=""
     local gui=Instance.new("ScreenGui") gui.Name="BillierxzESPGui" gui.ResetOnSpawn=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=parent
     local main=Instance.new("Frame") main.Name="MainCard" main.Size=UDim2.new(0,340,0,getgenv().ESPMin and 32 or 230) main.Position=getgenv().ESPPos main.BackgroundTransparency=1 main.BorderSizePixel=0 main.Active=true main.Parent=gui mainFrame=main Instance.new("UICorner",main).CornerRadius=UDim.new(0,10)
@@ -8312,7 +8290,7 @@ getgenv().ESPWatch=task.spawn(function() while true do task.wait(3) if getgenv()
 end)() -- fin [3] ESP V66
 
 -- ================= [4] INCENDIA =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 -- V78.4 INCENDIA COLOR - by billierxz - FIX FIRE CIRCLE RITUALS + NEW SPELLS + HEX
 -- FIX: Scream/HollowScream/Flicker/Cursed/Windbeams/WeaponShop se bloquean SOLO por nombre EXACTO
 -- FIX: Fire Circle detectado en Workspace.Game.Rituals (Limites de partes removido para pintarlo completo)
@@ -8759,7 +8737,6 @@ local function refreshVisualState()
 end
 local function createGui()
     if BEWITCHED_SINGLE_GUI then return end
-    if BEWITCHED_SINGLE_GUI then return end
     if getgenv().IncColorClosed then return end local parent=getParent() if parent:FindFirstChild("BillierxzIncColorGui") then parent:FindFirstChild("BillierxzIncColorGui"):Destroy() end rotatingGradients={} shimmerGradients={} presetButtons={}
     local gui=Instance.new("ScreenGui") gui.Name="BillierxzIncColorGui" gui.ResetOnSpawn=false gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=parent
     local main=Instance.new("Frame") main.Name="MainCard" main.Size=UDim2.new(0,360,0,getgenv().IncColorMin and 32 or 310) main.Position=getgenv().IncColorPos main.BackgroundTransparency=1 main.BorderSizePixel=0 main.Active=true main.Parent=gui mainFrame=main Instance.new("UICorner",main).CornerRadius=UDim.new(0,10)
@@ -8864,7 +8841,7 @@ getgenv().IncColorWatch=task.spawn(function() while true do task.wait(3) if getg
 end)() -- fin [4] INCENDIA
 
 -- ================= [5] AUTO DRAW =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 -- auto draw/skip by billierxz
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -8967,7 +8944,6 @@ local function startAutoLoop()
 end
 
 local function createGui()
-    if BEWITCHED_SINGLE_GUI then return end
     if BEWITCHED_SINGLE_GUI then return end
     local parent = getParent() 
     if parent:FindFirstChild("AutoSigilBillierxz") then parent:FindFirstChild("AutoSigilBillierxz"):Destroy() end 
@@ -9204,7 +9180,7 @@ createGui()
 end)() -- fin [5] AUTO DRAW
 
 -- ================= [6] AUTO SPAM =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 -- auto spam by billierxz
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9304,7 +9280,6 @@ local function startSpamWatcher()
 end
 
 local function createGui()
-    if BEWITCHED_SINGLE_GUI then return end
     if BEWITCHED_SINGLE_GUI then return end
     local parent = getParent() 
     if parent:FindFirstChild("AutoSpamBillierxz") then parent:FindFirstChild("AutoSpamBillierxz"):Destroy() end 
@@ -9644,7 +9619,7 @@ createGui()
 end)() -- fin [6] AUTO SPAM
 
 -- ================= [7] GRIMOIRE =================
-(function() -- FIX 200 LOCALES: funcion aparte, no do
+(function()
 -- GUI GRIMOIRE AUTO LEARN — Modificada con minimizar y auto-abrir
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -9707,7 +9682,6 @@ local function LearnSpell(spellName)
 end
 
 local function createGui()
-    if BEWITCHED_SINGLE_GUI then return end
     if BEWITCHED_SINGLE_GUI then return end
     local parent = getParent() 
     if parent:FindFirstChild("GrimoireAutoLearnGui") then parent:FindFirstChild("GrimoireAutoLearnGui"):Destroy() end 
@@ -9973,7 +9947,6 @@ end
 createGui()
 end)() -- fin [7] GRIMOIRE
 
--- KILLER RESPALDO: ninguna GUI aparte
 task.spawn(function()
     local KILL = {BillierxzESPGui=true, BillierxzIncColorGui=true, AutoDrawGui=true, AutoSpamGui=true, GrimoireAutoLearnGui=true, ForceGUI=true, IncendiaColorGui=true, ESPGui=true, AutoDrawSkipGui=true}
     while true do task.wait(0.5) pcall(function()
@@ -9982,7 +9955,6 @@ task.spawn(function()
         for _, par in ipairs(parents) do for _, g in ipairs(par:GetChildren()) do if g:IsA("ScreenGui") and KILL[g.Name] then g:Destroy() end end end
     end) end
 end)
--- FOTO AZUL en la GUI de la Key
 task.spawn(function() task.wait(0.5) pcall(function()
     local parents = {} local ok1, h = pcall(function() return gethui() end) if ok1 and h then table.insert(parents, h) end
     local lp = game:GetService("Players").LocalPlayer if lp then local pg = lp:FindFirstChild("PlayerGui") if pg then table.insert(parents, pg) end end
@@ -9993,4 +9965,4 @@ task.spawn(function() task.wait(0.5) pcall(function()
     end end
 end) end)
 
-print("BEWITCHED FINAL UNICA GUI cargado - by billierxz")
+print("BEWITCHED FINAL UNICA GUI cargado - by billierxz - Delta + Opiumware")
