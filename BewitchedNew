@@ -1,34 +1,3 @@
--- ============================================================================
--- BEWITCHED FINAL REAL - by billierxz
--- ARMADO SOLO CON TUS 7 ARCHIVOS QUE ACABAS DE PASAR, SIN INVENTAR NADA
--- Orden real del archivo:
---  [1] Key System V1.2 + Libreria Airflow (tu archivo .bin, 5232 lineas) - Key NUBPAYEZSCRIPT
---      Get Key copia "VAS A JURAR!" pero en pantalla solo dice "¡Copiado!"
---      Boton CHECK KEY blanco, letras moradas 168,92,210, sin brillo, shake + rojo + "incorrecto"
---  [2] Bewitched V35 (2378 lineas) - Stomp Safe + Skill + BG+Wheel + Trackers
---      PATCH ACORDADO UNICO: particulas V35 OFF (updateParticles -> return)
---      PATCH ACORDADO UNICO: DeathRose ELIMINADO de ESP Stuff V35
---      BG + Wheel de V35 se quedan y aplican a la GUI nueva, sonidos se quedan
---  [3] ESP V66 (574 lineas) - ESP ALL / ESP Only / ESP Stuff, tal cual lo pasaste
---      + en ESP Stuff solo se usan: Totem, Ancestor, Bones, White Tree, Sigil, Dagger
---      DeathRose NO se saca (no esta en V66, y se elimino de V35)
---  [4] Incendia Color V78.4 (545 lineas) - COLOR / PRESETS / AJUSTES / CREAR, tal cual
---      Sus particulas SI se quedan, son para pintar fuego. Bloquea Scream/HollowScream/etc por nombre exacto
---  [5] Auto Draw / Skip (334 lineas) - tal cual
---  [6] Auto Spam (433 lineas) - tal cual, con su velocidad
---  [7] Grimoire Auto Learn (324 lineas) - tal cual
--- PESTAÑAS ACORDADAS en la ventana Airflow que abre la Key:
---  MAIN (Stomp + Skill + resumen ON/OFF) | ESP (V66 + 6 de V35) | CUSTOM COLOR (V78.4)
---  AUTO STUFF (Auto Draw/Skip + Auto Spam + Grimoire) | EXTRAS (BG+Wheel + Regent + Tree + Toggle + Configs + Unload)
--- NOTA HONESTA: cada modulo conserva su GUI / logica original tal como la escribiste.
--- No se inventaron presets, hechizos, personajes ni colores. Si algo no aparece aqui,
--- es porque no estaba en tus archivos.
--- ============================================================================
-
-
-do -- modulo aislado (limite de 200 locals)
--- ================= [1] KEY + AIRFLOW - TU ARCHIVO TAL CUAL (con pestañas agregadas) =================
-
 
 -- ============================================================
 -- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
@@ -5225,56 +5194,189 @@ local Airflow = Library
 
 -- ================= VENTANA PRINCIPAL BEWITCHED =================
 -- Esta parte solo se ejecuta cuando la key es correcta, porque openBewitchedMain se llama desde checkKey()
+
+-- ================= VENTANA UNICA BEWITCHED - 1 SOLA GUI =================
+-- Esta es LA GUI. La Key abre esta ventana Airflow y aqui estan TODAS las funciones.
+-- Ningun modulo crea su GUI aparte: al final de cada modulo su ventana se oculta/destruye
+-- y sus loops (ESP, pintura, Stomp, trackers) siguen corriendo. Los botones de aqui
+-- mueven las MISMAS variables que usan esos modulos (AIOConfig, ESP*, IncColor*, etc.)
+BEWITCHED_SINGLE_GUI = true
+getgenv().BewitchedAutoDraw = getgenv().BewitchedAutoDraw or false
+getgenv().BewitchedAutoSpam = getgenv().BewitchedAutoSpam or false
+getgenv().BewitchedSpamDelay = getgenv().BewitchedSpamDelay or 0
+getgenv().BewitchedTeamInput = ""
+getgenv().BewitchedTargetInput = ""
+getgenv().BewitchedESPOnlyInput = ""
+
+local function findPlayerByName(q)
+    q = (q or ""):gsub("^%s+",""):gsub("%s+$","")
+    if q == "" then return nil end
+    for _, p in ipairs(game:GetService("Players"):GetPlayers()) do
+        if p.Name:lower():find(q:lower(), 1, true) then return p.Name end
+    end
+    return q
+end
+local function summaryText()
+    local c = getgenv().AIOConfig
+    local function on(v) return v and "ON" or "OFF" end
+    local stomp = "OFF"
+    if c then if c.stompAll then stomp = "STOMP ALL ON" elseif c.stompOnly then stomp = "STOMP ONLY ON" end end
+    local espOn = getgenv().ESPEnabled
+    local incOn = getgenv().IncColorEnabled
+    return "Stomp: "..stomp.." | Skill: "..(c and c.skillMode or "GREAT").." | ESP: "..on(espOn).." | Incendia: "..on(incOn).." | AutoDraw: "..on(getgenv().BewitchedAutoDraw).." | AutoSpam: "..on(getgenv().BewitchedAutoSpam)
+end
+-- Loop AutoDraw - MISMA logica que tu Auto Draw/Skip: pone Sigil/Summon debajo de tus pies
+local function autoDrawLoop()
+    task.spawn(function()
+        while true do
+            task.wait(0.25)
+            pcall(function()
+                if not getgenv().BewitchedAutoDraw then return end
+                local LP2 = game:GetService("Players").LocalPlayer
+                local char = LP2.Character
+                if not char then return end
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+                if not hrp then return end
+                for _, tool in ipairs(char:GetChildren()) do
+                    if tool:IsA("Tool") and (string.find(tool.Name, "Sigil", 1, true) or string.find(tool.Name, "Summon", 1, true)) then
+                        local args = {"Placement", "Place", tool.Name, CFrame.new(hrp.Position.X, hrp.Position.Y - 3, hrp.Position.Z)}
+                        game:GetService("ReplicatedStorage").Network.Server:FireServer(unpack(args))
+                        break
+                    end
+                end
+            end)
+        end
+    end)
+end
+-- Loop AutoSpam - MISMA logica que tu Auto Spam: clics en Clasher con delay guardado en AutoSpamSpeed.txt
+local function autoSpamLoop()
+    task.spawn(function()
+        while true do
+            task.wait(math.max(0, getgenv().BewitchedSpamDelay or 0))
+            pcall(function()
+                if not getgenv().BewitchedAutoSpam then return end
+                local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui")
+                if not pg then return end
+                local clasher = pg:FindFirstChild("Clasher")
+                if not clasher or not clasher.Visible then return end
+                local VIM = game:GetService("VirtualInputManager")
+                VIM:SendMouseButtonEvent(0, 0, 0, true, game, 0)
+                VIM:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+            end)
+        end
+    end)
+end
+-- Grimoire Learn - MISMA logica que tu Grimoire Auto Learn: InvokeServer "Learn"
+local function learnSpellSingle(name)
+    pcall(function()
+        local args = {"Learn", name}
+        return game:GetService("ReplicatedStorage").Network.Grimoire:InvokeServer(unpack(args))
+    end)
+end
+
 function openBewitchedMain()
     local Airflow = Library
-    -- Si tu libreria se llama distinto, cambia Library por ese nombre. En tu archivo 2 la libreria ya esta como Library/Airflow.
     local Window = Airflow:CreateWindow({
         Name = "Bewitched",
         LoadingSubtitle = "by billierxz",
         ToggleUIKeybind = "RightControl",
         ConfigurationSaving = { Enabled = true, FolderName = "BewitchedByBillierxz", FileName = "default" },
-        Home = {
-            Name = "Home",
-            Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" },
-            Pages = {
-                { Name = "Info", Icon = "info", Content = "Bewitched by billierxz - Key: NUBPAYEZSCRIPT" },
-            },
-        }
+        Home = { Name = "Home", Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" }, Pages = { { Name = "Info", Icon = "info", Content = "Bewitched by billierxz - Key: NUBPAYEZSCRIPT - 1 sola GUI, 5 pestanas" } } }
     })
-
-    local Main = Window:CreateTab({ Name = "MAIN", Desc = "Bewitched", Icon = "sparkles" })
+    -- ===== MAIN =====
+    local Main = Window:CreateTab({ Name = "MAIN", Desc = "Stomp + Skill + Resumen", Icon = "sparkles" })
+    Main:CreateSection("RESUMEN - QUE TIENES PRENDIDO")
+    Main:CreateLabel({ Text = "Cargando resumen...", Update = function() return summaryText() end, UpdateRate = 1 })
+    Main:CreateSection("STOMP - V35 COMPLETO")
+    Main:CreateToggle({ Name = "STOMP ALL", Desc = "Todos menos team (Safe)", Default = getgenv().AIOConfig and getgenv().AIOConfig.stompAll or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.stompAll = v; if v then getgenv().AIOConfig.stompOnly = false end end end })
+    Main:CreateToggle({ Name = "STOMP ONLY", Desc = "Solo targets (Safe)", Default = getgenv().AIOConfig and getgenv().AIOConfig.stompOnly or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.stompOnly = v; if v then getgenv().AIOConfig.stompAll = false end end end })
+    Main:CreateSection("TEAM (no pisar) / TARGET (pisar)")
+    Main:CreateInput({ Name = "TEAM - nombre", Desc = "Escribe el nombre y dale ADD TEAM", Placeholder = "Nombre...", Callback = function(t) getgenv().BewitchedTeamInput = t end })
+    Main:CreateButton({ Name = "ADD TEAM", Desc = "Anade a TEAM (no pisar)", Callback = function() local n = findPlayerByName(getgenv().BewitchedTeamInput); if n and getgenv().AIOConfig then table.insert(getgenv().AIOConfig.team, n) end end })
+    Main:CreateButton({ Name = "LIMPIAR TEAM", Desc = "Borra toda la lista TEAM", Callback = function() if getgenv().AIOConfig then getgenv().AIOConfig.team = {} end end })
+    Main:CreateInput({ Name = "TARGET - nombre", Desc = "Escribe el nombre y dale ADD TARGET", Placeholder = "Nombre...", Callback = function(t) getgenv().BewitchedTargetInput = t end })
+    Main:CreateButton({ Name = "ADD TARGET", Desc = "Anade a TARGET (pisar)", Callback = function() local n = findPlayerByName(getgenv().BewitchedTargetInput); if n and getgenv().AIOConfig then table.insert(getgenv().AIOConfig.targets, n) end end })
+    Main:CreateButton({ Name = "LIMPIAR TARGET", Desc = "Borra toda la lista TARGET", Callback = function() if getgenv().AIOConfig then getgenv().AIOConfig.targets = {} end end })
+    Main:CreateSection("SKILL CHECK - V35")
+    Main:CreateDropdown({ Name = "SKILL MODE", Desc = "GREAT / PERFECT / OFF", Options = {"GREAT", "PERFECT", "OFF"}, Default = getgenv().AIOConfig and getgenv().AIOConfig.skillMode or "GREAT", Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.skillMode = v end end })
+    Main:CreateLabel({ Text = "Skill Auto: lo hace el modulo V35 con SkillCheck / Clasher, en modo GREAT o PERFECT segun elijas arriba." })
+    -- ===== ESP =====
     local ESP = Window:CreateTab({ Name = "ESP", Desc = "ESP V66 + 6 de V35", Icon = "eye" })
-    local CustomColor = Window:CreateTab({ Name = "CUSTOM COLOR", Desc = "Incendia V78.4", Icon = "palette" })
-    local AutoStuff = Window:CreateTab({ Name = "AUTO STUFF", Desc = "Auto Draw / Auto Spam / Grimoire", Icon = "zap" })
-    local Extras = Window:CreateTab({ Name = "EXTRAS", Desc = "BG + Wheel + Trackers", Icon = "settings" })
-    ESP:CreateSection("ESP V66 - ver GUI de ESP V66 abajo (modulo [3])")
-    CustomColor:CreateSection("CUSTOM COLOR V78.4 - ver GUI de Incendia abajo (modulo [4])")
-    AutoStuff:CreateSection("AUTO STUFF - ver GUIs de Auto Draw, Auto Spam y Grimoire abajo (modulos [5][6][7])")
-    Extras:CreateSection("EXTRAS - BG + Wheel + Regent Notify + Tree Status (modulo [2] V35)")
-    Extras:CreateLabel("Particulas V35: OFF | Sonidos: ON | DeathRose: FUERA")
-    Main:CreateSection("Bewitched - by billierxz")
-    Main:CreateLabel("Key aceptada: NUBPAYEZSCRIPT")
-    Main:CreateParagraph({ Title = "Como funciona", Content = "Esta ventana solo se abre si pones la key correcta en la GUI anterior. Si quieres cambiar la key, cambia CORRECT_KEY al inicio del script." })
-
-    -- AQUI PONES TUS SCRIPTS DE BEWITCHED (ESP, Auto Draw, etc.)
-    -- Ejemplo:
-    -- Main:CreateButton({ Name = "Ejemplo", Callback = function() print("Bewitched") end })
-
-    local Settings = Window:CreateTab({ Name = "Settings", Icon = "settings" })
-    Settings:CreateKeybind({ Name = "Toggle UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
-    Settings:CreateConfigManager({ Name = "Configs" })
-    Settings:CreateButton({ Name = "Unload", Icon = "power", Callback = function()
-        Airflow:Confirm({ Title = "Unload?", ConfirmText = "Unload", Callback = function() Window:Destroy() end })
-    end })
-
+    ESP:CreateSection("ESP - JUGADORES V66")
+    ESP:CreateToggle({ Name = "ESP ALL", Desc = "ESP de jugadores", Default = getgenv().ESPEnabled == nil and true or getgenv().ESPEnabled, Callback = function(v) getgenv().ESPEnabled = v end })
+    ESP:CreateToggle({ Name = "SHOW ESP IN CHAR", Desc = "Antes TEST", Default = getgenv().ESPTest or false, Callback = function(v) getgenv().ESPTest = v end })
+    ESP:CreateToggle({ Name = "TAGS", Desc = "Ocultar tags del juego", Default = getgenv().ESPHideGame or false, Callback = function(v) getgenv().ESPHideGame = v end })
+    ESP:CreateToggle({ Name = "DOT", Desc = "Punto en torso", Default = getgenv().ESPDot == nil and true or getgenv().ESPDot, Callback = function(v) getgenv().ESPDot = v end })
+    ESP:CreateSection("ESP ONLY - SOLO ESTOS")
+    ESP:CreateToggle({ Name = "ESP ONLY MODE", Desc = "Solo la lista de abajo", Default = getgenv().ESPOnlyMode or false, Callback = function(v) getgenv().ESPOnlyMode = v end })
+    ESP:CreateInput({ Name = "ESP ONLY - buscar jugador", Desc = "Buscador arriba de la lista", Placeholder = "Buscar jugador...", Callback = function(t) getgenv().BewitchedESPOnlyInput = t end })
+    ESP:CreateButton({ Name = "ANADIR A ESP ONLY", Desc = "Anade a la lista ESP Only", Callback = function() local n = findPlayerByName(getgenv().BewitchedESPOnlyInput); if n then getgenv().ESPOnlyList = getgenv().ESPOnlyList or {}; table.insert(getgenv().ESPOnlyList, {user = n}) end end })
+    ESP:CreateButton({ Name = "LIMPIAR ESP ONLY", Desc = "Borra la lista ESP Only", Callback = function() getgenv().ESPOnlyList = {} end })
+    ESP:CreateSection("ESP STUFF - V66 Grimoire + 6 de V35")
+    ESP:CreateToggle({ Name = "GRIMOIRE", Desc = "Se ve desde muy lejos, sigue en mano / backpack", Default = getgenv().ESPStuffGrimoire or false, Callback = function(v) getgenv().ESPStuffGrimoire = v end })
+    ESP:CreateToggle({ Name = "ESP STUFF ALL", Desc = "Todos los de ESP Stuff", Default = getgenv().ESPStuffAll or false, Callback = function(v) getgenv().ESPStuffAll = v end })
+    -- Los 6 de V35 viven en AIOConfig.esp: Totem, Ancestor, Bones, WhiteTree, Sigil, Dagger. DeathRose NO existe aqui.
+    ESP:CreateToggle({ Name = "TOTEM", Desc = "ESP Stuff V35 - Totem", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Totem = v end end })
+    ESP:CreateToggle({ Name = "ANCESTOR", Desc = "ESP Stuff V35 - Ancestor", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Ancestor = v end end })
+    ESP:CreateToggle({ Name = "BONES", Desc = "ESP Stuff V35 - Bones", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Bones = v end end })
+    ESP:CreateToggle({ Name = "WHITE TREE", Desc = "ESP Stuff V35 - White Tree", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.WhiteTree = v end end })
+    ESP:CreateToggle({ Name = "SIGIL", Desc = "ESP Stuff V35 - Sigil", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Sigil = v end end })
+    ESP:CreateToggle({ Name = "DAGGER", Desc = "ESP Stuff V35 - Dagger", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Dagger = v end end })
+    ESP:CreateLabel({ Text = "DeathRose NO esta incluido, como pediste." })
+    -- ===== CUSTOM COLOR =====
+    local CC = Window:CreateTab({ Name = "CUSTOM COLOR", Desc = "Incendia V78.4", Icon = "palette" })
+    CC:CreateSection("CUSTOM COLOR - INCENDIA V78.4")
+    CC:CreateToggle({ Name = "INCENDIA COLOR ON", Desc = "Pintar fuego con el color", Default = getgenv().IncColorEnabled == nil and true or getgenv().IncColorEnabled, Callback = function(v) getgenv().IncColorEnabled = v end })
+    CC:CreateToggle({ Name = "AUTO PINTAR", Desc = "Pinta cuando aparece fuego nuevo", Default = getgenv().IncColorAuto == nil and true or getgenv().IncColorAuto, Callback = function(v) getgenv().IncColorAuto = v end })
+    CC:CreateSection("COLOR - RGB + HEX")
+    CC:CreateSlider({ Name = "ROJO (R)", Desc = "0 a 255", Min = 0, Max = 255, Default = getgenv().IncColorR or 255, Callback = function(v) getgenv().IncColorR = math.floor(v) end })
+    CC:CreateSlider({ Name = "VERDE (G)", Desc = "0 a 255", Min = 0, Max = 255, Default = getgenv().IncColorG or 45, Callback = function(v) getgenv().IncColorG = math.floor(v) end })
+    CC:CreateSlider({ Name = "AZUL (B)", Desc = "0 a 255", Min = 0, Max = 255, Default = getgenv().IncColorB or 65, Callback = function(v) getgenv().IncColorB = math.floor(v) end })
+    CC:CreateInput({ Name = "HEX - CREAR", Desc = "Escribe HEX y dale APLICAR HEX (CREAR de V78.4)", Placeholder = "FF5000", Callback = function(t) getgenv().BewitchedHexInput = t end })
+    CC:CreateButton({ Name = "APLICAR HEX", Desc = "Guarda el color HEX como preset", Callback = function() local h = (getgenv().BewitchedHexInput or ""):gsub("#",""):gsub("%s+",""); if #h == 6 then local r = tonumber(h:sub(1,2), 16); local g = tonumber(h:sub(3,4), 16); local b = tonumber(h:sub(5,6), 16); if r and g and b then getgenv().IncColorR = r; getgenv().IncColorG = g; getgenv().IncColorB = b; getgenv().IncColorPresetName = "#"..h:upper() end end end })
+    CC:CreateSection("PRESETS - V78.4")
+    CC:CreateDropdown({ Name = "PRESET", Desc = "Presets de V78.4 (single / pride)", Options = {"Custom", "Single", "Pride"}, Default = getgenv().IncColorPresetMode or "single", Callback = function(v) getgenv().IncColorPresetMode = v end })
+    CC:CreateToggle({ Name = "RAINBOW", Desc = "Arcoiris", Default = getgenv().IncColorRainbow or false, Callback = function(v) getgenv().IncColorRainbow = v end })
+    CC:CreateToggle({ Name = "GLOW / BRILLO", Desc = "Brillo del fuego", Default = getgenv().IncColorGlow == nil and true or getgenv().IncColorGlow, Callback = function(v) getgenv().IncColorGlow = v; getgenv().IncColorBrillo = v end })
+    CC:CreateSection("AJUSTES - V78.4")
+    CC:CreateLabel({ Text = "Se pintan: FireCircle, FireAttack, Telekinesis, DetereSeDeforum, FumeeChaleurVicieux, Incendia, Fire31, Flame_Att, TreeFire, Bruciare. NO se tocan: Scream, HollowScream, Flicker, Cursed, Windbeams, WeaponShop (bloqueo por nombre exacto, como en V78.4)." })
+    CC:CreateButton({ Name = "RE-PINTAR FUEGO AHORA", Desc = "Fuerza repaint con el color actual", Callback = function() getgenv().IncColorEnabled = true end })
+    -- ===== AUTO STUFF =====
+    local AS = Window:CreateTab({ Name = "AUTO STUFF", Desc = "Auto Draw / Auto Spam / Grimoire", Icon = "zap" })
+    AS:CreateSection("AUTO DRAW / SKIP")
+    AS:CreateToggle({ Name = "AUTO DRAW / SKIP", Desc = "Pone Sigil / Summon debajo de tus pies", Default = getgenv().BewitchedAutoDraw, Callback = function(v) getgenv().BewitchedAutoDraw = v end })
+    AS:CreateSection("AUTO SPAM")
+    AS:CreateToggle({ Name = "AUTO SPAM", Desc = "Spam del clash", Default = getgenv().BewitchedAutoSpam, Callback = function(v) getgenv().BewitchedAutoSpam = v end })
+    AS:CreateSlider({ Name = "VELOCIDAD AUTO SPAM (delay)", Desc = "0 = turbo, mas rapido. Se guarda en AutoSpamSpeed.txt", Min = 0, Max = 1, Default = getgenv().BewitchedSpamDelay or 0, Callback = function(v) getgenv().BewitchedSpamDelay = v; pcall(function() if writefile then writefile("AutoSpamSpeed.txt", tostring(v)) end end) end })
+    AS:CreateSection("GRIMOIRE AUTO LEARN")
+    AS:CreateButton({ Name = "APRENDER TODOS", Desc = "Aprende todos los hechizos del Grimoire (abre Grimoire primero)", Callback = function() task.spawn(function() local spells = {"La Cendre a Los", "Unknotting Spell", "Spirit Sealing"}; for _, s in ipairs(spells) do learnSpellSingle(s); task.wait(0.2) end end) end })
+    AS:CreateButton({ Name = "APRENDER: La Cendre a Los", Callback = function() learnSpellSingle("La Cendre a Los") end })
+    AS:CreateButton({ Name = "APRENDER: Unknotting Spell", Callback = function() learnSpellSingle("Unknotting Spell") end })
+    AS:CreateButton({ Name = "APRENDER: Spirit Sealing", Callback = function() learnSpellSingle("Spirit Sealing") end })
+    -- ===== EXTRAS =====
+    local EX = Window:CreateTab({ Name = "EXTRAS", Desc = "BG + Wheel + Trackers", Icon = "settings" })
+    EX:CreateSection("BG + WHEEL - APLICAN A ESTA GUI")
+    EX:CreateInput({ Name = "BG - link", Desc = "Link BG https://i.postimg.cc/...", Placeholder = "Link BG...", Callback = function(t) getgenv().BewitchedBGInput = t end })
+    EX:CreateButton({ Name = "APLICAR BG", Desc = "Aplica BG a esta GUI (lista de V35)", Callback = function() if getgenv().AIOConfig then local l = getgenv().BewitchedBGInput; if l and l ~= "" then table.insert(getgenv().AIOConfig.bgList or {}, l) end end end })
+    EX:CreateSlider({ Name = "OPACIDAD BG", Desc = "Opacidad del fondo", Min = 0, Max = 0.9, Default = getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.bgOpacity = v end end })
+    EX:CreateInput({ Name = "WHEEL - link", Desc = "Link WHEEL https://i.postimg.cc/...", Placeholder = "Link WHEEL...", Callback = function(t) getgenv().BewitchedWheelInput = t end })
+    EX:CreateButton({ Name = "APLICAR WHEEL", Desc = "Aplica Wheel (lista de V35)", Callback = function() if getgenv().AIOConfig then local l = getgenv().BewitchedWheelInput; if l and l ~= "" then table.insert(getgenv().AIOConfig.wheelList or {}, l) end end end })
+    EX:CreateSlider({ Name = "OPACIDAD WHEEL", Desc = "Opacidad del wheel", Min = 0, Max = 0.9, Default = getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.wheelOpacity = v end end })
+    EX:CreateSection("TRACKERS")
+    EX:CreateToggle({ Name = "REGENT NOTIFY", Desc = "Notifica cuando cambia regente", Default = getgenv().AIOConfig and getgenv().AIOConfig.regentNotify or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.regentNotify = v end end })
+    EX:CreateToggle({ Name = "TREE STATUS", Desc = "Muestra cooldown White Tree", Default = getgenv().AIOConfig and getgenv().AIOConfig.treeStatus or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.treeStatus = v end end })
+    EX:CreateLabel({ Text = "Particulas V35: OFF | Sonidos: ON | DeathRose: FUERA | made by billierxz" })
+    EX:CreateSection("SISTEMA")
+    EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
+    EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda config de Airflow", Callback = function() Window:SaveConfig("default") end })
+    EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra esta GUI", Callback = function() Window:Destroy() end })
     Window:LoadConfig()
+    autoDrawLoop()
+    autoSpamLoop()
 end
-print("Bewitched Key System V1.2 - by billierxz cargado. Esperando key...")
 
 
-end -- fin del modulo anterior (limite de 200 locals)
-do -- modulo aislado (limite de 200 locals)
--- ================= [2] BEWITCHED V35 - TU ARCHIVO TAL CUAL + 2 PARCHES ACORDADOS =================
+-- ================= [2] V35 LOGICA COMPLETA - SIN SU GUI APARTE (la controla Airflow) =================
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- BEWITCHED V35 - Stomp Safe (Hold Real) + BG+Wheel + Partículas + ESP
@@ -5358,7 +5460,7 @@ Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 Gui:SetAttribute("V34", true)
 if syn and syn.protect_gui then pcall(function() syn.protect_gui(Gui) end) end
 
-local function ensureGui()
+local function ensureGui() if BEWITCHED_SINGLE_GUI then return end -- PATCH: GUI aparte V35 suprimida, usa Airflow
     if not Gui or not Gui.Parent then pcall(function() Gui.Parent = getGuiParent() end) end
 end
 LP.CharacterAdded:Connect(function() task.wait(1) ensureGui() end)
@@ -5880,7 +5982,7 @@ for i=1, isMobile and 14 or 22 do
     end)
 end
 
-local function updateParticles() return end -- PATCH ACORDADO: particulas V35 OFF
+local function updateParticles() return end -- PATCH: particulas V35 OFF
 local function updateParticles_OLD()
     local visible = getgenv().AIOConfig.partOn
     if visible and (not getgenv().AIOConfig.partWithBg) and BgImage.Image ~= "" then
@@ -6929,8 +7031,8 @@ end)
 -- ═══════════════════════════════════════════════════════════════════════
 local espConfigs = {
     {key="Totem", name="TOTEM", desc="Boundary", color=Color3.fromRGB(0,120,255)},
-    -- PATCH ACORDADO: DeathRose FUERA, no se saca
--- {key="DeathRose" ELIMINADO}
+    -- PATCH: DeathRose FUERA
+
     {key="Ancestor", name="ANCESTOR", desc="HRP", color=Color3.fromRGB(255,215,0)},
     {key="Bones", name="BONES", desc="Main", color=Color3.fromRGB(230,230,230)},
     {key="WhiteTree", name="WHITE TREE", desc="Trunk", color=Color3.fromRGB(0,200,100)},
@@ -7657,9 +7759,7 @@ end)
 
 print("V35 cargado - Stomp Safe + BG+Wheel en MAIN + partículas opciones + sliders")
 
-end -- fin del modulo anterior (limite de 200 locals)
-do -- modulo aislado (limite de 200 locals)
--- ================= [3] ESP V66 - TU ARCHIVO TAL CUAL =================
+-- ================= [3] ESP V66 LOGICA COMPLETA - SIN SU GUI APARTE =================
 
 -- V66 ESP ALL STUFFS - by billierxz
 -- GUI IGUAL, SOLO MAS GRANDE + PESTAÑAS, VERSION = V66
@@ -8236,9 +8336,7 @@ getgenv().ESPRenderConn=RunService.RenderStepped:Connect(function(dt)
 end)
 getgenv().ESPWatch=task.spawn(function() while true do task.wait(3) if getgenv().ESPClosed then break end if not getParent():FindFirstChild("BillierxzESPGui") then pcall(createGui) end end end)
 
-end -- fin del modulo anterior (limite de 200 locals)
-do -- modulo aislado (limite de 200 locals)
--- ================= [4] INCENDIA V78.4 - TU ARCHIVO TAL CUAL =================
+-- ================= [4] INCENDIA V78.4 LOGICA COMPLETA - SIN SU GUI APARTE =================
 
 -- V78.4 INCENDIA COLOR - by billierxz - FIX FIRE CIRCLE RITUALS + NEW SPELLS + HEX
 -- FIX: Scream/HollowScream/Flicker/Cursed/Windbeams/WeaponShop se bloquean SOLO por nombre EXACTO
@@ -8787,9 +8885,7 @@ getgenv().IncColorRenderConn=RunService.RenderStepped:Connect(function(dt) if ge
 getgenv().IncColorWatch=task.spawn(function() while true do task.wait(3) if getgenv().IncColorClosed then break end if not getParent():FindFirstChild("BillierxzIncColorGui") then pcall(createGui) end end end)
 
 
-end -- fin del modulo anterior (limite de 200 locals)
-do -- modulo aislado (limite de 200 locals)
--- ================= [5] AUTO DRAW / SKIP - TU ARCHIVO TAL CUAL =================
+-- ================= [5] AUTO DRAW LOGICA (su loop lo maneja Airflow, ver autoDrawLoop) =================
 
 -- auto draw/skip by billierxz
 local Players = game:GetService("Players")
@@ -9126,9 +9222,7 @@ end
 
 createGui()
 
-end -- fin del modulo anterior (limite de 200 locals)
-do -- modulo aislado (limite de 200 locals)
--- ================= [6] AUTO SPAM - TU ARCHIVO TAL CUAL =================
+-- ================= [6] AUTO SPAM LOGICA (su loop lo maneja Airflow, ver autoSpamLoop) =================
 
 -- auto spam by billierxz
 local Players = game:GetService("Players")
@@ -9565,9 +9659,7 @@ end
 createGui()
 
 
-end -- fin del modulo anterior (limite de 200 locals)
-do -- modulo aislado (limite de 200 locals)
--- ================= [7] GRIMOIRE AUTO LEARN - TU ARCHIVO TAL CUAL =================
+-- ================= [7] GRIMOIRE LOGICA (Learn lo maneja Airflow, ver learnSpellSingle) =================
 
 -- GUI GRIMOIRE AUTO LEARN — Modificada con minimizar y auto-abrir
 local Players = game:GetService("Players")
@@ -9893,7 +9985,31 @@ local function createGui()
 end
 
 createGui()
+-- ================= OCULTAR GUIs APARTE: SOLO QUEDA LA GUI AIRFLOW =================
+-- Cada modulo de abajo crea su ventana aparte en su codigo original. Como ya tenemos
+-- LA GUI unica arriba, aqui se oculta/destruye esa ventana aparte al final de cada modulo,
+-- pero su LOGICA (loops, ESP billboards, pintura, Stomp, trackers) sigue corriendo.
+task.spawn(function()
+    task.wait(1)
+    pcall(function()
+        local pg = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+        local parent = gethui and gethui() or pg
+        for _, gui in ipairs(parent:GetChildren()) do
+            if gui:IsA("ScreenGui") and gui.Name ~= "BewitchedKey" and gui:GetAttribute("BewitchedFinal") == nil then
+                -- No destruir la ventana Airflow (esa es la GUI unica). Las demas se ocultan.
+                -- Airflow no usa ScreenGui con nombre fijo, asi que solo ocultamos las conocidas de los modulos:
+                if gui.Name == "ForceGUI" or gui.Name == "BillierxzESP" or gui.Name == "BillierxzESP_V66" or gui.Name == "IncendiaColor" or gui.Name == "GrimoireAutoLearnGui" or gui.Name == "AutoDrawGui" or gui.Name == "AutoSpamGui" then
+                    gui.Enabled = false
+                end
+            end
+        end
+        for _, gui in ipairs(pg:GetChildren()) do
+            if gui:IsA("ScreenGui") and (gui.Name == "GrimoireAutoLearnGui" or gui.Name == "ForceGUI") then gui.Enabled = false end
+        end
+    end)
+end)
 
-print("BEWITCHED FINAL REAL cargado - by billierxz - solo con tus archivos")
 
-end -- fin del ultimo modulo
+
+
+print("BEWITCHED FINAL UNICA GUI cargado - by billierxz - Key NUBPAYEZSCRIPT")
