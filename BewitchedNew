@@ -13,7 +13,6 @@ if type(delfile) ~= "function" then delfile = function(...) return false end end
 if type(request) ~= "function" then if type(http_request) == "function" then request = http_request elseif type(syn) == "table" and type(syn.request) == "function" then request = syn.request end end
 if type(http_request) ~= "function" then if type(request) == "function" then http_request = request end end
 BEWITCHED_PHOTO_URL = "https://i.postimg.cc/W3Y9MjXb/ea8426fe5bd29329b02ee35b8f3a673a-(2).jpg"
--- METODO POSTIMG V23.5: ImageLabel NO acepta https directo. Descargar + writefile + getcustomasset.
 function BewitchedGetImage(url)
     if not url or url == "" then return "" end
     local id = tostring(url):match("^(%d+)$")
@@ -35,6 +34,21 @@ function BewitchedGetImage(url)
     return url
 end
 getgenv().BewitchedGetImage = BewitchedGetImage
+-- SONIDO CLICK V35: SoundId 139719503904449, NO es boton, suena cuando le das click a un boton de Airflow
+function BewitchedPlayClick()
+    if not (getgenv().AIOConfig and getgenv().AIOConfig.clickSound) then return end
+    pcall(function()
+        local s = Instance.new("Sound")
+        s.SoundId = "rbxassetid://139719503904449"
+        s.Volume = 10
+        s.PlaybackSpeed = 1
+        s.RollOffMode = Enum.RollOffMode.Linear
+        local cam = workspace.CurrentCamera
+        s.Parent = cam or game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui")
+        s:Play()
+        game:GetService("Debris"):AddItem(s, 2)
+    end)
+end
 
 -- ================= [1] KEY GUI =================
 ;(function()
@@ -180,7 +194,7 @@ keyBox.TextXAlignment = Enum.TextXAlignment.Left
 keyBox.ClearTextOnFocus = false
 keyBox.Parent = leftColumn
 local keyCorner = Instance.new("UICorner"); keyCorner.CornerRadius = UDim.new(0, 8); keyCorner.Parent = keyBox
-local keyStroke = Instance.new("UIStroke"); keyStroke.Color = Color3.fromRGB(40, 32, 41); keyStroke.Parent = keyBox
+-- Borde negro quitado, solo 1 color
 local keyPadding = Instance.new("UIPadding"); keyPadding.PaddingLeft = UDim.new(0, 12); keyPadding.Parent = keyBox
 
 local statusLabel = Instance.new("TextLabel")
@@ -256,7 +270,7 @@ local function makeButton(text, y, isPrimary)
     b.AutoButtonColor = false
     b.Parent = leftColumn
     local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = b
-    local s = Instance.new("UIStroke"); s.Color = Color3.fromRGB(40, 32, 41); s.Parent = b
+    -- Borde negro quitado de botones
     -- Animacion de presionar para los 2 botones
     if isPrimary then
         addPressAnim(b, Color3.fromRGB(255, 255, 255), Color3.fromRGB(210, 210, 210))
@@ -323,7 +337,7 @@ gameBox.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
 gameBox.BorderSizePixel = 0
 gameBox.Parent = rightColumn
 local gameCorner = Instance.new("UICorner"); gameCorner.CornerRadius = UDim.new(0, 10); gameCorner.Parent = gameBox
-local gameStroke = Instance.new("UIStroke"); gameStroke.Color = Color3.fromRGB(40, 32, 41); gameStroke.Parent = gameBox
+-- Borde negro quitado, solo 1 color
 
 local gameIcon = Instance.new("ImageLabel")
 gameIcon.Position = UDim2.new(0, 10, 0, 8)
@@ -413,10 +427,10 @@ local madeButton = Instance.new("TextButton")
 madeButton.Position = UDim2.new(0, 28, 0, 166); madeButton.Size = UDim2.new(0, 188, 0, 48)
 madeButton.BackgroundColor3 = Color3.fromRGB(28,22,28); madeButton.Text = ""; madeButton.AutoButtonColor = false; madeButton.Parent = rightColumn
 local madeCorner = Instance.new("UICorner"); madeCorner.Parent = madeButton
-local madeStroke = Instance.new("UIStroke"); madeStroke.Color = Color3.fromRGB(40,32,41); madeStroke.Parent = madeButton
+-- Borde negro quitado, solo 1 color
 local madePhoto = Instance.new("ImageLabel"); madePhoto.Name = "BewitchedMadePhoto"; madePhoto.Position = UDim2.new(0, 8, 0, 8); madePhoto.Size = UDim2.new(0, 32, 0, 32); madePhoto.BackgroundTransparency = 1; madePhoto.Image = BewitchedGetImage(BEWITCHED_PHOTO_URL); madePhoto.ScaleType = Enum.ScaleType.Crop; madePhoto.ZIndex = 5; madePhoto.Parent = madeButton; local madePhotoCorner = Instance.new("UICorner"); madePhotoCorner.CornerRadius = UDim.new(0, 8); madePhotoCorner.Parent = madePhoto;
-local madeTitle = Instance.new("TextLabel"); madeTitle.Position = UDim2.new(0, 40, 0, 10); madeTitle.Size = UDim2.new(0, 140, 0, 14); madeTitle.BackgroundTransparency = 1; madeTitle.Text = "made by billierxz"; madeTitle.TextColor3 = Color3.fromRGB(233,229,234); madeTitle.TextSize = 12; madeTitle.Font = Enum.Font.GothamBold; madeTitle.TextXAlignment = Enum.TextXAlignment.Left; madeTitle.Parent = madeButton
-local madeSub = Instance.new("TextLabel"); madeSub.Position = UDim2.new(0, 40, 0, 25); madeSub.Size = UDim2.new(0, 140, 0, 13); madeSub.BackgroundTransparency = 1; madeSub.Text = "Bewitched"; madeSub.TextColor3 = Color3.fromRGB(125,115,126); madeSub.TextSize = 11; madeSub.Font = Enum.Font.Gotham; madeSub.TextXAlignment = Enum.TextXAlignment.Left; madeSub.Parent = madeButton
+local madeTitle = Instance.new("TextLabel"); madeTitle.Position = UDim2.new(0, 48, 0, 10); madeTitle.Size = UDim2.new(0, 140, 0, 14); madeTitle.BackgroundTransparency = 1; madeTitle.Text = "made by billierxz"; madeTitle.TextColor3 = Color3.fromRGB(233,229,234); madeTitle.TextSize = 12; madeTitle.Font = Enum.Font.GothamBold; madeTitle.TextXAlignment = Enum.TextXAlignment.Left; madeTitle.Parent = madeButton
+local madeSub = Instance.new("TextLabel"); madeSub.Position = UDim2.new(0, 48, 0, 25); madeSub.Size = UDim2.new(0, 140, 0, 13); madeSub.BackgroundTransparency = 1; madeSub.Text = "Bewitched"; madeSub.TextColor3 = Color3.fromRGB(125,115,126); madeSub.TextSize = 11; madeSub.Font = Enum.Font.Gotham; madeSub.TextXAlignment = Enum.TextXAlignment.Left; madeSub.Parent = madeButton
 
 -- El boton de made by no hace nada, solo es credito. Si quieres que copie algo, aqui se pone.
 -- madeButton.MouseButton1Click:Connect(function() end)
@@ -436,7 +450,9 @@ local function checkKey()
     typed = typed:gsub("%s+", "") -- quita espacios
     if typed == CORRECT_KEY then
         keyAccepted = true
-        statusLabel.Text = "Key correcta! Abriendo Bewitched..."
+        statusLabel.Text = "✅ Key correcta! Bienvenido - by billierxz - Abriendo Bewitched..."
+    pcall(function() statusLabel.TextColor3 = Color3.fromRGB(0,255,150) end)
+    task.wait(1.2)
         statusLabel.TextColor3 = Color3.fromRGB(233, 229, 234)
         statusValue.Text = "Correcta"
         statusValue.TextColor3 = Color3.fromRGB(150, 220, 170)
@@ -5235,6 +5251,8 @@ BEWITCHED_SINGLE_GUI = true
 getgenv().BewitchedAutoDraw = getgenv().BewitchedAutoDraw or false
 getgenv().BewitchedAutoSpam = getgenv().BewitchedAutoSpam or false
 getgenv().BewitchedSpamDelay = getgenv().BewitchedSpamDelay or 0
+-- Cargar velocidad guardada de Auto Spam como en tu archivo original
+pcall(function() if isfile and isfile("AutoSpamSpeed.txt") then local s = tonumber(readfile("AutoSpamSpeed.txt")) if s then getgenv().BewitchedSpamDelay = s end end end)
 getgenv().BewitchedTeamInput = ""
 getgenv().BewitchedTargetInput = ""
 getgenv().BewitchedESPOnlyInput = ""
@@ -5243,6 +5261,54 @@ getgenv().BewitchedBgNameInput = ""
 getgenv().BewitchedBgRenameInput = ""
 getgenv().BewitchedBgSelected = "Default"
 getgenv().BewitchedWheelInput = ""
+getgenv().BewitchedWheelNameInput = ""
+getgenv().BewitchedWheelRenameInput = ""
+getgenv().BewitchedWheelSelected = "Default Wheel"
+local INCENDIA_PRESETS = {
+{name="Rojo Fuego", mode="single", c={255,45,65}},
+{name="Naranja", mode="single", c={255,120,0}},
+{name="Amarillo", mode="single", c={255,230,0}},
+{name="Verde Toxic", mode="single", c={0,255,120}},
+{name="Azul Hielo", mode="single", c={0,170,255}},
+{name="Morado", mode="single", c={170,50,255}},
+{name="Rosa", mode="single", c={255,80,200}},
+{name="Blanco", mode="single", c={255,255,255}},
+{name="Negro / Gris", mode="single", c={40,40,50}},
+{name="Cyan", mode="single", c={0,255,255}},
+{name="Dorado", mode="single", c={255,195,45}},
+{name="Pride / Gay Arcoiris", mode="pride", colors={{230,0,18},{255,140,0},{255,235,0},{0,145,60},{0,90,200},{110,0,160}}},
+{name="Gay Hombre", mode="pride", colors={{7,141,112},{38,206,170},{152,232,193},{255,255,255},{123,173,226},{80,52,209},{60,26,120}}},
+{name="Lesbiana", mode="pride", colors={{214,41,0},{255,155,85},{255,255,255},{255,255,255},{255,255,255},{212,97,166},{165,0,98}}},
+{name="Bisexual", mode="pride", colors={{214,2,112},{214,2,112},{155,79,150},{0,56,168},{0,56,168}}},
+{name="Trans", mode="pride", colors={{91,206,250},{245,169,184},{255,255,255},{245,169,184},{91,206,250}}},
+{name="Pansexual", mode="pride", colors={{255,33,140},{255,216,0},{33,177,255}}},
+{name="Asexual", mode="pride", colors={{0,0,0},{163,163,163},{255,255,255},{128,0,128}}},
+{name="No Binario", mode="pride", colors={{252,244,52},{255,255,255},{156,89,209},{0,0,0}}},
+{name="Mexico", mode="pride", colors={{0,104,71},{255,255,255},{206,17,38}}},
+{name="USA", mode="pride", colors={{178,34,52},{255,255,255},{60,59,110}}},
+{name="Espana", mode="pride", colors={{170,21,27},{255,196,0},{170,21,27}}},
+{name="Brasil", mode="pride", colors={{0,156,59},{255,223,0},{0,39,118}}},
+{name="Colombia", mode="pride", colors={{252,209,22},{0,56,147},{206,17,38}}},
+{name="Argentina", mode="pride", colors={{116,172,223},{255,255,255},{116,172,223}}},
+{name="Francia", mode="pride", colors={{0,85,164},{255,255,255},{239,65,53}}},
+{name="Italia", mode="pride", colors={{0,146,70},{255,255,255},{206,43,55}}},
+{name="Alemania", mode="pride", colors={{0,0,0},{221,0,0},{255,206,0}}},
+{name="Japon", mode="pride", colors={{255,255,255},{188,0,45}}},
+{name="Canada", mode="pride", colors={{255,0,0},{255,255,255},{255,0,0}}},
+}
+local function applyIncendiaPreset(p)
+    if p.mode == "single" then
+        getgenv().IncColorR = p.c[1] getgenv().IncColorG = p.c[2] getgenv().IncColorB = p.c[3]
+        getgenv().IncColorPresetName = p.name getgenv().IncColorPresetMode = "single" getgenv().IncColorPrideColors = nil
+    else
+        local first = p.colors[1]
+        getgenv().IncColorR = first[1] getgenv().IncColorG = first[2] getgenv().IncColorB = first[3]
+        getgenv().IncColorPresetName = p.name getgenv().IncColorPresetMode = "pride" getgenv().IncColorPrideColors = p.colors
+    end
+    getgenv().IncColorEnabled = true
+    if getgenv().IncColorApply then getgenv().IncColorApply() end
+end
+
 local function findPlayerByName(q)
     q = (q or ""):gsub("^%s+",""):gsub("%s+$","")
     if q == "" then return nil end
@@ -5264,31 +5330,35 @@ local function autoDrawLoop()
         for _, tool in ipairs(char:GetChildren()) do if tool:IsA("Tool") and (string.find(tool.Name, "Sigil", 1, true) or string.find(tool.Name, "Summon", 1, true)) then game:GetService("ReplicatedStorage").Network.Server:FireServer(unpack({"Placement", "Place", tool.Name, CFrame.new(hrp.Position.X, hrp.Position.Y - 3, hrp.Position.Z)})) break end end
     end) end end)
 end
+-- AUTO SPAM REAL: igual que tu archivo, sin GUI. Revisa si la barra SPAM esta visible, si si -> FightBack:FireServer(). Delay 0 = cada frame (mas rapido), 100 = 1 seg (mas lento).
+local function isSpamBarVisible()
+    local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui") if not pg then return false end
+    local clasher = pg:FindFirstChild("Clasher") if not clasher then return false end
+    local f1 = clasher:FindFirstChild("Frame") if not f1 then return false end
+    local f2 = f1:FindFirstChild("Frame") if not f2 then return false end
+    local tl = f2:FindFirstChild("TextLabel") if not tl or not tl:IsA("TextLabel") then return false end
+    return tl.Visible and string.find(tl.Text, "SPAM") ~= nil
+end
 local function autoSpamLoop()
-    task.spawn(function() while true do task.wait(math.max(0, getgenv().BewitchedSpamDelay or 0)) pcall(function()
-        if not getgenv().BewitchedAutoSpam then return end
-        local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui") if not pg then return end
-        local clasher = pg:FindFirstChild("Clasher") if not clasher or not clasher.Visible then return end
-        local VIM = game:GetService("VirtualInputManager") VIM:SendMouseButtonEvent(0, 0, 0, true, game, 0) VIM:SendMouseButtonEvent(0, 0, 0, false, game, 0)
+    task.spawn(function() while true do pcall(function()
+        if getgenv().BewitchedAutoSpam and isSpamBarVisible() then
+            pcall(function() game:GetService("ReplicatedStorage").Network.FightBack:FireServer() end)
+            local d = getgenv().BewitchedSpamDelay or 0
+            if d > 0 then task.wait(d) else task.wait() end
+        else task.wait(0.1) end
     end) end end)
 end
 local function learnSpellSingle(name) pcall(function() return game:GetService("ReplicatedStorage").Network.Grimoire:InvokeServer(unpack({"Learn", name})) end) end
--- BG LISTA con nombre: guardada en heroes_bgs.json, actual en heroes_current.txt (V23.5)
 local BG_SAVE_FILE = "heroes_bgs.json"
 local BG_CURRENT_FILE = "heroes_current.txt"
 local function loadBgList()
     local list = {}
-    pcall(function()
-        if isfile and isfile(BG_SAVE_FILE) then
-            local decoded = game:GetService("HttpService"):JSONDecode(readfile(BG_SAVE_FILE))
-            if type(decoded) == "table" and #decoded > 0 then list = decoded end
-        end
-    end)
+    pcall(function() if isfile and isfile(BG_SAVE_FILE) then local d = game:GetService("HttpService"):JSONDecode(readfile(BG_SAVE_FILE)) if type(d) == "table" and #d > 0 then list = d end end end)
     if #list == 0 then list = {{name = "Default", url = BEWITCHED_PHOTO_URL}} end
     return list
 end
 local function saveBgList(list) pcall(function() if writefile then writefile(BG_SAVE_FILE, game:GetService("HttpService"):JSONEncode(list)) end end) end
-local function bgNames(list) local names = {} for _, b in ipairs(list) do table.insert(names, b.name) end return names end
+local function bgNames(list) local n = {} for _, b in ipairs(list) do table.insert(n, b.name) end return n end
 local function findBg(list, name) for _, b in ipairs(list) do if b.name == name then return b end end return list[1] end
 local function applyBgByName(list, name)
     local b = findBg(list, name) if not b then return end
@@ -5297,15 +5367,58 @@ local function applyBgByName(list, name)
     if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.Image = asset getgenv().BewitchedAirflowBg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) end
     pcall(function() if writefile then writefile(BG_CURRENT_FILE, asset .. "||" .. b.name) end end)
 end
+-- WHEEL REAL V35: buscar PlayerGui.Interface.Wheel, poner ImageLabel MyCustomBack dentro con ZIndex 0, lo demas ZIndex 2/3
+local WHEEL_SAVE_FILE = "bewitched_wheel_list.json"
+local WHEEL_CURRENT_FILE = "bewitched_wheel_current.txt"
+local function loadWheelList()
+    local list = {}
+    pcall(function() if isfile and isfile(WHEEL_SAVE_FILE) then local d = game:GetService("HttpService"):JSONDecode(readfile(WHEEL_SAVE_FILE)) if type(d) == "table" and #d > 0 then list = d end end end)
+    if #list == 0 then list = {{name = "Default Wheel", url = BEWITCHED_PHOTO_URL}} end
+    return list
+end
+local function saveWheelList(list) pcall(function() if writefile then writefile(WHEEL_SAVE_FILE, game:GetService("HttpService"):JSONEncode(list)) end end) end
+local function wheelNames(list) local n = {} for _, b in ipairs(list) do table.insert(n, b.name) end return n end
+local function findWheelItem(list, name) for _, b in ipairs(list) do if b.name == name then return b end end return list[1] end
+local function findWheelGui()
+    local pg = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui") if not pg then return nil end
+    local itf = pg:FindFirstChild("Interface") if itf then local w = itf:FindFirstChild("Wheel") if w then return w end end
+    for _, g in ipairs(pg:GetDescendants()) do if g.Name == "Wheel" and g:IsA("GuiObject") then return g end end
+    return nil
+end
+local function applyWheelByName(list, name)
+    local item = findWheelItem(list, name) if not item then return end
+    getgenv().BewitchedWheelSelected = item.name
+    local asset = BewitchedGetImage(item.url)
+    pcall(function() if writefile then writefile(WHEEL_CURRENT_FILE, asset .. "||" .. item.name) end end)
+    local Wheel = findWheelGui() if not Wheel then return end
+    local old = Wheel:FindFirstChild("MyCustomBack") if old then old:Destroy() end
+    local b = Instance.new("ImageLabel") b.Name = "MyCustomBack" b.Size = UDim2.new(1, 0, 1, 0) b.Position = UDim2.new(0, 0, 0, 0) b.BackgroundTransparency = 1 b.Image = asset b.ScaleType = Enum.ScaleType.Crop b.ZIndex = 0 b.ImageTransparency = getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0 b.ClipsDescendants = true b.Parent = Wheel
+    for _, ch in ipairs(Wheel:GetChildren()) do if ch ~= b then if ch:IsA("ImageLabel") then ch.ZIndex = 2 elseif ch:IsA("Frame") then ch.ZIndex = 3 end end end
+    getgenv().BewitchedWheelBack = b
+end
+local function hookAirflowClickSound(Window)
+    -- Sonido NO es boton: suena cuando le das click a cualquier boton de Airflow
+    local function hookBtn(btn)
+        if not btn or btn:GetAttribute("BewitchedClickHooked") then return end
+        btn:SetAttribute("BewitchedClickHooked", true)
+        btn.MouseButton1Click:Connect(function() BewitchedPlayClick() end)
+    end
+    pcall(function()
+        for _, d in ipairs(Window.Gui:GetDescendants()) do if d:IsA("TextButton") or d:IsA("ImageButton") then hookBtn(d) end end
+        Window.Gui.DescendantAdded:Connect(function(d) if d:IsA("TextButton") or d:IsA("ImageButton") then hookBtn(d) end end)
+    end)
+end
 function openBewitchedMain()
     local Airflow = Library
     local bgList = loadBgList()
+    local wheelList = loadWheelList()
     getgenv().BewitchedBgList = bgList
+    getgenv().BewitchedWheelList = wheelList
     local Window = Airflow:CreateWindow({ Name = "Bewitched", LoadingSubtitle = "by billierxz", ToggleUIKeybind = "RightControl", ConfigurationSaving = { Enabled = true, FolderName = "BewitchedByBillierxz", FileName = "default" }, Home = { Name = "Home", Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" }, Pages = { { Name = "Info", Icon = "info", Content = "Bewitched By Billierxz" } } } })
     local Main = Window:CreateTab({ Name = "MAIN", Desc = "Stomp + Skill + Resumen", Icon = "sparkles" })
     Main:CreateSection("RESUMEN - QUE TIENES PRENDIDO")
     Main:CreateLabel({ Text = "Cargando resumen...", Update = function() return summaryText() end, UpdateRate = 1 })
-    Main:CreateSection("STOMP - V35 COMPLETO")
+    Main:CreateSection("STOMP - V35 COMPLETO (loop arreglado)")
     Main:CreateToggle({ Name = "STOMP ALL", Desc = "Todos menos team (Safe)", Default = getgenv().AIOConfig and getgenv().AIOConfig.stompAll or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.stompAll = v if v then getgenv().AIOConfig.stompOnly = false end end end })
     Main:CreateToggle({ Name = "STOMP ONLY", Desc = "Solo targets (Safe)", Default = getgenv().AIOConfig and getgenv().AIOConfig.stompOnly or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.stompOnly = v if v then getgenv().AIOConfig.stompAll = false end end end })
     Main:CreateSection("TEAM (no pisar) / TARGET (pisar)")
@@ -5317,8 +5430,8 @@ function openBewitchedMain()
     Main:CreateButton({ Name = "LIMPIAR TARGET", Desc = "Borra toda la lista TARGET", Callback = function() if getgenv().AIOConfig then getgenv().AIOConfig.targets = {} end end })
     Main:CreateSection("SKILL CHECK - V35")
     Main:CreateDropdown({ Name = "SKILL MODE", Desc = "GREAT / PERFECT / OFF", Options = {"GREAT", "PERFECT", "OFF"}, Default = getgenv().AIOConfig and getgenv().AIOConfig.skillMode or "GREAT", Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.skillMode = v end end })
-    Main:CreateSection("SONIDO - DE LA GUI VIEJA, AHORA AQUI")
-    Main:CreateToggle({ Name = "SONIDO CLICK", Desc = "Sonido al dar click (V35)", Default = getgenv().AIOConfig and getgenv().AIOConfig.clickSound or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.clickSound = v end end })
+    Main:CreateSection("SONIDO - SUENA AL DAR CLICK EN UN BOTON DE AIRFLOW")
+    Main:CreateToggle({ Name = "SONIDO CLICK", Desc = "Suena cuando le das click a un boton de esta GUI", Default = getgenv().AIOConfig and getgenv().AIOConfig.clickSound or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.clickSound = v end end })
     Main:CreateToggle({ Name = "SONIDO STOMP", Desc = "Sonido al pisar (V35)", Default = getgenv().AIOConfig and getgenv().AIOConfig.stompSound or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.stompSound = v end end })
     local ESP = Window:CreateTab({ Name = "ESP", Desc = "ESP V66 + 6 de V35", Icon = "eye" })
     ESP:CreateSection("ESP - JUGADORES V66")
@@ -5340,18 +5453,21 @@ function openBewitchedMain()
     ESP:CreateToggle({ Name = "WHITE TREE", Desc = "ESP Stuff V35 - White Tree", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.WhiteTree = v end end })
     ESP:CreateToggle({ Name = "SIGIL", Desc = "ESP Stuff V35 - Sigil", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Sigil = v end end })
     ESP:CreateToggle({ Name = "DAGGER", Desc = "ESP Stuff V35 - Dagger", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Dagger = v end end })
-    local CC = Window:CreateTab({ Name = "CUSTOM COLOR", Desc = "Incendia", Icon = "palette" })
-    CC:CreateSection("CUSTOM COLOR - INCENDIA V78.4")
+    local CC = Window:CreateTab({ Name = "CUSTOM COLOR", Desc = "Incendia - Presets", Icon = "palette" })
+    CC:CreateSection("CUSTOM COLOR - INCENDIA V78.4 - PRESETS")
     CC:CreateToggle({ Name = "INCENDIA COLOR ON", Desc = "Pinta fuego", Default = getgenv().IncColorEnabled or false, Callback = function(v) getgenv().IncColorEnabled = v end })
     CC:CreateSlider({ Name = "ROJO (R)", Desc = "0 a 255", Min = 0, Max = 255, Default = getgenv().IncColorR or 255, Callback = function(v) getgenv().IncColorR = math.floor(v) end })
     CC:CreateSlider({ Name = "VERDE (G)", Desc = "0 a 255", Min = 0, Max = 255, Default = getgenv().IncColorG or 45, Callback = function(v) getgenv().IncColorG = math.floor(v) end })
     CC:CreateSlider({ Name = "AZUL (B)", Desc = "0 a 255", Min = 0, Max = 255, Default = getgenv().IncColorB or 65, Callback = function(v) getgenv().IncColorB = math.floor(v) end })
     CC:CreateButton({ Name = "APLICAR COLOR A FUEGO", Desc = "Pinta fuego con ese color", Callback = function() if getgenv().IncColorApply then getgenv().IncColorApply() end end })
+    CC:CreateSection("PRESETS - LOS QUE TENIA INCENDIA")
+    for _, p in ipairs(INCENDIA_PRESETS) do local _p = p CC:CreateButton({ Name = "PRESET: " .. _p.name, Desc = "Aplica este preset", Callback = function() applyIncendiaPreset(_p) end }) end
     local AS = Window:CreateTab({ Name = "AUTO STUFF", Desc = "Auto Draw / Spam / Grimoire", Icon = "zap" })
     AS:CreateSection("AUTO DRAW / SKIP")
     AS:CreateToggle({ Name = "AUTO DRAW / SKIP", Desc = "Dibuja Sigil / Summon abajo de ti", Default = getgenv().BewitchedAutoDraw or false, Callback = function(v) getgenv().BewitchedAutoDraw = v end })
-    AS:CreateSection("AUTO SPAM")
-    AS:CreateToggle({ Name = "AUTO SPAM", Desc = "Clics en Clasher", Default = getgenv().BewitchedAutoSpam or false, Callback = function(v) getgenv().BewitchedAutoSpam = v end })
+    AS:CreateSection("AUTO SPAM - 0 = MAS RAPIDO, 100 = MAS LENTO")
+    AS:CreateLabel({ Text = "AUTO SPAM: 0 = turbo mas rapido (cada frame), 100 = lento (1 seg entre spam). Solo funciona cuando la barra dice SPAM." })
+    AS:CreateToggle({ Name = "AUTO SPAM", Desc = "Solo cuando la barra dice SPAM", Default = getgenv().BewitchedAutoSpam or false, Callback = function(v) getgenv().BewitchedAutoSpam = v end })
     AS:CreateSlider({ Name = "VELOCIDAD AUTO SPAM", Desc = "0 = turbo mas rapido, 100 = lento", Min = 0, Max = 100, Default = (getgenv().BewitchedSpamDelay or 0) * 100, Callback = function(v) getgenv().BewitchedSpamDelay = v / 100 pcall(function() if writefile then writefile("AutoSpamSpeed.txt", tostring(v / 100)) end end) end })
     AS:CreateSection("GRIMOIRE AUTO LEARN")
     AS:CreateButton({ Name = "APRENDER: La Cendre a Los", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("La Cendre a Los") end })
@@ -5368,10 +5484,16 @@ function openBewitchedMain()
     EX:CreateButton({ Name = "RENOMBRAR BG SELECCIONADO", Desc = "Renombra el BG que elegiste en SELECCIONAR BG", Callback = function() local sel = getgenv().BewitchedBgSelected local nn = getgenv().BewitchedBgRenameInput if not nn or nn == "" then return end local b = findBg(bgList, sel) if b then b.name = nn getgenv().BewitchedBgSelected = nn saveBgList(bgList) end end })
     EX:CreateButton({ Name = "ELIMINAR BG SELECCIONADO", Desc = "Borra el BG que elegiste (no borra Default)", Callback = function() local sel = getgenv().BewitchedBgSelected if sel == "Default" then return end for i, b in ipairs(bgList) do if b.name == sel then table.remove(bgList, i) break end end saveBgList(bgList) getgenv().BewitchedBgSelected = bgList[1] and bgList[1].name or "Default" applyBgByName(bgList, getgenv().BewitchedBgSelected) end })
     EX:CreateSlider({ Name = "OPACIDAD BG", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) * 100, Callback = function(v) local o = v / 100 if getgenv().AIOConfig then getgenv().AIOConfig.bgOpacity = o end if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.ImageTransparency = 1 - o end end })
-    EX:CreateSection("WHEEL")
-    EX:CreateInput({ Name = "WHEEL - link", Desc = "Link WHEEL", Placeholder = "Link WHEEL...", Callback = function(t) getgenv().BewitchedWheelInput = t end })
-    EX:CreateButton({ Name = "APLICAR WHEEL", Desc = "Aplica Wheel", Callback = function() if getgenv().AIOConfig then local l = getgenv().BewitchedWheelInput if l and l ~= "" then table.insert(getgenv().AIOConfig.wheelList or {}, l) end end end })
-    EX:CreateSlider({ Name = "OPACIDAD WHEEL", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = (getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0) * 100, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.wheelOpacity = v / 100 end end })
+    EX:CreateSection("WHEEL - SELECCIONAR / AGREGAR / RENOMBRAR (V35)")
+    EX:CreateDropdown({ Name = "SELECCIONAR WHEEL", Desc = "Elige un Wheel guardado y se aplica detras del Wheel del juego", Options = wheelNames(wheelList), Default = wheelList[1] and wheelList[1].name or "Default Wheel", Callback = function(v) getgenv().BewitchedWheelSelected = v applyWheelByName(wheelList, v) end })
+    for _, w in ipairs(wheelList) do local _w = w EX:CreateButton({ Name = "USAR WHEEL: " .. _w.name, Desc = "Aplica este Wheel abajo", Callback = function() getgenv().BewitchedWheelSelected = _w.name applyWheelByName(wheelList, _w.name) end }) end
+    EX:CreateInput({ Name = "WHEEL - link nuevo", Desc = "Link postimg https://i.postimg.cc/... o solo ID numerico", Placeholder = "Link Wheel...", Callback = function(t) getgenv().BewitchedWheelInput = t end })
+    EX:CreateInput({ Name = "WHEEL - nombre para guardar", Desc = "Nombre con el que lo vas a guardar", Placeholder = "Nombre Wheel...", Callback = function(t) getgenv().BewitchedWheelNameInput = t end })
+    EX:CreateButton({ Name = "AGREGAR WHEEL", Desc = "Descarga, guarda con ese nombre y lo aplica, aparece abajo", Callback = function() local l = getgenv().BewitchedWheelInput if not l or l == "" then return end local nm = getgenv().BewitchedWheelNameInput if not nm or nm == "" then nm = "Wheel " .. tostring(#wheelList + 1) end local entry = {name = nm, url = l} table.insert(wheelList, entry) saveWheelList(wheelList) getgenv().BewitchedWheelSelected = nm applyWheelByName(wheelList, nm) local _e = entry EX:CreateButton({ Name = "USAR WHEEL: " .. _e.name, Desc = "Aplica este Wheel abajo", Callback = function() getgenv().BewitchedWheelSelected = _e.name applyWheelByName(wheelList, _e.name) end }) end })
+    EX:CreateInput({ Name = "WHEEL - nuevo nombre", Desc = "Escribe el nuevo nombre para el Wheel seleccionado", Placeholder = "Nuevo nombre...", Callback = function(t) getgenv().BewitchedWheelRenameInput = t end })
+    EX:CreateButton({ Name = "RENOMBRAR WHEEL SELECCIONADO", Desc = "Renombra el Wheel que elegiste", Callback = function() local sel = getgenv().BewitchedWheelSelected local nn = getgenv().BewitchedWheelRenameInput if not nn or nn == "" then return end local b = findWheelItem(wheelList, sel) if b then b.name = nn getgenv().BewitchedWheelSelected = nn saveWheelList(wheelList) end end })
+    EX:CreateButton({ Name = "ELIMINAR WHEEL SELECCIONADO", Desc = "Borra el Wheel que elegiste", Callback = function() local sel = getgenv().BewitchedWheelSelected if sel == "Default Wheel" then return end for i, b in ipairs(wheelList) do if b.name == sel then table.remove(wheelList, i) break end end saveWheelList(wheelList) getgenv().BewitchedWheelSelected = wheelList[1] and wheelList[1].name or "Default Wheel" applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end })
+    EX:CreateSlider({ Name = "OPACIDAD WHEEL", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = 100 - ((getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0) * 100), Callback = function(v) local o = 1 - (v / 100) if getgenv().AIOConfig then getgenv().AIOConfig.wheelOpacity = o end applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end })
     EX:CreateSection("TRACKERS")
     EX:CreateToggle({ Name = "REGENT NOTIFY", Desc = "Notifica cuando cambia regente", Default = getgenv().AIOConfig and getgenv().AIOConfig.regentNotify or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.regentNotify = v end end })
     EX:CreateToggle({ Name = "TREE STATUS", Desc = "Muestra cooldown White Tree", Default = getgenv().AIOConfig and getgenv().AIOConfig.treeStatus or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.treeStatus = v end end })
@@ -5380,11 +5502,12 @@ function openBewitchedMain()
     EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
     EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda config de Airflow", Callback = function() Window:SaveConfig("default") end })
     EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra esta GUI", Callback = function() Window:Destroy() end })
-    -- BG DE AIRFLOW: va DENTRO de Window.Body (CanvasGroup), no en ScreenGui, si no queda detras del fondo opaco y no se ve
     local _body = Window.Body or Window.Root
     if _body then local _bg = Instance.new("ImageLabel") _bg.Name = "BewitchedAirflowBg" _bg.Image = BewitchedGetImage(bgList[1] and bgList[1].url or BEWITCHED_PHOTO_URL) _bg.BackgroundTransparency = 1 _bg.Size = UDim2.new(1, 0, 1, 0) _bg.Position = UDim2.new(0, 0, 0, 0) _bg.ScaleType = Enum.ScaleType.Crop _bg.ZIndex = 0 _bg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) _bg.Parent = _body getgenv().BewitchedAirflowBg = _bg end
-    -- Si habia un BG guardado como actual, aplicarlo
     pcall(function() if isfile and isfile(BG_CURRENT_FILE) then local cur = readfile(BG_CURRENT_FILE) local parts = cur:split("||") local nm = parts[2] if nm and nm ~= "" then applyBgByName(bgList, nm) end end end)
+    -- Si el Wheel del juego aparece despues (carga tarde), aplicar el guardado
+    task.spawn(function() while true do task.wait(2) pcall(function() local Wheel = findWheelGui() if Wheel and not Wheel:FindFirstChild("MyCustomBack") then applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end end) end end)
+    hookAirflowClickSound(Window)
     Window:LoadConfig()
     autoDrawLoop()
     autoSpamLoop()
@@ -7330,7 +7453,7 @@ end, true)
 
 -- ── LOOP DEL STOMP AUTO (Safe) ──
 task.spawn(function()
-    while Gui and Gui.Parent do
+    while true do
         task.wait(0.3) -- Revisa cada 0.3 segundos
         if getgenv().AIOConfig.stompAll then
             processSafeStomp("ALL", false)
@@ -7618,7 +7741,7 @@ task.spawn(function()
     local lastRegent = ""
     local burnTime = nil
     local RESPAWN = 446
-    while Gui and Gui.Parent do
+    while true do
         task.wait(0.5)
         pcall(function()
             local g = workspace:FindFirstChild("Game")
@@ -10014,7 +10137,6 @@ end
 createGui()
 end)() -- fin [7] GRIMOIRE
 
--- KILLER GUI VIEJA: mata por marca V34 y por nombres conocidos. NO toca BewitchedKey ni Airflow. Ya NO pone foto suelta arriba (la foto va DENTRO del boton made by billierxz).
 task.spawn(function()
     while true do task.wait(0.5) pcall(function()
         local parents = {} local ok1, h = pcall(function() return gethui() end) if ok1 and h then table.insert(parents, h) end
@@ -10025,11 +10147,10 @@ task.spawn(function()
                 pcall(function() if g:GetAttribute("V34") == true then isOld = true end end)
                 if g.Name == "BillierxzESPGui" or g.Name == "BillierxzIncColorGui" or g.Name == "AutoDrawGui" or g.Name == "AutoSpamGui" or g.Name == "GrimoireAutoLearnGui" or g.Name == "ForceGUI" or g.Name == "IncendiaColorGui" or g.Name == "ESPGui" or g.Name == "AutoDrawSkipGui" then isOld = true end
                 if isOld and g.Name ~= "BewitchedKey" then g:Destroy() end
-                -- Limpia foto suelta vieja si quedo de una version anterior
                 local oldPhoto = g:FindFirstChild("BewitchedBluePhoto") if oldPhoto then oldPhoto:Destroy() end
             end
         end end
     end) end
 end)
 
-print("BEWITCHED FINAL UNICA GUI cargado - by billierxz - Delta + Opiumware - GUI vieja OFF - postimg V23.5 - BG en Body - foto en madeButton")
+print("BEWITCHED FINAL UNICA GUI cargado - by billierxz - Delta + Opiumware - GUI vieja OFF - Stomp loop fix - Wheel V35 - Presets 30 - Click en Airflow")
