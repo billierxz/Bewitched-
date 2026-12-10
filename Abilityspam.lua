@@ -1,13 +1,12 @@
--- V3.4 ABILITY SPAMMER - by billierxz
--- BASE: V3.3 TU SCRIPT, GUI IGUAL, SPAM IGUAL, TARGET IGUAL.
--- UNICO CAMBIO: LECTURA.
--- ANTES: PowerName + imagen centro + color slot -> se quedaba en 1 porque las 10 imagenes son iguales 134756152464846.
--- AHORA CONFIRMADO CON DETECTOR V5:
--- Nombre: Interface.Wheel.Ability.Text -> 'Spine Break', 'Throat Rip', 'Blood Healing', 'UNEQUIP'
--- CD: Interface.Wheel.Cooldown.Text -> '6.7' o '' (vacio = listo)
--- Slots 1-10 y Centro NO se usan para el nombre, todos tienen la misma imagen.
+-- V3.5 ABILITY SPAMMER - by billierxz
+-- BASE: V3.4 que SI lee. GUI IGUAL, LECTURA IGUAL, TARGET IGUAL.
+-- UNICO CAMBIO: FIRE.
+-- ANTES: masivas mandaban CFrame, normales mandaban player.Character -> el servidor las ignoraba.
+-- AHORA CONFIRMADO CON TU LARP SPY:
+-- Network.AbilityTrigger:FireServer("Incendia", workspace.Game.Characters:GetChildren()[2])
+-- Segundo argumento SIEMPRE es un modelo de workspace.Game.Characters, nunca CFrame.
 
-getgenv().SpammerVersion = "V3.4"
+getgenv().SpammerVersion = "V3.5"
 getgenv().SpammerPos = getgenv().SpammerPos or UDim2.new(0.4,0,0.15,0)
 getgenv().SpammerEnabled = getgenv().SpammerEnabled == nil and false or getgenv().SpammerEnabled
 getgenv().SpammerRangeCheck = getgenv().SpammerRangeCheck == nil and true or getgenv().SpammerRangeCheck
@@ -119,10 +118,9 @@ local function safeText(o)
 end
 
 -- =========================================================================
--- LECTURA V3.4 - DIRECTA POR TEXTO, SIN PowerName, SIN IMAGEN, SIN COLOR
--- Interface.Wheel.Ability = TextLabel con el nombre
--- Interface.Wheel.Cooldown = TextLabel con el CD
--- Se lee en cada frame, es solo 2 .Text, no hay GetDescendants, no es lento.
+-- LECTURA V3.4 / V3.5 - DIRECTA POR TEXTO
+-- Interface.Wheel.Ability.Text = nombre
+-- Interface.Wheel.Cooldown.Text = CD
 -- =========================================================================
 local function getWheelNodes()
     local gui = getGui()
@@ -139,7 +137,6 @@ local function getWheelSlot(i)
     if not wheel then return nil end
     local slot = wheel:FindFirstChild(tostring(i))
     if not slot then return nil end
-    -- FIX V5: Slot ES ImageLabel el mismo, no tiene hijo Icon. Su imagen esta en .Image directo.
     local img = ""
     if slot:IsA("ImageLabel") then img = slot.Image or "" end
     if img == "" then
@@ -168,33 +165,25 @@ local function getCenterData()
     return img, cdNode, abilityFrame
 end
 
--- LOGICA V3.4: nombre y CD solo de Wheel.Ability.Text / Wheel.Cooldown.Text
 local function getAbilityData()
     local wheel, abilityNode, cooldownNode = getWheelNodes()
     local rawName = ""
     local rawCD = ""
     if abilityNode then rawName = safeText(abilityNode) end
     if cooldownNode then rawCD = safeText(cooldownNode) end
-
-    -- Si Wheel.Ability esta vacio por 1 frame (al cambiar de hab), NO borrar lo viejo, usar cache
     if isValidAbilityName(rawName) then
         if rawName ~= cachedSelectedName then
             lastChangeText = "CAMBIO: " .. rawName .. " | CD='" .. rawCD .. "'"
             cachedSelectedName = rawName
         end
     end
-
     local selectedName = cachedSelectedName
     local equippedName = cachedSelectedName
-    -- Si el texto actual es valido, ese es el equipado. Si es UNEQUIP / vacio, mantener cache pero marcar como no lista abajo.
     if isValidAbilityName(rawName) then
         selectedName = rawName
         equippedName = rawName
     end
-
-    -- CD solo de Wheel.Cooldown.Text. '' = listo. '6.7' = en CD.
     local cdNum, cdTxt = parseCDText(rawCD)
-    -- Si Wheel.Cooldown esta vacio pero el centro tiene CD, usarlo como respaldo (no escanea slots)
     if cdNum == 0 and rawCD == "" then
         local _, centerCDNode = getCenterData()
         if centerCDNode then
@@ -205,23 +194,16 @@ local function getAbilityData()
             end
         end
     end
-
     local isReady = false
     if isValidAbilityName(rawName) then
-        -- Listo solo si CD es 0 / vacio
         isReady = (cdNum < 0.05)
     else
-        -- UNEQUIP o sin hab = no listo, no spamear
         isReady = false
         if rawName == "UNEQUIP" or rawName == "" then
             selectedName = cachedSelectedName
             equippedName = cachedSelectedName
         end
     end
-
-    -- Para que la GUI no muestre "Ninguna Equipada" cuando el texto es UNEQUIP pero ya tenias una antes,
-    -- si raw es UNEQUIP dejamos el cache como nombre visible pero isReady = false arriba, asi no dispara.
-    -- Si nunca hubo una valida, queda "Ninguna Equipada".
     return selectedName, equippedName, isReady, cdTxt, lastChangeText
 end
 
@@ -234,31 +216,58 @@ local function getNPCs()
     if #res == 0 then for _, obj in ipairs(workspace:GetChildren()) do if obj:FindFirstChildOfClass("Humanoid") and obj ~= LocalPlayer.Character then table.insert(res, obj) end end end
     return res
 end
+
+-- =========================================================================
+-- FIX V3.5 FIRE - EL SEGUNDO ARGUMENTO SIEMPRE ES workspace.Game.Characters[Nombre]
+-- Tu Larp Spy: FireServer("Incendia", workspace.Game.Characters:GetChildren()[2])
+-- Antes mandaba CFrame para masivas y player.Character para normales, por eso no se hacia.
+-- =========================================================================
+local function getCharactersFolder()
+    if workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters") then return workspace.Game.Characters end
+    return nil
+end
+local function resolveCharactersModel(charOrName)
+    local folder = getCharactersFolder()
+    if not folder then return nil end
+    if typeof(charOrName) == "string" then
+        return folder:FindFirstChild(charOrName)
+    end
+    if typeof(charOrName) == "Instance" then
+        -- Si ya es un modelo de Characters, devolverlo tal cual
+        if charOrName.Parent == folder then return charOrName end
+        -- Si es player.Character, buscar el mismo nombre en Characters
+        local byName = folder:FindFirstChild(charOrName.Name)
+        if byName then return byName end
+        -- Si es un NPC / modelo suelto, buscar por nombre tambien
+        if charOrName.Name and folder:FindFirstChild(charOrName.Name) then return folder:FindFirstChild(charOrName.Name) end
+        return charOrName
+    end
+    return nil
+end
 local function fireAbility(targetCharacter, abilityName, targetCFrame)
     if not abilityName or abilityName == "Ninguna Equipada" or abilityName == "Detectando..." then return end
     if not isValidAbilityName(abilityName) then return end
     local network = ReplicatedStorage:FindFirstChild("Network")
     if not network or not network:FindFirstChild("AbilityTrigger") then return end
-    if isMassiveAbility(abilityName) then
-        local cf = targetCFrame
-        if not cf and targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart") then cf = CFrame.new(targetCharacter.HumanoidRootPart.Position.X, 1.239, targetCharacter.HumanoidRootPart.Position.Z) end
-        if not cf then local mouse = LocalPlayer:GetMouse() if mouse and mouse.Hit then cf = CFrame.new(mouse.Hit.Position.X, 1.239, mouse.Hit.Position.Z) end end
-        if not cf then return end
-        network.AbilityTrigger:FireServer(abilityName, cf)
-    else
-        if not targetCharacter then return end
-        network.AbilityTrigger:FireServer(abilityName, targetCharacter)
-    end
+    -- Resolver SIEMPRE a modelo de Characters, como en tu Larp Spy
+    local targetModel = resolveCharactersModel(targetCharacter)
+    if not targetModel then return end
+    -- Mismo formato que tu Larp Spy: FireServer(Nombre, ModeloDeCharacters)
+    network.AbilityTrigger:FireServer(abilityName, targetModel)
 end
 local function getTargetFromPoint(screenPoint, radius)
     local camera = workspace.CurrentCamera
     local nearestTarget, nearestCharacter = nil, nil
     local shortestDistance = math.huge
+    local charsFolder = getCharactersFolder()
     for _, player in ipairs(Players:GetPlayers()) do
         if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
             if not isExcluded(player) and not isInvisible(player) then
                 local screenPos, onScreen = camera:WorldToViewportPoint(player.Character.HumanoidRootPart.Position)
-                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = player nearestCharacter = player.Character end end
+                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = player
+                    -- FIX: devolver el modelo de Characters, no el player.Character
+                    if charsFolder and charsFolder:FindFirstChild(player.Name) then nearestCharacter = charsFolder:FindFirstChild(player.Name) else nearestCharacter = player.Character end
+                end end
             end
         end
     end
@@ -266,7 +275,10 @@ local function getTargetFromPoint(screenPoint, radius)
     for _, npc in ipairs(npcs) do
         if npc ~= LocalPlayer.Character and npc:FindFirstChild("HumanoidRootPart") and npc:FindFirstChildOfClass("Humanoid") then
             local screenPos, onScreen = camera:WorldToViewportPoint(npc.HumanoidRootPart.Position)
-            if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = {Name = npc.Name} nearestCharacter = npc end end
+            if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = {Name = npc.Name}
+                -- FIX: si el NPC ya esta en Characters, usar ese; si no, usar el NPC tal cual
+                if charsFolder and charsFolder:FindFirstChild(npc.Name) then nearestCharacter = charsFolder:FindFirstChild(npc.Name) else nearestCharacter = npc end
+            end end
         end
     end
     return nearestTarget, nearestCharacter
@@ -294,12 +306,22 @@ local function spamLoop()
             elseif selectedName == equippedName then
                 local target, char = getCurrentTarget()
                 if isMassiveAbility(equippedName) then
+                    -- FIX V3.5: masivas TAMBIEN mandan modelo de Characters, NO CFrame.
+                    -- Incendia en tu Larp Spy es FireServer("Incendia", Characters[2]), no FireServer("Incendia", CFrame)
                     if currentAbilityReady or not getgenv().SpammerRespectCD then
                         local myChar = LocalPlayer.Character
                         if target and char and myChar and myChar:FindFirstChild("HumanoidRootPart") then
-                            if (myChar.HumanoidRootPart.Position - char.HumanoidRootPart.Position).Magnitude <= getgenv().SpammerMassiveRange then local cf = getMassiveCFrame(char) currentTargetName = target.Name fireAbility(char, equippedName, cf)
-                            else currentTargetName = target.Name .. " (Muy Lejos)" local cf = getMassiveCFrame(nil) if cf then fireAbility(nil, equippedName, cf) end end
-                        else currentTargetName = "Mouse/Dedo (No target)" local cf = getMassiveCFrame(nil) if cf then fireAbility(nil, equippedName, cf) end end
+                            -- Rango se chequea con HumanoidRootPart, pero se dispara con el modelo de Characters
+                            local charHRP = char:FindFirstChild("HumanoidRootPart")
+                            local dist = charHRP and (myChar.HumanoidRootPart.Position - charHRP.Position).Magnitude or 999
+                            if dist <= getgenv().SpammerMassiveRange then currentTargetName = target.Name fireAbility(char, equippedName, nil)
+                            else currentTargetName = target.Name .. " (Muy Lejos)" fireAbility(char, equippedName, nil) end
+                        else
+                            -- Sin target: no mandar CFrame. Buscar el Characters mas cercano a tu mouse / centro para Incendia
+                            currentTargetName = "Mouse/Dedo (No target)"
+                            local fallbackTarget, fallbackChar = getCurrentTarget()
+                            if fallbackChar then fireAbility(fallbackChar, equippedName, nil) end
+                        end
                     end
                 else
                     if target and char then
@@ -317,7 +339,7 @@ local function spamLoop()
     end
 end
 
--- GUI IGUAL V3.0 / V3.2 / V3.3
+-- GUI IGUAL V3.0 / V3.2 / V3.3 / V3.4
 local mainOrbit, accentDot, titleGradEntry, toggleBtn, toggleOrbit, toggleBar, toggleTextGrad, rangeBtn, rangeOrbit, rangeBar, rangeTextGrad, cdBtn, cdOrbit, cdBar, cdTextGrad, invisBtn, invisOrbit, invisBar, invisTextGrad, friendBtn, friendOrbit, friendBar, friendTextGrad, excludeBtn, excludeBar, crosshairBtn, crosshairOrbit, crosshairBar, crosshairTextGrad, modeBtn, modeOrbit, modeBar, modeTextGrad, speedSliderFill, speedSliderKnob, speedLabel
 local tabBtns = {}
 local bodySpammer, bodyAjustes, bodyExcluir
