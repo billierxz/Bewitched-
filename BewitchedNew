@@ -5007,8 +5007,6 @@ function Window:SelectTab(tab)
         end)
     end
 
-    -- V13: el boton de tab seleccionado queda opaco. Si Surface2 es casi negro se veia como rectangulo negro con texto invisible. Fondo a Surface para que siempre se distinga.
-    tab._button.BackgroundColor3 = Theme.Surface
     tween(tab._button, { BackgroundTransparency = 0 }, 0.2)
     tween(tab._stroke, { Transparency = 0 }, 0.2)
     tween(tab._label, { TextColor3 = Theme.Text }, 0.2)
@@ -6893,10 +6891,9 @@ function BewitchedApplyTheme(name, transition, _skipAnim)
             end
             return txt
         end
-        newText = _fixTxt(newText, newSurf, 0.45, 240, 15); newText = _fixTxt(newText, newSurf2, 0.45, 240, 15)
-        newMuted = _fixTxt(newMuted, newSurf, 0.28, 180, 75); newMuted = _fixTxt(newMuted, newSurf2, 0.28, 180, 75)
-        t.Text = {math.floor(newText.R * 255 + 0.5), math.floor(newText.G * 255 + 0.5), math.floor(newText.B * 255 + 0.5)}
-        t.Muted = {math.floor(newMuted.R * 255 + 0.5), math.floor(newMuted.G * 255 + 0.5), math.floor(newMuted.B * 255 + 0.5)}
+        -- V14: SUAVE y SIN mutar t: solo cuando de verdad es invisible (<0.15). Antes con 0.45 + mutar t, los temas quedaban con texto blanco/gris y "no se veian los cambios".
+        newText = _fixTxt(newText, newSurf, 0.15, 240, 15); newText = _fixTxt(newText, newSurf2, 0.15, 240, 15)
+        newMuted = _fixTxt(newMuted, newSurf, 0.10, 180, 75); newMuted = _fixTxt(newMuted, newSurf2, 0.10, 180, 75)
     end
     -- Derivados: Surface2 = Surface un poco mas claro, Surface3 = Item, Stroke = Background oscurecido + 20, AccentDark = Background
     -- V10: TRANSICION FIEL AL TXT (Lib.ThemeTransition), no el resumen del V9.
@@ -7088,7 +7085,8 @@ function BewitchedApplyTheme(name, transition, _skipAnim)
                                     end
                                 end
                                 local function _lum(c) return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B end
-                                if math.abs(_lum(tc) - _lum(bg)) < 0.28 then
+                                -- V14: solo si de verdad es invisible (<0.12). Nombres (Name) y sub-nombres (Desc) mantienen el color del tema.
+                                if math.abs(_lum(tc) - _lum(bg)) < 0.12 then
                                     tc = _lum(bg) < 0.5 and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
                                 end
                             end
@@ -7147,29 +7145,6 @@ function BewitchedApplyTheme(name, transition, _skipAnim)
         -- Guardar colores actuales para el proximo cambio (asi el mapeo del proximo tema parte del tema actual, no del original)
         getgenv().BewitchedCurrentThemeColors = {Background = newBg, Surface = newSurf, Surface2 = newSurf2, Surface3 = newSurf3, Stroke = newStroke, StrokeHover = newStrokeHover, Accent = newAccent, AccentDark = newBg, Text = newText, Muted = newMuted}
         -- V8: marcar cual quedo seleccionado + reaplicar Window Customization (el tema no debe resetear esquinas/transparencia)
-        -- V13 PASADA FINAL DE CONTRASTE: todo texto visible debe contrastar con su fondo efectivo.
-        pcall(function()
-            local win2 = getgenv().BewitchedWindowRef
-            local gui2 = win2 and win2.Gui
-            if gui2 then
-                local function _lum2(c) return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B end
-                for _, d in ipairs(gui2:GetDescendants()) do
-                    if (d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox")) and d.Text ~= "" and (d.TextTransparency or 0) < 0.9 then
-                        local bg = d.BackgroundColor3
-                        local p = d.Parent
-                        while p do if p:IsA("GuiObject") and (p.BackgroundTransparency or 1) < 0.5 then bg = p.BackgroundColor3 break end p = p.Parent end
-                        if math.abs(_lum2(d.TextColor3) - _lum2(bg)) < 0.30 then
-                            d.TextColor3 = _lum2(bg) < 0.5 and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
-                        end
-                        if d:IsA("TextBox") and d.PlaceholderText ~= "" then
-                            if math.abs(_lum2(d.PlaceholderColor3) - _lum2(bg)) < 0.20 then
-                                d.PlaceholderColor3 = _lum2(bg) < 0.5 and Color3.fromRGB(170, 170, 170) or Color3.fromRGB(90, 90, 90)
-                            end
-                        end
-                    end
-                end
-            end
-        end)
         pcall(function() BewitchedUpdateThemeSelection() end)
         pcall(function() BewitchedApplyWindowCustomization() end)
         pcall(function() BewitchedApplyDecor(t.Name) end)
@@ -8280,7 +8255,7 @@ local function refreshFriendsCache(force)
             pages:AdvanceToNextPageAsync()
         end
     end)
-    if ok2 then friendsCache = newCache friendsCacheTime = now friendsCacheLoaded = true end
+    if ok2 then friendsCache = newCache friendsCacheTime = now friendsCacheLoaded = true local _c = 0 for _ in pairs(newCache) do _c = _c + 1 end getgenv().SpammerFriendsCount = _c end
 end
 local function isPlayerFriend(player)
     if not getgenv().SpammerExcludeFriends then return false end
@@ -8690,10 +8665,14 @@ local function createCenterCrosshair()
     getgenv().SpammerDotConn = RunService.RenderStepped:Connect(function() if getgenv().SpammerClosed then if dotGui then dotGui:Destroy() end return end if getgenv().SpammerShowCrosshair then if getgenv().SpammerTargetMode == "MOUSE" then container.Visible = false mouseDot.Visible = true local mp = UIS:GetMouseLocation() if mp.X ~= 0 or mp.Y ~= 0 then lastMousePos = mp mouseDot.Position = UDim2.new(0, mp.X, 0, mp.Y) end if getgenv().SpammerEnabled and currentTargetName ~= "Ninguno" then mouseDot.BackgroundColor3 = Color3.fromRGB(0, 255, 100) else mouseDot.BackgroundColor3 = Color3.fromRGB(255, 165, 0) end else mouseDot.Visible = false container.Visible = true if getgenv().SpammerEnabled and currentTargetName ~= "Ninguno" then dot.BackgroundColor3 = Color3.fromRGB(0, 255, 100) hLine.BackgroundColor3 = Color3.fromRGB(0, 255, 100) vLine.BackgroundColor3 = Color3.fromRGB(0, 255, 100) else dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255) hLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255) vLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255) end end else container.Visible = false mouseDot.Visible = false end end)
 end
 
--- V13: loop del spammer (pulse/gradientes de su V5.1). Los labels de Airflow se actualizan solos con Update.
-startFastReader()
-refreshFriendsCache(true)
-getgenv().SpammerRenderConn = RunService.RenderStepped:Connect(function(dt)
+-- V14: arranque DIFERIDO del spammer: NADA de esto corre en el loadstring.
+-- En Opiumware, GetFriendsAsync + el loop al cargar pegaban la pantalla. Ahora arranca con task.defer despues de abrir la GUI.
+local function BewitchedStartSpammer()
+    if getgenv().SpammerStarted then return end
+    getgenv().SpammerStarted = true
+    pcall(function() startFastReader() end)
+    task.spawn(function() pcall(function() refreshFriendsCache(true) end) end)
+    getgenv().SpammerRenderConn = RunService.RenderStepped:Connect(function(dt)
     if getgenv().SpammerClosed then return end
     if pulseBoost > 0 then pulseBoost = math.max(0, pulseBoost - dt * 950) end
     for _, item in ipairs(rotatingGradients) do if item.grad and item.grad.Parent then item.grad.Rotation = (item.grad.Rotation + (item.speed + pulseBoost) * dt) % 360 end end
@@ -8701,6 +8680,47 @@ getgenv().SpammerRenderConn = RunService.RenderStepped:Connect(function(dt)
     for _, item in ipairs(shimmerGradients) do if item.grad and item.grad.Parent then local wave = math.sin(now * item.speed * 2 + item.phase) * 0.45 item.grad.Offset = Vector2.new(wave, 0) end end
 end)
 if not getgenv().SpammerLoopStarted then getgenv().SpammerLoopStarted = true getgenv().SpammerLoopThread = task.spawn(spamLoop) end
+end
+getgenv().BewitchedStartSpammer = BewitchedStartSpammer
+
+
+-- V14 UNLOAD DE VERDAD: antes solo destruia la ventana y los loops/ESP/crosshair/spammer seguian vivos.
+local function BewitchedUnloadAll()
+    getgenv().SpammerClosed = true
+    getgenv().SpammerStarted = false
+    getgenv().SpammerLoopStarted = false
+    getgenv().ESPClosed = true
+    getgenv().BewitchedClosed = true
+    getgenv().BewitchedUnloaded = true
+    pcall(function() if getgenv().SpammerRenderConn then getgenv().SpammerRenderConn:Disconnect() getgenv().SpammerRenderConn = nil end end)
+    pcall(function() if getgenv().SpammerDotConn then getgenv().SpammerDotConn:Disconnect() getgenv().SpammerDotConn = nil end end)
+    pcall(function() if getgenv().SpammerFastConn then getgenv().SpammerFastConn:Disconnect() getgenv().SpammerFastConn = nil end end)
+    pcall(function() if getgenv().SpammerLoopThread then task.cancel(getgenv().SpammerLoopThread) getgenv().SpammerLoopThread = nil end end)
+    pcall(function() if getgenv().SpammerFastThread then task.cancel(getgenv().SpammerFastThread) getgenv().SpammerFastThread = nil end end)
+    pcall(function() if getgenv().BewitchedWindowRef and getgenv().BewitchedWindowRef.Destroy then getgenv().BewitchedWindowRef:Destroy() end end)
+    local function _wipe(parent)
+        if not parent then return end
+        for _, g in ipairs(parent:GetChildren()) do
+            pcall(function()
+                local n = g.Name or ""
+                if g:IsA("ScreenGui") and (n:find("Billierxz") or n:find("Bewitched") or n:find("ESP") or n == "Airflow" or g:GetAttribute("V34")) then g:Destroy() end
+            end)
+        end
+    end
+    pcall(function() _wipe(game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui")) end)
+    pcall(function() local ok, core = pcall(function() return game:GetService("CoreGui") end) if ok then _wipe(core) end end)
+    pcall(function() local ok, hui = pcall(function() return gethui() end) if ok then _wipe(hui) end end)
+    pcall(function()
+        local cs = game:GetService("CollectionService")
+        for _, tag in ipairs({"ESP34_Totem","ESP34_Ancestor","ESP34_Bones","ESP34_OakTree","ESP34_WhiteTree","ESP34_RedOak","ESP34_Sigil","ESP34_Dagger","ESP34_OldWitchHouse","ESP34_Grimoire"}) do
+            for _, v in ipairs(cs:GetTagged(tag)) do pcall(function() v:Destroy() end) end
+        end
+    end)
+    if getgenv().AIOConfig then pcall(function() getgenv().AIOConfig.stompAll = false getgenv().AIOConfig.stompOnly = false end) end
+    getgenv().SpammerEnabled = false
+    getgenv().ESPEnabled = false
+end
+getgenv().BewitchedUnloadAll = BewitchedUnloadAll
 
 function openBewitchedMain()
     local Airflow = Library
@@ -8807,7 +8827,7 @@ function openBewitchedMain()
     EX:CreateSection("SISTEMA")
     EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
     EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda config de Airflow", Callback = function() Window:SaveConfig("default") end })
-    EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra esta GUI", Callback = function() Window:Destroy() end })
+    EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra TODO: GUI, ESP, spammer, crosshair y loops", Callback = function() BewitchedUnloadAll() end })
     -- V9: TRACKERS en su propia pestana (antes estaban en THEMES/BG)
     local TRACKERS = Window:CreateTab({ Name = "TRACKERS", Desc = "Regent + Tree", Icon = "bell" })
     getgenv().BewitchedTrackersTabRef = TRACKERS
@@ -8868,7 +8888,18 @@ function openBewitchedMain()
         if n ~= "" then table.insert(getgenv().SpammerExcludeList, n) getgenv()._SpammerExcludePending = "" end
     end })
     spammerTab:CreateButton({ Name = "Limpiar excluidos", Desc = "Borra toda la lista de excluidos", Callback = function() getgenv().SpammerExcludeList = {} end })
-    spammerTab:CreateButton({ Name = "Refrescar amigos", Desc = "Vuelve a cargar tu lista de amigos para excluirlos", Callback = function() refreshFriendsCache(true) end })
+    spammerTab:CreateButton({ Name = "Refrescar amigos", Desc = "Vuelve a cargar tu lista de amigos para excluirlos", Callback = function() task.spawn(function() refreshFriendsCache(true) end) end })
+    -- V14 IGNORE FRIENDS: boton que dice IGNORE FRIENDS. Si esta activo, busca quienes son tus amigos y el spam NO les pega a ellos.
+    spammerTab:CreateLabel({ Text = "IGNORE FRIENDS: ...", Update = function()
+        local on = getgenv().SpammerExcludeFriends
+        return "IGNORE FRIENDS: " .. (on and "ON - no le pega a tus amigos (" .. (getgenv().SpammerFriendsCount or 0) .. " amigos cargados)" or "OFF - si les pega")
+    end, UpdateRate = 0.5 })
+    spammerTab:CreateButton({ Name = "IGNORE FRIENDS", Desc = "ON = el spam ignora a tus amigos | OFF = si les pega. Toca para cambiar", Callback = function()
+        getgenv().SpammerExcludeFriends = not getgenv().SpammerExcludeFriends
+        if getgenv().SpammerExcludeFriends then task.spawn(function() refreshFriendsCache(true) end) end
+    end })
+    -- V14: arranque diferido del spammer (Opiumware) + crosshair
+    task.defer(function() pcall(function() BewitchedStartSpammer() end) end)
     pcall(function() createCenterCrosshair() end)
 
     pcall(function() BewitchedBuildBgGalleryInAirflow() end)
@@ -11221,11 +11252,8 @@ task.spawn(function()
                     local r = g and g:FindFirstChild("Rituals")
                     local w = r and r:FindFirstChild("WhiteOakTree")
                     if w then if espCachedPart["OakTree"] and espCachedPart["OakTree"].Parent then obj = espCachedPart["OakTree"] else obj = w:IsA("BasePart") and w or w:FindFirstChild("Trunk") or w:FindFirstChildWhichIsA("BasePart", true) if obj then espCachedPart["OakTree"] = obj end end end
-                elseif cfg.key=="RedOak" then
-                    local g = workspace:FindFirstChild("Game")
-                    local r = g and g:FindFirstChild("Rituals")
-                    local w = r and r:FindFirstChild("RedOakTree")
-                    if w then if espCachedPart["RedOak"] and espCachedPart["RedOak"].Parent then obj = espCachedPart["RedOak"] else obj = w:IsA("BasePart") and w or w:FindFirstChild("Trunk") or w:FindFirstChildWhichIsA("BasePart", true) if obj then espCachedPart["RedOak"] = obj end end end
+                elseif cfg.key=="RedOak" then                     local g = workspace:FindFirstChild("Game")                     local r = g and g:FindFirstChild("Rituals")                     local w = r and r:FindFirstChild("RedOakTree")                     if not w then w = workspace:FindFirstChild("RedOakTree", true) end                     -- V14: Old Witch House se ve de lejos porque su zona siempre existe. RedOak fallaba porque agarraba la PRIMERA BasePart del modelo (una hojita / parte chica que al quemarse desaparece). Ahora: la parte MAS GRANDE (el tronco), y si esta casi invisible o sin padre, se vuelve a buscar. White Oak NO se toca.
+                    if w then local cached = espCachedPart["RedOak"] if cached and cached.Parent and (cached.Transparency or 0) < 0.99 then obj = cached else local best, bestSize = nil, -1 for _, d in ipairs(w:GetDescendants()) do if d:IsA("BasePart") then local sz = d.Size.X * d.Size.Y * d.Size.Z if sz > bestSize then bestSize = sz best = d end end end if not best then best = w:IsA("BasePart") and w or w:FindFirstChild("Trunk") end obj = best if obj then espCachedPart["RedOak"] = obj end end end
                 elseif cfg.key=="OldWitchHouse" then
                     local rs = game:GetService("ReplicatedStorage")
                     local ca = rs and rs:FindFirstChild("ClientAssets")
@@ -11303,6 +11331,8 @@ task.spawn(function()
                         espBillboards[cfg.key] = {bb}
                     end
                     if bb.Adornee ~= obj then bb.Adornee = obj end
+                    -- V14 RedOak: cartel mas arriba del arbol y mas grande, igual que Old Witch House se ve de lejos
+                    if cfg.key == "RedOak" then bb.StudsOffsetWorldSpace = Vector3.new(0, 8, 0) bb.Size = UDim2.new(0, 260, 0, 34) bb.MaxDistance = math.huge end
                     -- TREE STATUS en el ESP de Oak Tree, solo si la opcion de Tree Status esta activa
                     if cfg.key == "OakTree" and getgenv().AIOConfig and getgenv().AIOConfig.treeStatus then
                         pcall(function()
