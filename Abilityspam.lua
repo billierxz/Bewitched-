@@ -1,10 +1,13 @@
--- V3.7 ABILITY SPAMMER - by billierxz
--- BASE: V3.6. GUI IGUAL, AMIGOS IGUAL, MOUSE IGUAL, FIRE IGUAL.
--- FIX UNEQUIP: Wheel.Ability.Text es lo que TOCAS en la Wheel, no lo que tienes equipado.
--- Antes: al salirte de la Wheel, Ability.Text = UNEQUIP y lo tomaba como que no tenias hab.
--- Ahora: si la Wheel esta CERRADA, ignora UNEQUIP y se queda con la ultima hab buena. Solo muestra UNEQUIP si la Wheel esta ABIERTA y de verdad tocas UNEQUIP.
+-- V5.1 ABILITY SPAMMER - by billierxz - LECTURA ULTRA RAPIDA
+-- BASE: V5.0 EXACTO. GUI IGUAL, AMIGOS IGUAL, MOUSE IGUAL, FIRE IGUAL, RAFAGA x2 IGUAL.
+-- FIX VELOCIDAD:
+-- Antes: lectura en el mismo loop del spam (0.15s) + GetDescendants() cada vez = se saltaba cambios rapidos.
+-- Ahora: Lector rapido aparte a 0.01s + evento instantaneo GetPropertyChangedSignal + nodos en cache.
+-- Sin hab: Ability CENTRO / Border = 99888483766902
+-- Con hab: Ability CENTRO / Icon = 110230816755145 (ejemplo, cada hab tiene su ID)
+-- Wheel.Ability.Text = UNEQUIP cuando Wheel cerrado, por eso se lee por IMAGEN + se aprende ID -> nombre cuando Wheel abierto.
 
-getgenv().SpammerVersion = "V3.7"
+getgenv().SpammerVersion = "V5.1"
 getgenv().SpammerPos = getgenv().SpammerPos or UDim2.new(0.4,0,0.15,0)
 getgenv().SpammerEnabled = getgenv().SpammerEnabled == nil and false or getgenv().SpammerEnabled
 getgenv().SpammerRangeCheck = getgenv().SpammerRangeCheck == nil and true or getgenv().SpammerRangeCheck
@@ -36,6 +39,18 @@ local lastMousePos = Vector2.new(0,0)
 local friendsCache = {}
 local friendsCacheTime = 0
 local friendsCacheLoaded = false
+getgenv().SpammerIconMap = getgenv().SpammerIconMap or {}
+local iconToName = getgenv().SpammerIconMap
+local NO_ABILITY_IDS = {["99888483766902"] = true, ["134756152464846"] = true, [""] = true}
+
+-- V5.1: CACHE RAPIDO - no volver a buscar nodos cada tick
+local fastCache = {
+    gui = nil, wheel = nil, wheelAbility = nil, wheelCooldown = nil,
+    abilityFrame = nil, iconNode = nil, borderNode = nil, centerCDNode = nil,
+    lastRawName = "", lastIconId = "", lastCD = "",
+    ready = true, cdTxt = "",
+}
+local fastReaderStarted = false
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -48,6 +63,8 @@ if getgenv().SpammerRenderConn then getgenv().SpammerRenderConn:Disconnect() end
 if getgenv().SpammerInputConn then getgenv().SpammerInputConn:Disconnect() end
 if getgenv().SpammerLoopThread then task.cancel(getgenv().SpammerLoopThread) end
 if getgenv().SpammerDotConn then getgenv().SpammerDotConn:Disconnect() end
+if getgenv().SpammerFastThread then task.cancel(getgenv().SpammerFastThread) end
+if getgenv().SpammerFastConn then getgenv().SpammerFastConn:Disconnect() end
 
 local function getParent() local s,h = pcall(function() return gethui() end) if s and h then return h end return LocalPlayer:WaitForChild("PlayerGui") end
 local function tweenObj(o,i,p) local t=TweenService:Create(o,i,p) t:Play() return t end
@@ -91,11 +108,7 @@ local function refreshFriendsCache(force)
             pages:AdvanceToNextPageAsync()
         end
     end)
-    if ok2 then
-        friendsCache = newCache
-        friendsCacheTime = now
-        friendsCacheLoaded = true
-    end
+    if ok2 then friendsCache = newCache friendsCacheTime = now friendsCacheLoaded = true end
 end
 local function isPlayerFriend(player)
     if not getgenv().SpammerExcludeFriends then return false end
@@ -155,6 +168,16 @@ local function parseCDText(raw)
     local n2 = clean:match("(%d+%.?%d*)")
     if n2 then return tonumber(n2), n2 end return 0, clean
 end
+local function isCDReady(rawCD, cdNum)
+    if not getgenv().SpammerRespectCD then return true end
+    if not rawCD or rawCD == "" then return true end
+    local clean = tostring(rawCD):gsub("<[^>]+>", ""):gsub("%s+", ""):lower()
+    if clean == "" then return true end
+    if clean:find("ready") or clean:find("listo") or clean:find("unequip") then return true end
+    if not clean:match("%d") then return true end
+    if cdNum and cdNum > 10 then return true end
+    return (cdNum or 0) < 0.05
+end
 local function getAssetId(url)
     if not url or url == "" then return "" end
     local id = url:match("(%d+)$")
@@ -168,141 +191,182 @@ local function safeText(o)
     return ""
 end
 
+-- ========== V5.1 CACHE DE NODOS - SOLO SE BUSCA UNA VEZ ==========
+local function refreshFastCache()
+    local gui = getGui()
+    if not gui then return end
+    if fastCache.gui ~= gui then fastCache.gui = gui fastCache.wheel = nil fastCache.abilityFrame = nil end
+    if not fastCache.wheel or not fastCache.wheel.Parent then
+        fastCache.wheel = gui:FindFirstChild("Wheel")
+        if fastCache.wheel then
+            fastCache.wheelAbility = fastCache.wheel:FindFirstChild("Ability")
+            fastCache.wheelCooldown = fastCache.wheel:FindFirstChild("Cooldown")
+        end
+    end
+    if not fastCache.abilityFrame or not fastCache.abilityFrame.Parent then
+        fastCache.abilityFrame = gui:FindFirstChild("Ability")
+        if fastCache.abilityFrame then
+            -- Buscar Icon / Border UNA sola vez, no cada tick
+            fastCache.iconNode = nil
+            fastCache.borderNode = nil
+            fastCache.centerCDNode = nil
+            for _, d in ipairs(fastCache.abilityFrame:GetDescendants()) do
+                if d:IsA("ImageLabel") and d.Name == "Icon" and not fastCache.iconNode then fastCache.iconNode = d end
+                if d:IsA("ImageLabel") and d.Name == "Border" and not fastCache.borderNode then fastCache.borderNode = d end
+                if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Name == "Cooldown" and not fastCache.centerCDNode then fastCache.centerCDNode = d end
+            end
+            -- Si Icon no existe, usar ImageLabel principal
+            if not fastCache.iconNode then
+                local mainImg = fastCache.abilityFrame:FindFirstChild("ImageLabel")
+                if mainImg and mainImg:IsA("ImageLabel") then fastCache.iconNode = mainImg end
+            end
+        end
+    end
+    -- Si Icon se destruyo y se recreo, rebuscar solo si Parent es nil
+    if fastCache.iconNode and not fastCache.iconNode.Parent then fastCache.iconNode = nil fastCache.abilityFrame = nil end
+    if fastCache.borderNode and not fastCache.borderNode.Parent then fastCache.borderNode = nil end
+end
+
+local function getFastCenterIconId()
+    local iconId = ""
+    local borderId = ""
+    if fastCache.iconNode and fastCache.iconNode.Parent then
+        local ok, img = pcall(function() return fastCache.iconNode.Image end)
+        if ok and img then iconId = getAssetId(img) end
+    end
+    if fastCache.borderNode and fastCache.borderNode.Parent then
+        local ok, img = pcall(function() return fastCache.borderNode.Image end)
+        if ok and img then borderId = getAssetId(img) end
+    end
+    if iconId == "" or iconId == "134756152464846" then
+        if borderId ~= "" then return borderId, iconId end
+    end
+    return iconId, borderId
+end
+local function isWheelOpenFast()
+    if not fastCache.wheel or not fastCache.wheel.Parent then return false end
+    if fastCache.wheel.Visible == false then return false end
+    if fastCache.wheel.AbsoluteSize.X < 5 then return false end
+    return true
+end
+
+-- ========== V5.1 LECTOR RAPIDO - CORRE APARTE, NO ESPERA AL SPAM ==========
+local function processFastRead()
+    refreshFastCache()
+    local rawName = ""
+    if fastCache.wheelAbility and fastCache.wheelAbility.Parent then rawName = safeText(fastCache.wheelAbility) end
+    local rawCD = ""
+    if fastCache.wheelCooldown and fastCache.wheelCooldown.Parent then rawCD = safeText(fastCache.wheelCooldown) end
+    local centerIconId = getFastCenterIconId()
+    local cdNum, cdTxt = parseCDText(rawCD)
+    if (cdNum == 0 and rawCD == "") and fastCache.centerCDNode and fastCache.centerCDNode.Parent then
+        local ctxt = safeText(fastCache.centerCDNode)
+        if ctxt ~= "" then local n2, t2 = parseCDText(ctxt) cdNum, cdTxt = n2, t2 end
+    end
+    local effectiveCDText = rawCD ~= "" and rawCD or cdTxt
+    local ready = isCDReady(effectiveCDText, cdNum)
+    fastCache.lastRawName = rawName
+    fastCache.lastIconId = centerIconId
+    fastCache.lastCD = effectiveCDText
+    fastCache.ready = ready
+    fastCache.cdTxt = cdTxt
+
+    -- 1. Texto valido = hab real, aprender al instante ID -> nombre
+    if isValidAbilityName(rawName) then
+        if centerIconId ~= "" and not NO_ABILITY_IDS[centerIconId] then
+            iconToName[centerIconId] = rawName
+        end
+        if rawName ~= cachedSelectedName then
+            lastChangeText = "CAMBIO: " .. rawName .. " | IconID=" .. centerIconId .. " | CD='" .. rawCD .. "'"
+        end
+        cachedSelectedName = rawName
+        lastValidAbilityName = rawName
+        cachedSelectedIconId = centerIconId
+        return
+    end
+    -- 2. Texto UNEQUIP / "" -> confiar en IMAGEN
+    if centerIconId ~= "" and iconToName[centerIconId] then
+        local mapped = iconToName[centerIconId]
+        if isValidAbilityName(mapped) then
+            cachedSelectedName = mapped
+            lastValidAbilityName = mapped
+            cachedSelectedIconId = centerIconId
+            return
+        end
+    end
+    if centerIconId ~= "" and NO_ABILITY_IDS[centerIconId] then
+        cachedSelectedName = "UNEQUIP"
+        cachedSelectedIconId = centerIconId
+        return
+    end
+    -- 3. Imagen nueva no aprendida todavia, mantener ultima buena, no borrarla
+    if isValidAbilityName(lastValidAbilityName) then
+        cachedSelectedName = lastValidAbilityName
+        return
+    end
+    cachedSelectedName = "UNEQUIP"
+end
+
+local function startFastReader()
+    if fastReaderStarted then return end
+    fastReaderStarted = true
+    refreshFastCache()
+    -- Evento instantaneo: en cuanto cambia el texto, procesar sin esperar
+    if fastCache.wheelAbility then
+        pcall(function()
+            fastCache.wheelAbility:GetPropertyChangedSignal("Text"):Connect(function()
+                if not getgenv().SpammerClosed then processFastRead() end
+            end)
+        end)
+    end
+    if fastCache.iconNode then
+        pcall(function()
+            fastCache.iconNode:GetPropertyChangedSignal("Image"):Connect(function()
+                if not getgenv().SpammerClosed then processFastRead() end
+            end)
+        end)
+    end
+    if fastCache.borderNode then
+        pcall(function()
+            fastCache.borderNode:GetPropertyChangedSignal("Image"):Connect(function()
+                if not getgenv().SpammerClosed then processFastRead() end
+            end)
+        end)
+    end
+    -- Poll rapido 0.01s como respaldo, por si el evento no dispara en movil
+    getgenv().SpammerFastThread = task.spawn(function()
+        while not getgenv().SpammerClosed do
+            local ok, err = pcall(processFastRead)
+            -- Si los nodos se recrearon (respawn / rejoin), reconectar eventos
+            if fastCache.wheelAbility and not fastCache._eventHooked then
+                fastCache._eventHooked = true
+                pcall(function()
+                    fastCache.wheelAbility:GetPropertyChangedSignal("Text"):Connect(function()
+                        if not getgenv().SpammerClosed then processFastRead() end
+                    end)
+                end)
+            end
+            task.wait(0.01)
+        end
+    end)
+    -- Tambien en cada frame, por si cambias en medio de frame
+    getgenv().SpammerFastConn = RunService.RenderStepped:Connect(function()
+        if getgenv().SpammerClosed then return end
+        pcall(processFastRead)
+    end)
+end
+
+-- getAbilityData ahora solo devuelve lo ya leido rapido, no busca nada pesado
+local function getAbilityData()
+    return cachedSelectedName, cachedSelectedName, fastCache.ready, fastCache.cdTxt or "", lastChangeText
+end
+
 local function getWheelNodes()
     local gui = getGui()
     local wheel = gui and gui:FindFirstChild("Wheel")
     if not wheel then return nil, nil, nil end
-    local abilityNode = wheel:FindFirstChild("Ability")
-    local cooldownNode = wheel:FindFirstChild("Cooldown")
-    return wheel, abilityNode, cooldownNode
+    return wheel, wheel:FindFirstChild("Ability"), wheel:FindFirstChild("Cooldown")
 end
-local function isWheelOpen()
-    local gui = getGui()
-    local wheel = gui and gui:FindFirstChild("Wheel")
-    if not wheel then return false end
-    if wheel.Visible == false then return false end
-    if wheel.AbsoluteSize.X < 5 then return false end
-    return true
-end
-
-local function getWheelSlot(i)
-    local gui = getGui()
-    local wheel = gui and gui:FindFirstChild("Wheel")
-    if not wheel then return nil end
-    local slot = wheel:FindFirstChild(tostring(i))
-    if not slot then return nil end
-    local img = ""
-    if slot:IsA("ImageLabel") then img = slot.Image or "" end
-    if img == "" then
-        local icon = slot:FindFirstChild("Icon")
-        if icon and icon:IsA("ImageLabel") then img = icon.Image or "" end
-    end
-    local cdNode = slot:FindFirstChild("Cooldown")
-    if not cdNode then
-        for _, d in ipairs(slot:GetDescendants()) do if d.Name == "Cooldown" and (d:IsA("TextLabel") or d:IsA("TextButton")) then cdNode = d break end end
-    end
-    return slot, img, getAssetId(img), cdNode
-end
-
-local function getCenterData()
-    local gui = getGui()
-    local abilityFrame = gui and gui:FindFirstChild("Ability")
-    if not abilityFrame then return "", nil, nil end
-    local centerImg = abilityFrame:FindFirstChild("ImageLabel")
-    if not centerImg or not centerImg:IsA("ImageLabel") then
-        for _, d in ipairs(abilityFrame:GetDescendants()) do if d:IsA("ImageLabel") and d.Image and d.Image ~= "" then centerImg = d break end end
-    end
-    local img = ""
-    if centerImg and centerImg.Image then img = centerImg.Image end
-    local cdNode = abilityFrame:FindFirstChild("Cooldown", true)
-    if cdNode and not (cdNode:IsA("TextLabel") or cdNode:IsA("TextButton")) then cdNode = nil end
-    return img, cdNode, abilityFrame
-end
-
-local function getAbilityData()
-    local wheel, abilityNode, cooldownNode = getWheelNodes()
-    local rawName = ""
-    local rawCD = ""
-    if abilityNode then rawName = safeText(abilityNode) end
-    if cooldownNode then rawCD = safeText(cooldownNode) end
-    local wheelOpen = isWheelOpen()
-    -- FIX V3.7 UNEQUIP: solo es UNEQUIP de verdad si la Wheel esta ABIERTA y estas tocando UNEQUIP
-    if rawName == "UNEQUIP" then
-        if not wheelOpen then
-            -- Te saliste de la Wheel, no es que no tengas hab. Volver a la ultima hab buena y seguir spameando esa.
-            if isValidAbilityName(lastValidAbilityName) then
-                cachedSelectedName = lastValidAbilityName
-                local cdNum2, cdTxt2 = parseCDText(rawCD)
-                -- Si al salir la Wheel el CD quedo en UNEQUIP, no usarlo. Usar CD del centro si hay.
-                if cdNum2 == 0 and rawCD == "" then
-                    local _, centerCDNode = getCenterData()
-                    if centerCDNode then local ctxt = safeText(centerCDNode) if ctxt ~= "" then local n2, t2 = parseCDText(ctxt) cdNum2, cdTxt2 = n2, t2 end end
-                end
-                return lastValidAbilityName, lastValidAbilityName, (cdNum2 < 0.05), cdTxt2, lastChangeText
-            else
-                return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
-            end
-        else
-            if cachedSelectedName ~= "UNEQUIP" then
-                lastChangeText = "CAMBIO: UNEQUIP | sin habilidad"
-                cachedSelectedName = "UNEQUIP"
-            end
-            return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
-        end
-    end
-    if isValidAbilityName(rawName) then
-        -- Solo guardar como ultima hab buena si la Wheel esta abierta (la acabas de seleccionar) O si ya era la misma
-        -- Asi si el texto cambia solo por tocar otra hab sin soltar, igual se actualiza, que es lo que quieres
-        if rawName ~= cachedSelectedName then
-            lastChangeText = "CAMBIO: " .. rawName .. " | CD='" .. rawCD .. "'"
-            cachedSelectedName = rawName
-        end
-        lastValidAbilityName = rawName
-    else
-        -- Texto vacio y Wheel cerrada = no borrar la hab, seguir con la ultima buena
-        if rawName == "" and not wheelOpen and isValidAbilityName(lastValidAbilityName) then
-            cachedSelectedName = lastValidAbilityName
-            local cdNum3, cdTxt3 = parseCDText(rawCD)
-            if cdNum3 == 0 and rawCD == "" then
-                local _, centerCDNode = getCenterData()
-                if centerCDNode then local ctxt = safeText(centerCDNode) if ctxt ~= "" then local n2, t2 = parseCDText(ctxt) cdNum3, cdTxt3 = n2, t2 end end
-            end
-            return lastValidAbilityName, lastValidAbilityName, (cdNum3 < 0.05), cdTxt3, lastChangeText
-        end
-    end
-    local selectedName = cachedSelectedName
-    local equippedName = cachedSelectedName
-    if isValidAbilityName(rawName) then
-        selectedName = rawName
-        equippedName = rawName
-    end
-    if cachedSelectedName == "UNEQUIP" and not isValidAbilityName(rawName) then
-        return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
-    end
-    local cdNum, cdTxt = parseCDText(rawCD)
-    if cdNum == 0 and rawCD == "" then
-        local _, centerCDNode = getCenterData()
-        if centerCDNode then
-            local ctxt = safeText(centerCDNode)
-            if ctxt ~= "" then
-                local n2, t2 = parseCDText(ctxt)
-                if n2 > 0 then cdNum, cdTxt = n2, t2 end
-            end
-        end
-    end
-    local isReady = false
-    if isValidAbilityName(rawName) then
-        isReady = (cdNum < 0.05)
-    else
-        isReady = false
-    end
-    -- Si la Wheel esta cerrada y ya teniamos una hab buena, esa es la que spamea, no UNEQUIP
-    if not wheelOpen and isValidAbilityName(lastValidAbilityName) then
-        return lastValidAbilityName, lastValidAbilityName, isReady, cdTxt, lastChangeText
-    end
-    return selectedName, equippedName, isReady, cdTxt, lastChangeText
-end
-
 local function getNPCs()
     local res = {}
     if workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters") then for _, obj in ipairs(workspace.Game.Characters:GetChildren()) do table.insert(res, obj) end end
@@ -311,7 +375,6 @@ local function getNPCs()
     if #res == 0 then for _, obj in ipairs(workspace:GetChildren()) do if obj:FindFirstChildOfClass("Humanoid") and obj ~= LocalPlayer.Character then table.insert(res, obj) end end end
     return res
 end
-
 local function getCharactersFolder()
     if workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters") then return workspace.Game.Characters end
     return nil
@@ -319,17 +382,22 @@ end
 local function resolveCharactersModel(charOrName)
     local folder = getCharactersFolder()
     if not folder then return nil end
-    if typeof(charOrName) == "string" then
-        return folder:FindFirstChild(charOrName)
-    end
+    if typeof(charOrName) == "string" then return folder:FindFirstChild(charOrName) end
     if typeof(charOrName) == "Instance" then
         if charOrName.Parent == folder then return charOrName end
         local byName = folder:FindFirstChild(charOrName.Name)
         if byName then return byName end
-        if charOrName.Name and folder:FindFirstChild(charOrName.Name) then return folder:FindFirstChild(charOrName.Name) end
         return charOrName
     end
     return nil
+end
+local function isTargetAlive(charModel)
+    if not charModel then return false end
+    if not charModel.Parent then return false end
+    local hum = charModel:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health <= 0 then return false end
+    if not charModel:FindFirstChild("HumanoidRootPart") then return false end
+    return true
 end
 local function fireAbility(targetCharacter, abilityName, targetCFrame)
     if not abilityName or abilityName == "Ninguna Equipada" or abilityName == "Detectando..." or abilityName == "UNEQUIP" then return end
@@ -339,7 +407,20 @@ local function fireAbility(targetCharacter, abilityName, targetCFrame)
     local targetModel = resolveCharactersModel(targetCharacter)
     if not targetModel then return end
     if isExcludedByName(targetModel.Name) then return end
+    if not isTargetAlive(targetModel) then return end
     network.AbilityTrigger:FireServer(abilityName, targetModel)
+end
+local function burstFire(charModel, abilityName)
+    if not charModel or not abilityName then return end
+    local firstModel = resolveCharactersModel(charModel)
+    if not firstModel then return end
+    local firstName = firstModel.Name
+    task.spawn(function()
+        fireAbility(firstModel, abilityName, nil)
+        task.wait(0.03)
+        local secondModel = resolveCharactersModel(firstName)
+        if secondModel and isTargetAlive(secondModel) and not isExcludedByName(secondModel.Name) then fireAbility(secondModel, abilityName, nil) end
+    end)
 end
 local function getTargetAtMouseExact()
     local mouse = LocalPlayer:GetMouse()
@@ -349,11 +430,7 @@ local function getTargetAtMouseExact()
     local charsFolder = getCharactersFolder()
     if not charsFolder then return nil, nil end
     local model = targetPart
-    for _ = 1, 10 do
-        if not model then break end
-        if model.Parent == charsFolder then break end
-        model = model.Parent
-    end
+    for _ = 1, 10 do if not model then break end if model.Parent == charsFolder then break end model = model.Parent end
     if not model or model.Parent ~= charsFolder then return nil, nil end
     if model.Name == LocalPlayer.Name then return nil, nil end
     if isExcludedByName(model.Name) then return nil, nil end
@@ -372,9 +449,7 @@ local function getTargetFromPoint(screenPoint, radius)
         if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
             if not isExcluded(player) and not isInvisible(player) then
                 local screenPos, onScreen = camera:WorldToViewportPoint(player.Character.HumanoidRootPart.Position)
-                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = player
-                    if charsFolder and charsFolder:FindFirstChild(player.Name) then nearestCharacter = charsFolder:FindFirstChild(player.Name) else nearestCharacter = player.Character end
-                end end
+                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = player if charsFolder and charsFolder:FindFirstChild(player.Name) then nearestCharacter = charsFolder:FindFirstChild(player.Name) else nearestCharacter = player.Character end end end
             end
         end
     end
@@ -383,9 +458,7 @@ local function getTargetFromPoint(screenPoint, radius)
         if npc ~= LocalPlayer.Character and npc:FindFirstChild("HumanoidRootPart") and npc:FindFirstChildOfClass("Humanoid") then
             if not isExcludedByName(npc.Name) then
                 local screenPos, onScreen = camera:WorldToViewportPoint(npc.HumanoidRootPart.Position)
-                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = {Name = npc.Name}
-                    if charsFolder and charsFolder:FindFirstChild(npc.Name) then nearestCharacter = charsFolder:FindFirstChild(npc.Name) else nearestCharacter = npc end
-                end end
+                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = {Name = npc.Name} if charsFolder and charsFolder:FindFirstChild(npc.Name) then nearestCharacter = charsFolder:FindFirstChild(npc.Name) else nearestCharacter = npc end end end
             end
         end
     end
@@ -419,27 +492,13 @@ local function spamLoop()
                         local myChar = LocalPlayer.Character
                         if target and char and myChar and myChar:FindFirstChild("HumanoidRootPart") then
                             if isExcludedByName(char.Name) then currentTargetName = char.Name .. " (Amigo/Excluido)"
-                            else
-                                local charHRP = char:FindFirstChild("HumanoidRootPart")
-                                local dist = charHRP and (myChar.HumanoidRootPart.Position - charHRP.Position).Magnitude or 999
-                                if dist <= getgenv().SpammerMassiveRange then currentTargetName = target.Name fireAbility(char, equippedName, nil)
-                                else currentTargetName = target.Name .. " (Muy Lejos)" end
-                            end
-                        else
-                            currentTargetName = "Ninguno"
-                        end
+                            else local charHRP = char:FindFirstChild("HumanoidRootPart") local dist = charHRP and (myChar.HumanoidRootPart.Position - charHRP.Position).Magnitude or 999 if dist <= getgenv().SpammerMassiveRange then currentTargetName = target.Name burstFire(char, equippedName) else currentTargetName = target.Name .. " (Muy Lejos)" end end
+                        else currentTargetName = "Ninguno" end
                     end
                 else
                     if target and char then
-                        if isExcludedByName(char.Name) then
-                            currentTargetName = char.Name .. " (Amigo/Excluido)"
-                        else
-                            currentTargetName = target.Name
-                            if currentAbilityReady or not getgenv().SpammerRespectCD then
-                                if getgenv().SpammerRangeCheck then local myChar = LocalPlayer.Character if myChar and myChar:FindFirstChild("HumanoidRootPart") and (myChar.HumanoidRootPart.Position - char.HumanoidRootPart.Position).Magnitude <= 50 then fireAbility(char, equippedName, nil) end
-                                else fireAbility(char, equippedName, nil) end
-                            end
-                        end
+                        if isExcludedByName(char.Name) then currentTargetName = char.Name .. " (Amigo/Excluido)"
+                        else currentTargetName = target.Name if currentAbilityReady or not getgenv().SpammerRespectCD then if getgenv().SpammerRangeCheck then local myChar = LocalPlayer.Character if myChar and myChar:FindFirstChild("HumanoidRootPart") and (myChar.HumanoidRootPart.Position - char.HumanoidRootPart.Position).Magnitude <= 50 then burstFire(char, equippedName) end else burstFire(char, equippedName) end end end
                     else currentTargetName = "Ninguno" end
                 end
             end
@@ -447,7 +506,7 @@ local function spamLoop()
     end
 end
 
--- GUI IGUAL V3.0 / V3.2 / V3.3 / V3.4 / V3.5 / V3.6
+-- GUI IGUAL V5.0
 local mainOrbit, accentDot, titleGradEntry, toggleBtn, toggleOrbit, toggleBar, toggleTextGrad, rangeBtn, rangeOrbit, rangeBar, rangeTextGrad, cdBtn, cdOrbit, cdBar, cdTextGrad, invisBtn, invisOrbit, invisBar, invisTextGrad, friendBtn, friendOrbit, friendBar, friendTextGrad, excludeBtn, excludeBar, crosshairBtn, crosshairOrbit, crosshairBar, crosshairTextGrad, modeBtn, modeOrbit, modeBar, modeTextGrad, speedSliderFill, speedSliderKnob, speedLabel
 local tabBtns = {}
 local bodySpammer, bodyAjustes, bodyExcluir
@@ -525,7 +584,7 @@ local function createGui()
     local addExcludeBtn = Instance.new("TextButton") addExcludeBtn.Position = UDim2.new(0.65, 0, 1, -38) addExcludeBtn.Size = UDim2.new(0.35, -12, 0, 26) addExcludeBtn.BackgroundColor3 = Color3.fromRGB(0, 155, 100) addExcludeBtn.Text = "+ AGREGAR" addExcludeBtn.Font = Enum.Font.GothamBold addExcludeBtn.TextSize = 9 addExcludeBtn.TextColor3 = Color3.fromRGB(255, 255, 255) addExcludeBtn.AutoButtonColor = false addExcludeBtn.Parent = bodyExcluir Instance.new("UICorner", addExcludeBtn).CornerRadius = UDim.new(0, 6) addExcludeBtn.MouseButton1Click:Connect(function() if excludeInput.Text ~= "" then table.insert(getgenv().SpammerExcludeList, excludeInput.Text) excludeInput.Text = "" refreshExcludeList() refreshVisualState() end end)
     refreshExcludeList()
     btnMin.MouseButton1Click:Connect(function() getgenv().SpammerMinimized = not getgenv().SpammerMinimized if getgenv().SpammerMinimized then btnMin.Text = "+" bodySpammer.Visible = false bodyAjustes.Visible = false bodyExcluir.Visible = false tabHolder.Visible = false headerBottomFill.Visible = false headerDivider.Visible = false tweenObj(main, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0, 360, 0, 32)}) else btnMin.Text = "-" headerBottomFill.Visible = true headerDivider.Visible = true tabHolder.Visible = true tweenObj(main, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0, 360, 0, 460)}) task.delay(0.08, function() if not getgenv().SpammerMinimized then refreshVisualState() end end) end end)
-    btnX.MouseButton1Click:Connect(function() getgenv().SpammerClosed = true if getgenv().SpammerRenderConn then getgenv().SpammerRenderConn:Disconnect() end if getgenv().SpammerInputConn then getgenv().SpammerInputConn:Disconnect() end if getgenv().SpammerLoopThread then task.cancel(getgenv().SpammerLoopThread) end if getgenv().SpammerDotConn then getgenv().SpammerDotConn:Disconnect() end gui:Destroy() end)
+    btnX.MouseButton1Click:Connect(function() getgenv().SpammerClosed = true if getgenv().SpammerRenderConn then getgenv().SpammerRenderConn:Disconnect() end if getgenv().SpammerInputConn then getgenv().SpammerInputConn:Disconnect() end if getgenv().SpammerLoopThread then task.cancel(getgenv().SpammerLoopThread) end if getgenv().SpammerDotConn then getgenv().SpammerDotConn:Disconnect() end if getgenv().SpammerFastThread then task.cancel(getgenv().SpammerFastThread) end if getgenv().SpammerFastConn then getgenv().SpammerFastConn:Disconnect() end gui:Destroy() end)
     getgenv().SpammerInputConn = UIS.InputBegan:Connect(function(i, gameProcessed) if gameProcessed then return end if i.KeyCode == Enum.KeyCode.G then getgenv().SpammerEnabled = not getgenv().SpammerEnabled refreshVisualState() triggerActionPulse() end if i.KeyCode == Enum.KeyCode.M then if getgenv().SpammerTargetMode == "CENTRO" then getgenv().SpammerTargetMode = "MOUSE" else getgenv().SpammerTargetMode = "CENTRO" end refreshVisualState() end end)
     refreshVisualState()
     return gui
@@ -543,6 +602,7 @@ end
 createGui()
 createCenterCrosshair()
 refreshFriendsCache(true)
+startFastReader()
 getgenv().SpammerRenderConn = RunService.RenderStepped:Connect(function(dt)
     if getgenv().SpammerClosed then return end
     if pulseBoost > 0 then pulseBoost = math.max(0, pulseBoost - dt * 950) end
