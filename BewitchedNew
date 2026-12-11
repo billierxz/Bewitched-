@@ -21,7 +21,7 @@ local function BewitchedCleanOldESP()
         local cs = game:GetService("CollectionService")
         for _, v in ipairs(cs:GetTagged("ESP34_Totem")) do pcall(function() v:Destroy() end) end
         for _, v in ipairs(cs:GetTagged("ESP34_Ancestor")) do pcall(function() v:Destroy() end) end
-        for _, v in ipairs(cs:GetTagged("ESzP34_OldWitchHouse")) do pcall(function() v:Destroy() end) end
+        for _, v in ipairs(cs:GetTagged("ESP34_OldWitchHouse")) do pcall(function() v:Destroy() end) end
         for _, v in ipairs(cs:GetTagged("ESP34_WhiteTree")) do pcall(function() v:Destroy() end) end
         for _, v in ipairs(cs:GetTagged("ESP34_OakTree")) do pcall(function() v:Destroy() end) end
         for _, v in ipairs(cs:GetTagged("ESP34_RedOak")) do pcall(function() v:Destroy() end) end
@@ -85,7 +85,7 @@ end
 
 -- ============================================================
 -- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
--- V1.2 - by billierx
+-- V1.2 - by billierxz
 -- Flujo: 1) Sale GUI de Key -> 2) Pones NUBPAYEZSCRIPT -> 3) Se destruye y abre Bewitched
 -- ============================================================
 local TweenService = game:GetService("TweenService")
@@ -5563,10 +5563,22 @@ function BewitchedApplyTheme(name, transition)
                         if tc then d.TextColor3 = tc end
                     end
                     if d:IsA("ImageLabel") or d:IsA("ImageButton") then
-                        local ic = mapColor(d.ImageColor3)
-                        if ic then d.ImageColor3 = ic end
-                        -- Decoraciones glow: si el nombre dice Glow, pintarlo con el Accent
-                        if d.Name:find("Glow") or d.Name:find("glow") or d.Image == "rbxassetid://8992230677" then d.ImageColor3 = newAccent end
+                        local isGlowDeco = d.Image == "rbxassetid://8992230677"
+                        if isGlowDeco then
+                            -- DECORACIONES (glows de Airflow): van con Accent, por ENCIMA del BG, nunca mapeadas a Text.
+                            -- Antes el BG (ZIndex 0, creado despues) las tapaba, y el mapColor las volvia Text.
+                            d.ImageColor3 = newAccent
+                            d.ZIndex = 2
+                            d.ImageTransparency = d.ImageTransparency or 0.8
+                        else
+                            local ic = mapColor(d.ImageColor3)
+                            if ic then d.ImageColor3 = ic end
+                        end
+                        if d.Name == "BewitchedAirflowBg" then d.ZIndex = 0 end
+                    end
+                    -- edgeHighlight: la linea blanca de 1px arriba del Body NO se recolorea (antes quedaba Text y se veia raro)
+                    if d:IsA("Frame") and d.Parent == body and d.Size.Y.Offset == 1 and d.Position.Y.Offset == 0 then
+                        d.BackgroundColor3 = Color3.new(1,1,1) d.BackgroundTransparency = 0.93
                     end
                     if d:IsA("ScrollingFrame") then
                         local sc = mapColor(d.ScrollBarImageColor3)
@@ -5577,8 +5589,11 @@ function BewitchedApplyTheme(name, transition)
                     local sc = mapColor(d.Color)
                     if sc then d.Color = sc end
                 elseif d:IsA("UIGradient") then
-                    -- Gradientes decorativos: primer color al Accent, segundo al Background
-                    if #d.Color.Keypoints >= 2 then
+                    -- NO tocar los gradientes de los glows (decoraciones): esos llevan blanco->Accent de Airflow.
+                    -- Antes se pisaban con Accent->Background y las decoraciones desaparecian.
+                    local par = d.Parent
+                    local isGlowGrad = par and par:IsA("ImageLabel") and par.Image == "rbxassetid://8992230677"
+                    if not isGlowGrad and #d.Color.Keypoints >= 2 then
                         d.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, newAccent), ColorSequenceKeypoint.new(1, newBg)})
                     end
                 end
@@ -5600,31 +5615,48 @@ function BewitchedApplyTheme(name, transition)
         pcall(function() if writefile then writefile("BewitchedTheme.txt", t.Name .. "||" .. trans) end end)
         -- Guardar colores actuales para el proximo cambio (asi el mapeo del proximo tema parte del tema actual, no del original)
         getgenv().BewitchedCurrentThemeColors = {Background = newBg, Surface = newSurf, Surface2 = newSurf2, Surface3 = newSurf3, Stroke = newStroke, StrokeHover = newStrokeHover, Accent = newAccent, AccentDark = newBg, Text = newText, Muted = newMuted}
+        -- V8: marcar cual quedo seleccionado + reaplicar Window Customization (el tema no debe resetear esquinas/transparencia)
+        pcall(function() BewitchedUpdateThemeSelection() end)
+        pcall(function() BewitchedApplyWindowCustomization() end)
+        -- V8: asegurar que las decoraciones queden por encima del BG
+        pcall(function()
+            local w2 = getgenv().BewitchedWindowRef
+            if w2 and w2.Body then
+                for _, ch in ipairs(w2.Body:GetDescendants()) do
+                    if ch:IsA("ImageLabel") and ch.Image == "rbxassetid://8992230677" then ch.ZIndex = 2 ch.ImageColor3 = newAccent end
+                    if ch.Name == "BewitchedAirflowBg" then ch.ZIndex = 0 end
+                end
+            end
+        end)
     end)
 end
 function BewitchedApplyWindowCustomization()
     pcall(function()
         local win = getgenv().BewitchedWindowRef if not win or not win.Gui then return end
         local body = win.Body
+        local radius = getgenv().BewitchedCornerRadius or 10
+        local winT = getgenv().BewitchedWindowTransparency or 0
+        local panelT = getgenv().BewitchedPanelTransparency or 0
         if body then
-            -- Ventana: transparencia + esquinas (UICorner del Body)
-            body.BackgroundTransparency = getgenv().BewitchedWindowTransparency / 100
-            for _, ch in ipairs(body:GetChildren()) do if ch:IsA("UICorner") then ch.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius) end end
-            if win.BodyStroke then win.BodyStroke.Transparency = math.clamp(getgenv().BewitchedPanelTransparency / 100, 0, 0.9) end
+            -- Ventana: transparencia real del Body (CanvasGroup) + esquina REAL del Body, sin cap de 12
+            body.BackgroundTransparency = winT / 100
+            local bc = body:FindFirstChildOfClass("UICorner")
+            if bc then bc.CornerRadius = UDim.new(0, radius) end
+            if win.BodyStroke then win.BodyStroke.Transparency = math.clamp(panelT / 100, 0, 0.9) end
         end
-        -- Paneles: todos los Frames con color Surface / Surface2 / Surface3 llevan Panel Transparency
+        -- Paneles y botones: transparencia por CERCANIA (no exacto, porque despues de un tema los colores ya cambiaron)
+        -- y esquinas = radius para que de verdad se note.
         local th = getgenv().BewitchedAirflowLibrary and getgenv().BewitchedAirflowLibrary.Theme
         local surfColors = {}
         if th then surfColors = {th.Surface, th.Surface2, th.Surface3} end
-        local function closeTo(a, b) if not a or not b then return false end return math.abs(a.R-b.R) < 0.01 and math.abs(a.G-b.G) < 0.01 and math.abs(a.B-b.B) < 0.01 end
+        local function dist(a, b) return math.sqrt((a.R-b.R)^2 + (a.G-b.G)^2 + (a.B-b.B)^2) end
         for _, d in ipairs(win.Gui:GetDescendants()) do
             pcall(function()
                 if d:IsA("Frame") and d ~= body then
-                    for _, sc in ipairs(surfColors) do if closeTo(d.BackgroundColor3, sc) then d.BackgroundTransparency = math.clamp(getgenv().BewitchedPanelTransparency / 100, 0, 0.9) break end end
+                    for _, sc in ipairs(surfColors) do if dist(d.BackgroundColor3, sc) < 0.20 then d.BackgroundTransparency = math.clamp(panelT / 100, 0, 0.9) break end end
                 end
                 if d:IsA("UICorner") and d.Parent ~= body then
-                    -- Esquinas de los paneles y botones tambien siguen el Corner Radius (proporcional, max 12 para no deformar)
-                    d.CornerRadius = UDim.new(0, math.min(getgenv().BewitchedCornerRadius, 12))
+                    d.CornerRadius = UDim.new(0, radius)
                 end
             end)
         end
@@ -5746,13 +5778,14 @@ function BewitchedBuildBgGalleryInAirflow()
         hint.BackgroundTransparency = 1 hint.Text = "X = borrar. Lapiz = editar nombre y link (si cambias link, cambia la foto). Tocar foto = usar como BG."
         hint.Font = Enum.Font.Gotham hint.TextSize = 10 hint.TextColor3 = Color3.fromRGB(170,170,180) hint.TextWrapped = true hint.TextXAlignment = Enum.TextXAlignment.Left
         hint.Parent = frame
+        BewitchedNoDrag(frame)
         getgenv().BewitchedBgGalleryFrame = frame
     end)
 end
 -- GALERIA WHEEL igual que BG, pero para Wheel, dentro del mismo tab de Airflow
 function BewitchedBuildWheelGalleryInAirflow()
     pcall(function()
-        local exTab = getgenv().BewitchedExTabRef
+        local exTab = getgenv().BewitchedWheelTabRef or getgenv().BewitchedExTabRef
         if not exTab or not exTab.List then return end
         local list = exTab.List
         local old = list:FindFirstChild("BewitchedWheelGalleryInAirflow")
@@ -5764,6 +5797,7 @@ function BewitchedBuildWheelGalleryInAirflow()
         frame.BackgroundColor3 = Color3.fromRGB(25,25,35)
         frame.BorderSizePixel = 0
         frame.Parent = list
+        BewitchedNoDrag(frame)
         local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 10) fc.Parent = frame
         local title = Instance.new("TextLabel")
         title.Size = UDim2.new(1, -16, 0, 20) title.Position = UDim2.new(0, 8, 0, 6)
@@ -5836,11 +5870,40 @@ end
 function BewitchedOpenBgGallery() BewitchedBuildBgGalleryInAirflow() end
 
 
+
+-- ================= V8: NoDrag para pickers + seleccion de tema =================
+-- El picker movia la GUI porque Airflow solo trata como control a GuiButton/TextBox/ScrollingFrame.
+-- Los Frames (area 2D, barra gradient) NO son control, asi que Airflow creia que agarrabas la ventana.
+-- Ahora todo lo que sea picker/galeria/editor lleva NoDrag, y Airflow lo respeta en _overControl.
+function BewitchedNoDrag(frame)
+    pcall(function()
+        if not frame then return end
+        frame:SetAttribute("NoDrag", true)
+        for _, d in ipairs(frame:GetDescendants()) do pcall(function() d:SetAttribute("NoDrag", true) end) end
+        frame.DescendantAdded:Connect(function(d) pcall(function() d:SetAttribute("NoDrag", true) end) end)
+    end)
+end
+-- Marca cual tema esta seleccionado: pone "✓" en el boton del tema activo y lo quita de los demas.
+function BewitchedUpdateThemeSelection()
+    pcall(function()
+        local exTab = getgenv().BewitchedExTabRef
+        if not exTab or not exTab.List then return end
+        local sel = getgenv().BewitchedThemeName or ""
+        for _, d in ipairs(exTab.List:GetDescendants()) do
+            if (d:IsA("TextButton") or d:IsA("TextLabel")) and d.Text:find("TEMA:") then
+                local clean = d.Text:gsub("^[✓✔]+%s*", ""):gsub("^%s+", "")
+                local name = clean:gsub("^TEMA:%s*", "")
+                if name == sel then d.Text = "✓ " .. clean else d.Text = clean end
+            end
+        end
+    end)
+end
 -- ================= PALETAS: SISTEMA DE DESLIZADO (drag) COMO SEPTUS =================
 -- Antes las paletas solo usaban MouseButton1Click (un salto), por eso se sentian bug.
 -- Ahora: InputBegan empieza arrastre, InputChanged (MouseMovement/Touch) desliza el punto,
 -- InputEnded lo suelta. Funciona para: barra hue, area 2D, barra gradient, sliders.
 local function BewitchedMakeDraggable(bar, dot, onDrag)
+    pcall(function() bar:SetAttribute("NoDrag", true) if dot then dot:SetAttribute("NoDrag", true) end end)
     local dragging = false
     local UIS = game:GetService("UserInputService")
     local function updateFromInput(pos)
@@ -5884,6 +5947,7 @@ local function BewitchedMakeDraggable(bar, dot, onDrag)
 end
 -- ================= TIME OF DAY (como en la foto) =================
 getgenv().BewitchedTimeOfDayEnabled = getgenv().BewitchedTimeOfDayEnabled or false
+getgenv().BewitchedTimeOfDayLoopRunning = false -- V8: al re-ejecutar, el loop viejo ya murio; si quedaba true, el nuevo nunca arrancaba
 function BewitchedApplyTimeOfDayNow()
     pcall(function()
         local h = os.date("*t").hour
@@ -5898,7 +5962,7 @@ function BewitchedApplyTimeOfDayNow()
 end
 function BewitchedStartTimeOfDayLoop()
     pcall(function()
-        if getgenv().BewitchedTimeOfDayLoopRunning then return end
+        if getgenv().BewitchedTimeOfDayLoopRunning then getgenv().BewitchedTimeOfDayLoopRunning = false task.wait(0.1) end
         getgenv().BewitchedTimeOfDayLoopRunning = true
         task.spawn(function()
             while getgenv().BewitchedTimeOfDayEnabled do
@@ -5934,19 +5998,19 @@ function BewitchedBuildNewThemeEditor()
         frame.BorderSizePixel = 0
         frame.Parent = list
         local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 12) fc.Parent = frame
-        local title = Instance.new("TextLabel") title.Size = UDim2.new(1,-16,0,20) title.Position = UDim2.new(0,8,0,6) title.BackgroundTransparency = 1 title.Text = "New Theme - Preview updates live. Press Add to save." title.Font = Enum.Font.GothamBold title.TextSize = 13 title.TextColor3 = Color3.fromRGB(255,255,255) title.TextXAlignment = Enum.TextXAlignment.Left title.Parent = frame
+        local title = Instance.new("TextLabel") title.Size = UDim2.new(1,-16,0,20) title.Position = UDim2.new(0,8,0,6) title.BackgroundTransparency = 1 title.Text = "" title.Font = Enum.Font.GothamBold title.TextSize = 13 title.TextColor3 = Color3.fromRGB(255,255,255) title.TextXAlignment = Enum.TextXAlignment.Left title.Parent = frame
         -- NAME
-        local nameLbl = Instance.new("TextLabel") nameLbl.Size = UDim2.new(0,60,0,18) nameLbl.Position = UDim2.new(0,8,0,32) nameLbl.BackgroundTransparency = 1 nameLbl.Text = "NAME" nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 11 nameLbl.TextColor3 = Color3.fromRGB(170,170,170) nameLbl.TextXAlignment = Enum.TextXAlignment.Left nameLbl.Parent = frame
+        local nameLbl = Instance.new("TextLabel") nameLbl.Size = UDim2.new(0,60,0,18) nameLbl.Position = UDim2.new(0,8,0,32) nameLbl.BackgroundTransparency = 1 nameLbl.Text = "" nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 11 nameLbl.TextColor3 = Color3.fromRGB(170,170,170) nameLbl.TextXAlignment = Enum.TextXAlignment.Left nameLbl.Parent = frame
         local nameBox = Instance.new("TextBox") nameBox.Size = UDim2.new(0.55,-16,0,26) nameBox.Position = UDim2.new(0,8,0,52) nameBox.BackgroundColor3 = Color3.fromRGB(35,35,42) nameBox.Text = getgenv().BewitchedNewThemeDraft.Name nameBox.Font = Enum.Font.Gotham nameBox.TextSize = 13 nameBox.TextColor3 = Color3.fromRGB(255,255,255) nameBox.Parent = frame
         local nbc = Instance.new("UICorner") nbc.CornerRadius = UDim.new(0, 8) nbc.Parent = nameBox
         nameBox.FocusLost:Connect(function() getgenv().BewitchedNewThemeDraft.Name = nameBox.Text if nameBox.Text == "" then getgenv().BewitchedNewThemeDraft.Name = "Custom 1" end end)
         -- Basic / Advanced
-        local basicBtn = Instance.new("TextButton") basicBtn.Size = UDim2.new(0.27,0,0,26) basicBtn.Position = UDim2.new(0,8,0,84) basicBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) basicBtn.Text = "Basic" basicBtn.Font = Enum.Font.GothamBold basicBtn.TextSize = 12 basicBtn.TextColor3 = Color3.fromRGB(20,20,20) basicBtn.Parent = frame
+        local basicBtn = Instance.new("TextButton") basicBtn.Size = UDim2.new(0.27,0,0,26) basicBtn.Position = UDim2.new(0,8,0,84) basicBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) basicBtn.Text = "" basicBtn.Font = Enum.Font.GothamBold basicBtn.TextSize = 12 basicBtn.TextColor3 = Color3.fromRGB(20,20,20) basicBtn.Parent = frame
         local bbc = Instance.new("UICorner") bbc.CornerRadius = UDim.new(0, 8) bbc.Parent = basicBtn
-        local advBtn = Instance.new("TextButton") advBtn.Size = UDim2.new(0.27,0,0,26) advBtn.Position = UDim2.new(0.29,0,0,84) advBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) advBtn.Text = "Advanced" advBtn.Font = Enum.Font.GothamBold advBtn.TextSize = 12 advBtn.TextColor3 = Color3.fromRGB(170,170,170) advBtn.Parent = frame
+        local advBtn = Instance.new("TextButton") advBtn.Size = UDim2.new(0.27,0,0,26) advBtn.Position = UDim2.new(0.29,0,0,84) advBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) advBtn.Text = "" advBtn.Font = Enum.Font.GothamBold advBtn.TextSize = 12 advBtn.TextColor3 = Color3.fromRGB(170,170,170) advBtn.Parent = frame
         local abc = Instance.new("UICorner") abc.CornerRadius = UDim.new(0, 8) abc.Parent = advBtn
         -- PREVIEW de la GUI (a la derecha) - se actualiza en vivo
-        local previewTitle = Instance.new("TextLabel") previewTitle.Size = UDim2.new(0.4,0,0,16) previewTitle.Position = UDim2.new(0.58,0,0,32) previewTitle.BackgroundTransparency = 1 previewTitle.Text = "PREVIEW" previewTitle.Font = Enum.Font.GothamBold previewTitle.TextSize = 11 previewTitle.TextColor3 = Color3.fromRGB(170,170,170) previewTitle.TextXAlignment = Enum.TextXAlignment.Left previewTitle.Parent = frame
+        local previewTitle = Instance.new("TextLabel") previewTitle.Size = UDim2.new(0.4,0,0,16) previewTitle.Position = UDim2.new(0.58,0,0,32) previewTitle.BackgroundTransparency = 1 previewTitle.Text = "" previewTitle.Font = Enum.Font.GothamBold previewTitle.TextSize = 11 previewTitle.TextColor3 = Color3.fromRGB(170,170,170) previewTitle.TextXAlignment = Enum.TextXAlignment.Left previewTitle.Parent = frame
         local previewGui = Instance.new("Frame") previewGui.Name = "NewThemePreviewGui" previewGui.Size = UDim2.new(0.4,0,0,200) previewGui.Position = UDim2.new(0.58,0,0,52) previewGui.BackgroundColor3 = Color3.fromRGB(40,41,41) previewGui.BorderSizePixel = 0 previewGui.Parent = frame
         local pgc = Instance.new("UICorner") pgc.CornerRadius = UDim.new(0, 8) pgc.Parent = previewGui
         -- PREVIEW = LA GUI DE AIRFLOW REAL, no una random: mismos tabs, mismo titulo, mismos controles
@@ -5973,7 +6037,7 @@ function BewitchedBuildNewThemeEditor()
         local previewAccentBar = Instance.new("Frame") previewAccentBar.Size = UDim2.new(1,-120,0,10) previewAccentBar.Position = UDim2.new(0,56,0,70) previewAccentBar.BackgroundColor3 = Color3.fromRGB(212,212,216) previewAccentBar.BorderSizePixel = 0 previewAccentBar.Parent = previewGui
         local pabc = Instance.new("UICorner") pabc.CornerRadius = UDim.new(0, 5) pabc.Parent = previewAccentBar
         local previewMinBtn = Instance.new("TextLabel") previewMinBtn.Size = UDim2.new(0, 14, 0, 14) previewMinBtn.Position = UDim2.new(1, -18, 0, 4) previewMinBtn.BackgroundTransparency = 1 previewMinBtn.Text = "X" previewMinBtn.Font = Enum.Font.GothamBold previewMinBtn.TextSize = 9 previewMinBtn.TextColor3 = Color3.fromRGB(255,255,255) previewMinBtn.Parent = previewGui
-        local previewHint = Instance.new("TextLabel") previewHint.Size = UDim2.new(0.4,0,0,40) previewHint.Position = UDim2.new(0.58,0,0,260) previewHint.BackgroundTransparency = 1 previewHint.Text = "Corner radius, transparency, background and font come from your current Appearance settings." previewHint.Font = Enum.Font.Gotham previewHint.TextSize = 10 previewHint.TextColor3 = Color3.fromRGB(150,150,150) previewHint.TextWrapped = true previewHint.TextXAlignment = Enum.TextXAlignment.Left previewHint.Parent = frame
+        local previewHint = Instance.new("TextLabel") previewHint.Size = UDim2.new(0.4,0,0,40) previewHint.Position = UDim2.new(0.58,0,0,108) previewHint.BackgroundTransparency = 1 previewHint.Text = "" previewHint.Font = Enum.Font.Gotham previewHint.TextSize = 10 previewHint.TextColor3 = Color3.fromRGB(170,170,170) previewHint.TextWrapped = true previewHint.TextXAlignment = Enum.TextXAlignment.Left previewHint.Parent = previewGui
         local function refreshPreview()
             local d = getgenv().BewitchedNewThemeDraft
             local bg = Color3.fromRGB(d.Background[1], d.Background[2], d.Background[3])
@@ -6012,6 +6076,9 @@ function BewitchedBuildNewThemeEditor()
                 local oldPicker = frame:FindFirstChild("BewitchedColorPicker")
                 if oldPicker then oldPicker:Destroy() end
                 local picker = Instance.new("Frame") picker.Name = "BewitchedColorPicker" picker.Size = UDim2.new(0, 220, 0, 160) picker.Position = UDim2.new(0, 60, 0, 120) picker.BackgroundColor3 = Color3.fromRGB(15,15,20) picker.BorderSizePixel = 0 picker.ZIndex = 10 picker.Parent = frame
+                getgenv().BewitchedCurrentPickerFrame = picker
+                BewitchedNoDrag(picker)
+                task.spawn(function() task.wait(0.15) local conn conn = game:GetService("UserInputService").InputBegan:Connect(function(inp) if not picker.Parent then conn:Disconnect() return end if inp.UserInputType ~= Enum.UserInputType.MouseButton1 and inp.UserInputType ~= Enum.UserInputType.Touch then return end local pos = inp.Position local ap, asz = picker.AbsolutePosition, picker.AbsoluteSize local inside = pos.X >= ap.X and pos.X <= ap.X + asz.X and pos.Y >= ap.Y and pos.Y <= ap.Y + asz.Y if not inside then picker:Destroy() getgenv().BewitchedCurrentPickerFrame = nil conn:Disconnect() end end) end)
                 local pkc = Instance.new("UICorner") pkc.CornerRadius = UDim.new(0, 10) pkc.Parent = picker
                 local cur = getgenv().BewitchedNewThemeDraft[key]
                 local h, s, v = Color3.fromRGB(cur[1], cur[2], cur[3]):ToHSV()
@@ -6093,6 +6160,18 @@ function BewitchedBuildNewThemeEditor()
             BewitchedApplyTheme(curName)
             local picker = frame:FindFirstChild("BewitchedColorPicker") if picker then picker:Destroy() end
         end)
+        -- V8: Add con animacion (como en el txt) + al terminar se quita lo de colores
+        local function closeEditorAnimated()
+            pcall(function()
+                local TS = game:GetService("TweenService")
+                -- Cerrar picker si esta abierto
+                pcall(function() if getgenv().BewitchedCurrentPickerFrame then getgenv().BewitchedCurrentPickerFrame:Destroy() getgenv().BewitchedCurrentPickerFrame = nil end end)
+                TS:Create(frame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(1, -8, 0, 0)}):Play()
+                task.wait(0.28)
+                frame:Destroy()
+            end)
+        end
+        cancelBtn.MouseButton1Click:Connect(function() closeEditorAnimated() end)
         addBtn.MouseButton1Click:Connect(function()
             local d = getgenv().BewitchedNewThemeDraft
             local nm = d.Name if nm == "" then nm = "Custom 1" end
@@ -6105,6 +6184,7 @@ function BewitchedBuildNewThemeEditor()
             pcall(function() if writefile then writefile("BewitchedCustomThemes.txt", nm .. "\\n") end end)
         end)
         refreshPreview()
+        BewitchedNoDrag(frame)
         getgenv().BewitchedNewThemeEditorFrame = frame
     end)
 end
@@ -6132,7 +6212,7 @@ function BewitchedBuildNewPresetEditor()
         frame.Parent = list
         local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 12) fc.Parent = frame
         local title = Instance.new("TextLabel") title.Size = UDim2.new(1,-16,0,20) title.Position = UDim2.new(0,8,0,6) title.BackgroundTransparency = 1 title.Text = "New Preset - fuego: ponle nombre y los colores que quieres combinar" title.Font = Enum.Font.GothamBold title.TextSize = 13 title.TextColor3 = Color3.fromRGB(255,255,255) title.TextXAlignment = Enum.TextXAlignment.Left title.Parent = frame
-        local nameLbl = Instance.new("TextLabel") nameLbl.Size = UDim2.new(0,60,0,18) nameLbl.Position = UDim2.new(0,8,0,32) nameLbl.BackgroundTransparency = 1 nameLbl.Text = "NAME" nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 11 nameLbl.TextColor3 = Color3.fromRGB(170,170,170) nameLbl.TextXAlignment = Enum.TextXAlignment.Left nameLbl.Parent = frame
+        local nameLbl = Instance.new("TextLabel") nameLbl.Size = UDim2.new(0,60,0,18) nameLbl.Position = UDim2.new(0,8,0,32) nameLbl.BackgroundTransparency = 1 nameLbl.Text = "" nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 11 nameLbl.TextColor3 = Color3.fromRGB(170,170,170) nameLbl.TextXAlignment = Enum.TextXAlignment.Left nameLbl.Parent = frame
         local nameBox = Instance.new("TextBox") nameBox.Size = UDim2.new(0.55,-16,0,26) nameBox.Position = UDim2.new(0,8,0,52) nameBox.BackgroundColor3 = Color3.fromRGB(35,35,42) nameBox.Text = getgenv().BewitchedNewPresetDraft.Name nameBox.Font = Enum.Font.Gotham nameBox.TextSize = 13 nameBox.TextColor3 = Color3.fromRGB(255,255,255) nameBox.Parent = frame
         local nbc = Instance.new("UICorner") nbc.CornerRadius = UDim.new(0, 8) nbc.Parent = nameBox
         nameBox.FocusLost:Connect(function() getgenv().BewitchedNewPresetDraft.Name = nameBox.Text if nameBox.Text == "" then getgenv().BewitchedNewPresetDraft.Name = "Mi Preset 1" end end)
@@ -6324,6 +6404,7 @@ function BewitchedBuildFireColorEditor()
         local npc = Instance.new("UICorner") npc.CornerRadius = UDim.new(0, 8) npc.Parent = newPresetBtn
         newPresetBtn.MouseButton1Click:Connect(function() BewitchedBuildNewPresetEditor() end)
         refreshFirePreview()
+        BewitchedNoDrag(frame)
         getgenv().BewitchedFireColorEditorFrame = frame
     end)
 end
@@ -6459,25 +6540,20 @@ function openBewitchedMain()
     AS:CreateButton({ Name = "APRENDER: La Cendre a Los", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("La Cendre a Los") end })
     AS:CreateButton({ Name = "APRENDER: Unknotting Spell", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("Unknotting Spell") end })
     AS:CreateButton({ Name = "APRENDER: Spirit Sealing", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("Spirit Sealing") end })
-    local EX = Window:CreateTab({ Name = "THEMES/BG/WHEEL", Desc = "BG + Wheel + Trackers", Icon = "settings" })
+    local EX = Window:CreateTab({ Name = "THEMES/BG", Desc = "Temas + BG", Icon = "settings" })
     getgenv().BewitchedExTabRef = EX
-    EX:CreateSection("NEW THEME - TEMAS (Septus)")
-    EX:CreateLabel({ Text = "Toca un tema, cambia el color de Airflow + el boton de minimizar. Los cuadritos dicen que tema es." })
+    EX:CreateSection("TEMAS")
     for _, t in ipairs(getgenv().BewitchedThemeList) do local _t = t EX:CreateButton({ Name = "TEMA: " .. _t.Name, Desc = "Aplica el tema " .. _t.Name .. " a Airflow y al minimizar", Callback = function() BewitchedApplyTheme(_t.Name) end }) end
-    EX:CreateSection("THEME TRANSITION - COMO CAMBIA EL TEMA")
-    EX:CreateDropdown({ Name = "THEME TRANSITION", Desc = "Wave = se mueve, Fade = se desvanece, None = directo", Options = {"Wave", "Fade", "None"}, Default = getgenv().BewitchedThemeTransition or "Wave", Callback = function(v) getgenv().BewitchedThemeTransition = v end })
-    EX:CreateSection("WINDOW CUSTOMIZATION - VENTANA")
-    EX:CreateSlider({ Name = "CORNER RADIUS", Desc = "Que tan redondeadas las esquinas", Min = 0, Max = 28, Default = getgenv().BewitchedCornerRadius or 10, Callback = function(v) getgenv().BewitchedCornerRadius = math.floor(v) BewitchedApplyWindowCustomization() end })
-    EX:CreateSlider({ Name = "WINDOW TRANSPARENCY", Desc = "Transparencia de la ventana", Min = 0, Max = 80, Default = getgenv().BewitchedWindowTransparency or 0, Callback = function(v) getgenv().BewitchedWindowTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
-    EX:CreateSlider({ Name = "PANEL TRANSPARENCY", Desc = "Transparencia de los paneles", Min = 0, Max = 100, Default = getgenv().BewitchedPanelTransparency or 0, Callback = function(v) getgenv().BewitchedPanelTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
-    EX:CreateSection("NEW THEME - COMO EN LA FOTO (Basic / Advanced + Preview)")
-    EX:CreateLabel({ Text = "Abajo, dentro de este mismo tab, esta el editor New Theme: Nombre, Basic/Advanced, 4-6 colores con hex + picker, Preview de la GUI, Cancel y Add. No abre otra GUI." })
-    EX:CreateSection("TIME OF DAY - THEME AUTOMATICO POR HORA")
-    EX:CreateLabel({ Text = "Si lo activas, cambia solo: Manana (6-11) = Morning, Dia (12-17) = Day, Tarde (18-20) = Evening, Noche (21-5) = Night. Como en la foto." })
-    EX:CreateToggle({ Name = "TIME OF DAY THEME", Desc = "Cambia Morning / Day / Evening / Night solo por tu hora local", Default = getgenv().BewitchedTimeOfDayEnabled or false, Callback = function(v) getgenv().BewitchedTimeOfDayEnabled = v if v then BewitchedStartTimeOfDayLoop() else pcall(function() if writefile then writefile("BewitchedTimeOfDay.txt", "off") end end) end end })
-    EX:CreateButton({ Name = "TIME OF DAY - APLICAR AHORA", Desc = "Aplica el tema de esta hora ya", Callback = function() BewitchedApplyTimeOfDayNow() end })
+    EX:CreateSection("TRANSITION")
+    EX:CreateDropdown({ Name = "THEME TRANSITION", Desc = "", Options = {"Wave", "Fade", "None"}, Default = getgenv().BewitchedThemeTransition or "Wave", Callback = function(v) getgenv().BewitchedThemeTransition = v end })
+    EX:CreateSection("WINDOW")
+    EX:CreateSlider({ Name = "CORNER RADIUS", Desc = "", Min = 0, Max = 28, Default = getgenv().BewitchedCornerRadius or 10, Callback = function(v) getgenv().BewitchedCornerRadius = math.floor(v) BewitchedApplyWindowCustomization() end })
+    EX:CreateSlider({ Name = "WINDOW TRANSPARENCY", Desc = "", Min = 0, Max = 80, Default = getgenv().BewitchedWindowTransparency or 0, Callback = function(v) getgenv().BewitchedWindowTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
+    EX:CreateSlider({ Name = "PANEL TRANSPARENCY", Desc = "", Min = 0, Max = 100, Default = getgenv().BewitchedPanelTransparency or 0, Callback = function(v) getgenv().BewitchedPanelTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
+    EX:CreateSection("TIME OF DAY")
+    EX:CreateToggle({ Name = "TIME OF DAY", Desc = "", Default = getgenv().BewitchedTimeOfDayEnabled or false, Callback = function(v) getgenv().BewitchedTimeOfDayEnabled = v if v then BewitchedStartTimeOfDayLoop() else pcall(function() if writefile then writefile("BewitchedTimeOfDay.txt", "off") end end) end end })
+    EX:CreateButton({ Name = "TIME OF DAY - APLICAR", Desc = "", Callback = function() BewitchedApplyTimeOfDayNow() end })
     EX:CreateSection("BG - GALERIA")
-    EX:CreateButton({ Name = "ABRIR GALERIA BG", Desc = "Reconstruye la galeria dentro de este tab de Airflow, con cuadritos + preview", Callback = function() BewitchedOpenBgGallery() end })
     EX:CreateSection("BG")
     EX:CreateDropdown({ Name = "SELECCIONAR BG", Desc = "Elige un BG guardado y se aplica", Options = bgNames(bgList), Default = bgList[1] and bgList[1].name or "Default", Callback = function(v) getgenv().BewitchedBgSelected = v applyBgByName(bgList, v) end })
     for _, b in ipairs(bgList) do local _b = b EX:CreateButton({ Name = "USAR BG: " .. _b.name, Desc = "Aplica este BG", Callback = function() getgenv().BewitchedBgSelected = _b.name applyBgByName(bgList, _b.name) end }) end
@@ -6488,16 +6564,6 @@ function openBewitchedMain()
     EX:CreateButton({ Name = "RENOMBRAR BG SELECCIONADO", Desc = "Renombra el BG que elegiste en SELECCIONAR BG", Callback = function() local sel = getgenv().BewitchedBgSelected local nn = getgenv().BewitchedBgRenameInput if not nn or nn == "" then return end local b = findBg(bgList, sel) if b then b.name = nn getgenv().BewitchedBgSelected = nn saveBgList(bgList) end end })
     EX:CreateButton({ Name = "ELIMINAR BG SELECCIONADO", Desc = "Borra el BG que elegiste (no borra Default)", Callback = function() local sel = getgenv().BewitchedBgSelected if sel == "Default" then return end for i, b in ipairs(bgList) do if b.name == sel then table.remove(bgList, i) break end end saveBgList(bgList) getgenv().BewitchedBgSelected = bgList[1] and bgList[1].name or "Default" applyBgByName(bgList, getgenv().BewitchedBgSelected) end })
     EX:CreateSlider({ Name = "OPACIDAD BG", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) * 100, Callback = function(v) local o = v / 100 if getgenv().AIOConfig then getgenv().AIOConfig.bgOpacity = o end if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.ImageTransparency = 1 - o end end })
-    EX:CreateSection("WHEEL")
-    EX:CreateDropdown({ Name = "SELECCIONAR WHEEL", Desc = "Elige un Wheel guardado y se aplica detras del Wheel del juego", Options = wheelNames(wheelList), Default = wheelList[1] and wheelList[1].name or "Default Wheel", Callback = function(v) getgenv().BewitchedWheelSelected = v applyWheelByName(wheelList, v) end })
-    for _, w in ipairs(wheelList) do local _w = w EX:CreateButton({ Name = "USAR WHEEL: " .. _w.name, Desc = "Aplica este Wheel abajo", Callback = function() getgenv().BewitchedWheelSelected = _w.name applyWheelByName(wheelList, _w.name) end }) end
-    EX:CreateInput({ Name = "WHEEL - link nuevo", Desc = "Link postimg https://i.postimg.cc/... o solo ID numerico", Placeholder = "Link Wheel...", Callback = function(t) getgenv().BewitchedWheelInput = t end })
-    EX:CreateInput({ Name = "WHEEL - nombre para guardar", Desc = "Nombre con el que lo vas a guardar", Placeholder = "Nombre Wheel...", Callback = function(t) getgenv().BewitchedWheelNameInput = t end })
-    EX:CreateButton({ Name = "AGREGAR WHEEL", Desc = "Descarga, guarda con ese nombre y lo aplica, aparece abajo", Callback = function() local l = getgenv().BewitchedWheelInput if not l or l == "" then return end local nm = getgenv().BewitchedWheelNameInput if not nm or nm == "" then nm = "Wheel " .. tostring(#wheelList + 1) end local entry = {name = nm, url = l} table.insert(wheelList, entry) saveWheelList(wheelList) getgenv().BewitchedWheelSelected = nm applyWheelByName(wheelList, nm) local _e = entry EX:CreateButton({ Name = "USAR WHEEL: " .. _e.name, Desc = "Aplica este Wheel abajo", Callback = function() getgenv().BewitchedWheelSelected = _e.name applyWheelByName(wheelList, _e.name) end }) end })
-    EX:CreateInput({ Name = "WHEEL - nuevo nombre", Desc = "Escribe el nuevo nombre para el Wheel seleccionado", Placeholder = "Nuevo nombre...", Callback = function(t) getgenv().BewitchedWheelRenameInput = t end })
-    EX:CreateButton({ Name = "RENOMBRAR WHEEL SELECCIONADO", Desc = "Renombra el Wheel que elegiste", Callback = function() local sel = getgenv().BewitchedWheelSelected local nn = getgenv().BewitchedWheelRenameInput if not nn or nn == "" then return end local b = findWheelItem(wheelList, sel) if b then b.name = nn getgenv().BewitchedWheelSelected = nn saveWheelList(wheelList) end end })
-    EX:CreateButton({ Name = "ELIMINAR WHEEL SELECCIONADO", Desc = "Borra el Wheel que elegiste", Callback = function() local sel = getgenv().BewitchedWheelSelected if sel == "Default Wheel" then return end for i, b in ipairs(wheelList) do if b.name == sel then table.remove(wheelList, i) break end end saveWheelList(wheelList) getgenv().BewitchedWheelSelected = wheelList[1] and wheelList[1].name or "Default Wheel" applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end })
-    EX:CreateSlider({ Name = "OPACIDAD WHEEL", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = 100 - ((getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0) * 100), Callback = function(v) local o = 1 - (v / 100) if getgenv().AIOConfig then getgenv().AIOConfig.wheelOpacity = o end applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end })
     EX:CreateSection("TRACKERS")
     EX:CreateToggle({ Name = "REGENT NOTIFY", Desc = "Notifica cuando cambia regente", Default = getgenv().AIOConfig and getgenv().AIOConfig.regentNotify or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.regentNotify = v end end })
     EX:CreateToggle({ Name = "TREE STATUS", Desc = "Muestra cooldown White Tree", Default = getgenv().AIOConfig and getgenv().AIOConfig.treeStatus or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.treeStatus = v end end })
@@ -6506,6 +6572,20 @@ function openBewitchedMain()
     EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
     EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda config de Airflow", Callback = function() Window:SaveConfig("default") end })
     EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra esta GUI", Callback = function() Window:Destroy() end })
+    -- V8: WHEEL en su propia pestana nueva (todo lo de Wheel + su galeria)
+    local WHEELTAB = Window:CreateTab({ Name = "WHEEL", Desc = "Wheel", Icon = "circle" })
+    getgenv().BewitchedWheelTabRef = WHEELTAB
+    WHEELTAB:CreateSection("WHEEL")
+    WHEELTAB:CreateDropdown({ Name = "SELECCIONAR WHEEL", Desc = "Elige un Wheel guardado y se aplica detras del Wheel del juego", Options = wheelNames(wheelList), Default = wheelList[1] and wheelList[1].name or "Default Wheel", Callback = function(v) getgenv().BewitchedWheelSelected = v applyWheelByName(wheelList, v) end })
+    for _, w in ipairs(wheelList) do local _w = w WHEELTAB:CreateButton({ Name = "USAR WHEEL: " .. _w.name, Desc = "Aplica este Wheel abajo", Callback = function() getgenv().BewitchedWheelSelected = _w.name applyWheelByName(wheelList, _w.name) end }) end
+    WHEELTAB:CreateInput({ Name = "WHEEL - link nuevo", Desc = "Link postimg https://i.postimg.cc/... o solo ID numerico", Placeholder = "Link Wheel...", Callback = function(t) getgenv().BewitchedWheelInput = t end })
+    WHEELTAB:CreateInput({ Name = "WHEEL - nombre para guardar", Desc = "Nombre con el que lo vas a guardar", Placeholder = "Nombre Wheel...", Callback = function(t) getgenv().BewitchedWheelNameInput = t end })
+    WHEELTAB:CreateButton({ Name = "AGREGAR WHEEL", Desc = "Descarga, guarda con ese nombre y lo aplica, aparece abajo", Callback = function() local l = getgenv().BewitchedWheelInput if not l or l == "" then return end local nm = getgenv().BewitchedWheelNameInput if not nm or nm == "" then nm = "Wheel " .. tostring(#wheelList + 1) end local entry = {name = nm, url = l} table.insert(wheelList, entry) saveWheelList(wheelList) getgenv().BewitchedWheelSelected = nm applyWheelByName(wheelList, nm) local _e = entry WHEELTAB:CreateButton({ Name = "USAR WHEEL: " .. _e.name, Desc = "Aplica este Wheel abajo", Callback = function() getgenv().BewitchedWheelSelected = _e.name applyWheelByName(wheelList, _e.name) end }) end })
+    WHEELTAB:CreateInput({ Name = "WHEEL - nuevo nombre", Desc = "Escribe el nuevo nombre para el Wheel seleccionado", Placeholder = "Nuevo nombre...", Callback = function(t) getgenv().BewitchedWheelRenameInput = t end })
+    WHEELTAB:CreateButton({ Name = "RENOMBRAR WHEEL SELECCIONADO", Desc = "Renombra el Wheel que elegiste", Callback = function() local sel = getgenv().BewitchedWheelSelected local nn = getgenv().BewitchedWheelRenameInput if not nn or nn == "" then return end local b = findWheelItem(wheelList, sel) if b then b.name = nn getgenv().BewitchedWheelSelected = nn saveWheelList(wheelList) end end })
+    WHEELTAB:CreateButton({ Name = "ELIMINAR WHEEL SELECCIONADO", Desc = "Borra el Wheel que elegiste", Callback = function() local sel = getgenv().BewitchedWheelSelected if sel == "Default Wheel" then return end for i, b in ipairs(wheelList) do if b.name == sel then table.remove(wheelList, i) break end end saveWheelList(wheelList) getgenv().BewitchedWheelSelected = wheelList[1] and wheelList[1].name or "Default Wheel" applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end })
+    WHEELTAB:CreateSlider({ Name = "OPACIDAD WHEEL", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = 100 - ((getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0) * 100), Callback = function(v) local o = 1 - (v / 100) if getgenv().AIOConfig then getgenv().AIOConfig.wheelOpacity = o end applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end })
+    WHEELTAB:CreateLabel({ Text = "made by billierxz" })
         -- Galeria BG dentro de Airflow (se construye al abrir, no en otra GUI)
     pcall(function() BewitchedBuildBgGalleryInAirflow() end)
     pcall(function() BewitchedBuildWheelGalleryInAirflow() end)
