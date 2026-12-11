@@ -5454,19 +5454,142 @@ local function BewitchedFindTheme(name) for _, t in ipairs(getgenv().BewitchedTh
 -- V9: Decoraciones como en el txt (SetHalloweenDecor / SetWinterDecor / SetGTADecor):
 -- contenedor CanvasGroup ZIndex 4 encima del BG (BG ZIndex 0), con fade GroupTransparency 1 -> 0.
 -- Antes las decoraciones eran los glows de Airflow tapados por el BG y pisados por ApplyTheme.
+-- V10: DECORACIONES COMPLETAS DEL TXT (Lib.SetHalloweenDecor / BuildWinterDecor / BuildGTADecor), no el resumen del V9.
+-- Halloween del txt = 2 telarañas (rbxassetid 78965354526256) en esquinas opuestas, una rotada 180.
+-- Winter del txt = cable colgando en 3 guirnaldas (3 swags x 36 pasos, curva sin), focos en 0.18/0.5/0.82 que parpadean,
+--   montones de nieve en las 2 esquinas de abajo, y 22 copos que caen en loop.
+-- GTA del txt = glow abajo rosa->naranja, sol con halo doble (270 / 210 / 150) que respira, linea Bloom, neon rosa/naranja/cyan, 18 estrellas que parpadean.
+-- Antes el V9 solo ponia 1 glow + 3 puntitos / 8 focos fijos / 1 glow: por eso se veia "si pero no por completo".
+getgenv().BewitchedDecorIntensity = getgenv().BewitchedDecorIntensity or 100 -- 0-100: que tan fuerte se nota la decoracion
+getgenv().BewitchedDecorBlend = getgenv().BewitchedDecorBlend or 70 -- 0-100: 0 = solo foto BG, 100 = solo decoracion (mezcla decor + BG)
+function BewitchedApplyDecorBlend()
+    pcall(function()
+        -- Mezcla decor + BG: la foto se va apagando a medida que sube la mezcla, y la decoracion se va notando mas.
+        local blend = (getgenv().BewitchedDecorBlend or 70) / 100
+        local inten = (getgenv().BewitchedDecorIntensity or 100) / 100
+        local bg = getgenv().BewitchedAirflowBg
+        if bg then
+            if getgenv().BewitchedBgEnabled == false then bg.ImageTransparency = 1
+            else bg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) * (1 - blend) end
+        end
+        local win = getgenv().BewitchedWindowRef
+        if not win or not win.Body then local L = getgenv().BewitchedAirflowLibrary if L and L.Windows and #L.Windows > 0 then win = L.Windows[#L.Windows] end end
+        if win and win.Body then
+            local cont = win.Body:FindFirstChild("BewitchedDecor")
+            if cont and cont.Visible then
+                cont.GroupTransparency = 1 - blend * inten
+            end
+        end
+    end)
+end
+local function BewitchedBuildWinterDecor(parent)
+    local rng = Random.new(11)
+    local pulses, flakes = {}, {}
+    local TS = game:GetService("TweenService")
+    local Linear, Sine, InOut, Quad, Out = Enum.EasingStyle.Linear, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, Enum.EasingStyle.Quad, Enum.EasingDirection.Out
+    local Circle = UDim.new(1, 0)
+    local Snow, Wire = Color3.fromRGB(238, 247, 255), Color3.fromRGB(38, 58, 84)
+    local Bulbs = {Color3.fromRGB(255, 82, 82), Color3.fromRGB(255, 206, 84), Color3.fromRGB(94, 230, 140), Color3.fromRGB(96, 165, 250)}
+    local Stops = {0.18, 0.5, 0.82}
+    local Swags, Steps = 3, 36
+    local function Dot(name, size, position, color, alpha)
+        local d = Instance.new("Frame") d.Name = name d.Size = UDim2.fromOffset(size, size) d.AnchorPoint = Vector2.new(0.5, 0.5) d.Position = position d.BackgroundColor3 = color d.BackgroundTransparency = alpha d.BorderSizePixel = 0 d.Parent = parent
+        local c = Instance.new("UICorner") c.CornerRadius = Circle c.Parent = d
+        return d
+    end
+    local span = 1.6 / (Swags * Steps)
+    for swag = 0, Swags - 1 do
+        for step = 0, Steps - 1 do
+            local t = step / Steps
+            local w = Instance.new("Frame") w.Name = "Wire" w.Size = UDim2.new(span, 0, 0, 2) w.AnchorPoint = Vector2.new(0.5, 0.5) w.Position = UDim2.new((swag + t) / Swags, 0, 0, 2 + math.sin(t * math.pi) * 9) w.BackgroundColor3 = Wire w.BorderSizePixel = 0 w.Parent = parent
+        end
+    end
+    local count = 0
+    for swag = 0, Swags - 1 do
+        for _, t in ipairs(Stops) do
+            count = count + 1
+            local color = Bulbs[(count - 1) % #Bulbs + 1]
+            local position = UDim2.new((swag + t) / Swags, 0, 0, 8 + math.sin(t * math.pi) * 9)
+            local glow = Dot("Glow", 15, position, color, 0.82)
+            local bulb = Dot("Bulb", 7, position, color, 0)
+            local info = TweenInfo.new(0.9 + rng:NextNumber() * 1.2, Sine, InOut, -1, true)
+            pulses[#pulses + 1] = TS:Create(bulb, info, {BackgroundTransparency = 0.5})
+            pulses[#pulses + 1] = TS:Create(glow, info, {BackgroundTransparency = 0.95})
+        end
+    end
+    for side = 0, 1 do
+        for i = 0, 6 do
+            local x = side == 0 and i * 0.03 or 1 - i * 0.03
+            Dot("Drift", 48 - i * 5 + rng:NextInteger(-3, 3), UDim2.new(x, 0, 1, rng:NextInteger(0, 8)), Snow, 0.05 + i * 0.03)
+        end
+    end
+    for _ = 1, 22 do
+        local x, y = rng:NextNumber(), rng:NextNumber()
+        local flake = Dot("Flake", rng:NextInteger(3, 6), UDim2.fromScale(x, y), Color3.new(1, 1, 1), 0.1 + rng:NextNumber() * 0.5)
+        local goal = {Position = UDim2.fromScale(math.clamp(x + rng:NextNumber(-0.06, 0.06), 0, 1), 1.04)}
+        local total = 8 + rng:NextNumber() * 8
+        local first = TS:Create(flake, TweenInfo.new(total * (1.04 - y) / 1.08, Linear), goal)
+        local loop = TS:Create(flake, TweenInfo.new(total, Linear, Out, -1), goal)
+        local restart = UDim2.fromScale(x, -0.04)
+        first.Completed:Connect(function(state) if state == Enum.PlaybackState.Completed then flake.Position = restart loop:Play() end end)
+        flakes[#flakes + 1] = {flake = flake, origin = UDim2.fromScale(x, y), first = first, loop = loop}
+    end
+    return {Play = function() for _, item in ipairs(flakes) do item.flake.Position = item.origin item.first:Play() end for _, pulse in ipairs(pulses) do pulse:Play() end end,
+        Stop = function() for _, item in ipairs(flakes) do item.first:Cancel() item.loop:Cancel() end for _, pulse in ipairs(pulses) do pulse:Cancel() end end}
+end
+local function BewitchedBuildGTADecor(parent)
+    local rng = Random.new(6)
+    local pulses = {}
+    local TS = game:GetService("TweenService")
+    local Sine, InOut = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
+    local Circle = UDim.new(1, 0)
+    local Pink, Orange, Cyan = Color3.fromRGB(255, 62, 150), Color3.fromRGB(255, 154, 48), Color3.fromRGB(0, 225, 225)
+    local glow = Instance.new("Frame") glow.Name = "Glow" glow.Size = UDim2.fromScale(1, 0.46) glow.AnchorPoint = Vector2.new(0, 1) glow.Position = UDim2.fromScale(0, 1) glow.BackgroundColor3 = Color3.new(1, 1, 1) glow.BorderSizePixel = 0 glow.Parent = parent
+    local gg = Instance.new("UIGradient") gg.Rotation = 90 gg.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Pink), ColorSequenceKeypoint.new(1, Orange)}) gg.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.82)}) gg.Parent = glow
+    local function Disc(name, size, color, alpha, extra)
+        local d = Instance.new("Frame") d.Name = name d.Size = UDim2.fromOffset(size, size) d.AnchorPoint = Vector2.new(0.5, 0.5) d.Position = UDim2.fromScale(0.5, 1) d.BackgroundColor3 = color d.BackgroundTransparency = alpha d.BorderSizePixel = 0 d.Parent = parent
+        local c = Instance.new("UICorner") c.CornerRadius = Circle c.Parent = d
+        if extra then extra.Parent = d end
+        return d
+    end
+    local haloOuter = Disc("SunHaloOuter", 270, Orange, 0.93)
+    local haloInner = Disc("SunHaloInner", 210, Pink, 0.86)
+    local sunGrad = Instance.new("UIGradient") sunGrad.Rotation = 90 sunGrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 228, 120)), ColorSequenceKeypoint.new(0.45, Orange), ColorSequenceKeypoint.new(1, Pink)}) sunGrad.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 0.5)})
+    local sun = Disc("Sun", 150, Color3.new(1, 1, 1), 0, sunGrad)
+    local bloom = Instance.new("Frame") bloom.Name = "Bloom" bloom.Size = UDim2.new(1, 0, 0, 16) bloom.BackgroundColor3 = Pink bloom.BorderSizePixel = 0 bloom.Parent = parent
+    local bg2 = Instance.new("UIGradient") bg2.Rotation = 90 bg2.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 0.74), NumberSequenceKeypoint.new(1, 1)}) bg2.Parent = bloom
+    local neon = Instance.new("Frame") neon.Name = "Neon" neon.Size = UDim2.new(1, 0, 0, 2) neon.BackgroundColor3 = Color3.new(1, 1, 1) neon.BackgroundTransparency = 0.05 neon.BorderSizePixel = 0 neon.Parent = parent
+    local ng = Instance.new("UIGradient") ng.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Pink), ColorSequenceKeypoint.new(0.5, Orange), ColorSequenceKeypoint.new(1, Cyan)}) ng.Parent = neon
+    for _ = 1, 18 do
+        local size = rng:NextInteger(2, 3)
+        local alpha = 0.3 + rng:NextNumber() * 0.5
+        local star = Instance.new("Frame") star.Name = "Star" star.Size = UDim2.fromOffset(size, size) star.AnchorPoint = Vector2.new(0.5, 0.5) star.Position = UDim2.fromScale(rng:NextNumber(0.02, 0.98), rng:NextNumber(0.04, 0.4)) star.BackgroundColor3 = Color3.new(1, 1, 1) star.BackgroundTransparency = alpha star.BorderSizePixel = 0 star.Parent = parent
+        local sc = Instance.new("UICorner") sc.CornerRadius = Circle sc.Parent = star
+        pulses[#pulses + 1] = TS:Create(star, TweenInfo.new(1 + rng:NextNumber() * 1.8, Sine, InOut, -1, true), {BackgroundTransparency = 0.92})
+    end
+    pulses[#pulses + 1] = TS:Create(glow, TweenInfo.new(3.2, Sine, InOut, -1, true), {BackgroundTransparency = 0.3})
+    pulses[#pulses + 1] = TS:Create(haloOuter, TweenInfo.new(3.6, Sine, InOut, -1, true), {BackgroundTransparency = 0.82})
+    pulses[#pulses + 1] = TS:Create(haloInner, TweenInfo.new(3.2, Sine, InOut, -1, true), {BackgroundTransparency = 0.74})
+    pulses[#pulses + 1] = TS:Create(sun, TweenInfo.new(3.6, Sine, InOut, -1, true), {Size = UDim2.fromOffset(150 * 1.06, 150 * 1.06)})
+    return {Play = function() for i = 1, #pulses do pulses[i]:Play() end end,
+        Stop = function() for i = 1, #pulses do pulses[i]:Cancel() end end}
+end
 function BewitchedApplyDecor(themeName)
     pcall(function()
         local win = getgenv().BewitchedWindowRef
         if not win or not win.Gui then local L = getgenv().BewitchedAirflowLibrary if L and L.Windows and #L.Windows > 0 then win = L.Windows[#L.Windows] end end
         if not win or not win.Body then return end
         local body = win.Body
-        local old = body:FindFirstChild("BewitchedDecor")
-        if old then old:Destroy() end
         local kind = nil
         if themeName == "Halloween" then kind = "Halloween"
         elseif themeName == "Winter" then kind = "Winter"
         elseif themeName == "GTA VI" or themeName == "GTA" then kind = "GTA" end
-        if not kind then return end
+        -- Parar la decoracion anterior (sus loops) y quitarla, como hace el txt al cambiar de tema
+        if getgenv().BewitchedDecorControl and getgenv().BewitchedDecorControl.Stop then pcall(function() getgenv().BewitchedDecorControl.Stop() end) end
+        getgenv().BewitchedDecorControl = nil
+        local old = body:FindFirstChild("BewitchedDecor")
+        if old then old:Destroy() end
+        if not kind then getgenv().BewitchedDecorKind = nil BewitchedApplyDecorBlend() return end
         local TS = game:GetService("TweenService")
         local cont = Instance.new("CanvasGroup")
         cont.Name = "BewitchedDecor"
@@ -5475,37 +5598,83 @@ function BewitchedApplyDecor(themeName)
         cont.GroupTransparency = 1
         cont.ZIndex = 4
         cont.ClipsDescendants = true
+        cont.Visible = false
         cont.Parent = body
         local dc = Instance.new("UICorner") dc.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius or 10) dc.Parent = cont
         if kind == "Halloween" then
-            local glow = Instance.new("Frame") glow.Size = UDim2.new(1, 0, 0.4, 0) glow.Position = UDim2.new(0, 0, 0.6, 0) glow.BackgroundColor3 = Color3.fromRGB(255, 122, 24) glow.BorderSizePixel = 0 glow.Parent = cont
-            local gg = Instance.new("UIGradient") gg.Rotation = 90 gg.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.7)}) gg.Parent = glow
-            for i, x in ipairs({0.2, 0.5, 0.8}) do
-                local dot = Instance.new("Frame") dot.Size = UDim2.new(0, 18, 0, 18) dot.Position = UDim2.new(x, 0, 0.06, 0) dot.BackgroundColor3 = Color3.fromRGB(255, 140, 40) dot.BorderSizePixel = 0 dot.Parent = cont
-                local dc2 = Instance.new("UICorner") dc2.CornerRadius = UDim.new(1, 0) dc2.Parent = dot
+            -- Telarañas del txt en las 2 esquinas
+            local function Web(props)
+                local w = Instance.new("ImageLabel") w.BackgroundTransparency = 1 w.Size = UDim2.fromOffset(110, 110) w.Image = "rbxassetid://78965354526256" w.ImageTransparency = 0.15 w.ScaleType = Enum.ScaleType.Fit w.Name = props.Name w.Position = props.Position w.AnchorPoint = props.AnchorPoint or Vector2.new(0, 0) w.Rotation = props.Rotation or 0 w.Parent = cont return w
             end
+            Web({Name = "WebTopLeft", Position = UDim2.fromOffset(0, 0)})
+            Web({Name = "WebBottomRight", AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Rotation = 180})
         elseif kind == "Winter" then
-            local wires = Instance.new("Frame") wires.Size = UDim2.new(1, 0, 0, 2) wires.Position = UDim2.new(0, 0, 0, 4) wires.BackgroundColor3 = Color3.fromRGB(38, 58, 84) wires.BorderSizePixel = 0 wires.Parent = cont
-            local bulbs = {Color3.fromRGB(255, 82, 82), Color3.fromRGB(255, 206, 84), Color3.fromRGB(94, 230, 140), Color3.fromRGB(96, 165, 250)}
-            for i = 1, 8 do
-                local b = Instance.new("Frame") b.Size = UDim2.new(0, 12, 0, 12) b.Position = UDim2.new(i / 9, 0, 0, 10) b.BackgroundColor3 = bulbs[(i - 1) % 4 + 1] b.BorderSizePixel = 0 b.Parent = cont
-                local bc = Instance.new("UICorner") bc.CornerRadius = UDim.new(1, 0) bc.Parent = b
-            end
-            -- Nieve: puntitos blancos que caen (como en el txt, simplificado)
-            task.spawn(function()
-                for i = 1, 14 do
-                    if not cont.Parent then break end
-                    local fl = Instance.new("Frame") fl.Size = UDim2.new(0, 4, 0, 4) fl.Position = UDim2.new(math.random(), 0, 0, -6) fl.BackgroundColor3 = Color3.fromRGB(238, 247, 255) fl.BorderSizePixel = 0 fl.Parent = cont
-                    local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(1, 0) fc.Parent = fl
-                    TS:Create(fl, TweenInfo.new(3 + math.random(), Enum.EasingStyle.Linear), {Position = UDim2.new(math.random(), 0, 1, 10)}):Play()
-                end
-            end)
+            getgenv().BewitchedDecorControl = BewitchedBuildWinterDecor(cont)
         elseif kind == "GTA" then
-            local glow = Instance.new("Frame") glow.Size = UDim2.new(1, 0, 0.46, 0) glow.Position = UDim2.new(0, 0, 0.54, 0) glow.BackgroundColor3 = Color3.new(1, 1, 1) glow.BorderSizePixel = 0 glow.Parent = cont
-            local gg = Instance.new("UIGradient") gg.Rotation = 90 gg.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 62, 150)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 154, 48))}) gg.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.82)}) gg.Parent = glow
+            getgenv().BewitchedDecorControl = BewitchedBuildGTADecor(cont)
         end
+        cont.Visible = true
+        if getgenv().BewitchedDecorControl and getgenv().BewitchedDecorControl.Play then getgenv().BewitchedDecorControl.Play() end
+        -- Entrada del txt: fade 0.45 a GroupTransparency 0 (luego la mezcla ajusta el valor final)
         TS:Create(cont, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {GroupTransparency = 0}):Play()
         getgenv().BewitchedDecorKind = kind
+        task.delay(0.5, function() BewitchedApplyDecorBlend() end)
+    end)
+end
+
+-- V10: AGARRES POR LAS ESQUINAS para mover la GUI.
+-- La paleta/catcher dejo la GUI sin poder mover (el catcher y los frames encima se comen el drag),
+-- asi que se agregan 4 agarres en las esquinas: al pasar el mouse se iluminan y se ve que los estas agarrando,
+-- y al arrastrar mueven TODA la ventana. Se ven como esquinas ⌜ ⌝ ⌞ ⌟.
+function BewitchedAddCornerHandles()
+    pcall(function()
+        local win = getgenv().BewitchedWindowRef
+        if not win or not win.Gui then local L = getgenv().BewitchedAirflowLibrary if L and L.Windows and #L.Windows > 0 then win = L.Windows[#L.Windows] end end
+        if not win or not win.Gui then return end
+        local gui = win.Gui
+        -- V10: el objeto que se mueve: el Frame de la ventana si lo es, si no el Body (Gui puede ser ScreenGui y no tiene Position).
+        local dragTarget = gui
+        if not (dragTarget and dragTarget:IsA("GuiObject")) then dragTarget = win.Body end
+        if not dragTarget then return end
+        if gui:FindFirstChild("BewitchedCornerHandles") then return end
+        local holder = Instance.new("Frame") holder.Name = "BewitchedCornerHandles" holder.Size = UDim2.new(1, 0, 1, 0) holder.BackgroundTransparency = 1 holder.ZIndex = 500 holder.Parent = dragTarget -- V10: cuelga del objeto que se mueve, asi las esquinas siguen a la ventana
+        local UIS = game:GetService("UserInputService")
+        local corners = {
+            {glyph = "⌜", pos = UDim2.new(0, 0, 0, 0), anchor = Vector2.new(0, 0)},
+            {glyph = "⌝", pos = UDim2.new(1, 0, 0, 0), anchor = Vector2.new(1, 0)},
+            {glyph = "⌞", pos = UDim2.new(0, 0, 1, 0), anchor = Vector2.new(0, 1)},
+            {glyph = "⌟", pos = UDim2.new(1, 0, 1, 0), anchor = Vector2.new(1, 1)},
+        }
+        for _, c in ipairs(corners) do
+            local h = Instance.new("TextButton") h.Name = "Corner_" .. c.glyph h.Size = UDim2.new(0, 26, 0, 26) h.Position = c.pos h.AnchorPoint = c.anchor h.BackgroundColor3 = Color3.fromRGB(255, 255, 255) h.BackgroundTransparency = 0.88 h.Text = c.glyph h.Font = Enum.Font.GothamBold h.TextSize = 18 h.TextColor3 = Color3.fromRGB(255, 255, 255) h.AutoButtonColor = false h.ZIndex = 501 h.Parent = holder
+            local hc = Instance.new("UICorner") hc.CornerRadius = UDim.new(0, 6) hc.Parent = h
+            local stroke = Instance.new("UIStroke") stroke.Color = Color3.fromRGB(255, 255, 255) stroke.Thickness = 1 stroke.Transparency = 0.6 stroke.Parent = h
+            local dragging = false
+            local startMouse, startPos = nil, nil
+            h.MouseEnter:Connect(function() if not dragging then h.BackgroundTransparency = 0.45 stroke.Transparency = 0 end end)
+            h.MouseLeave:Connect(function() if not dragging then h.BackgroundTransparency = 0.88 stroke.Transparency = 0.6 end end)
+            h.InputBegan:Connect(function(inp)
+                if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                    dragging = true
+                    h.BackgroundTransparency = 0.25 stroke.Transparency = 0
+                    startMouse = UIS:GetMouseLocation()
+                    startPos = dragTarget.Position
+                end
+            end)
+            h.InputEnded:Connect(function(inp)
+                if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                    dragging = false
+                    h.BackgroundTransparency = 0.88 stroke.Transparency = 0.6
+                end
+            end)
+            UIS.InputChanged:Connect(function(inp)
+                if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+                    local m = UIS:GetMouseLocation()
+                    local dx, dy = m.X - startMouse.X, m.Y - startMouse.Y
+                    dragTarget.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + dx, startPos.Y.Scale, startPos.Y.Offset + dy)
+                end
+            end)
+        end
     end)
 end
 
@@ -5555,7 +5724,7 @@ function BewitchedSyncEspStuffToggles(on)
         end
     end)
 end
-function BewitchedApplyTheme(name, transition)
+function BewitchedApplyTheme(name, transition, _skipAnim)
     local t = BewitchedFindTheme(name)
     if not t then return end
     getgenv().BewitchedThemeName = t.Name
@@ -5568,6 +5737,82 @@ function BewitchedApplyTheme(name, transition)
     local newMuted = Color3.fromRGB(t.Muted[1], t.Muted[2], t.Muted[3])
     local newAccent = Color3.fromRGB(t.Accent[1], t.Accent[2], t.Accent[3])
     -- Derivados: Surface2 = Surface un poco mas claro, Surface3 = Item, Stroke = Background oscurecido + 20, AccentDark = Background
+    -- V10: TRANSICION FIEL AL TXT (Lib.ThemeTransition), no el resumen del V9.
+    -- El txt hace: capa ThemeFx encima, discos Wave / bandas Sweep desde el mouse,
+    -- apply() a la mitad (mid: Wave 0.3 / Sweep 0.4), fade a 0.55 / 0.8, Finish a 1.05 / 0.95.
+    -- ANTES el V9 recoloreaba DE INMEDIATO y la capa solo tapaba, por eso no se veia igual.
+    -- Ahora: si hay que animar, se crea la capa, se agenda el recoloreo a mid (llamando de nuevo con _skipAnim=true) y se sale.
+    if not _skipAnim and (trans == "Wave" or trans == "Sweep") then
+        local _win = getgenv().BewitchedWindowRef
+        if not _win or not _win.Gui then local _L = getgenv().BewitchedAirflowLibrary if _L and _L.Windows and #_L.Windows > 0 then _win = _L.Windows[#_L.Windows] getgenv().BewitchedWindowRef = _win end end
+        local _body = _win and _win.Body
+        if _body and _body.Parent and _body.AbsoluteSize.X > 0 then
+            -- Terminar una transicion anterior si seguia corriendo (txt: Lib.ThemeFx.Finish())
+            pcall(function() if getgenv().BewitchedThemeFx and getgenv().BewitchedThemeFx.Finish then getgenv().BewitchedThemeFx.Finish() end end)
+            local TS = game:GetService("TweenService")
+            local UIS = game:GetService("UserInputService")
+            -- fill: txt oscurece el Background si es oscuro (Luma < 0.65 -> Lerp a negro 0.55)
+            local function _luma(c) return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B end
+            local fill = newBg
+            if _luma(fill) < 0.65 then fill = fill:Lerp(Color3.new(0, 0, 0), 0.55) end
+            local accent = newAccent
+            local mouse = UIS:GetMouseLocation()
+            local origin = Vector2.new(mouse.X - _body.AbsolutePosition.X, mouse.Y - _body.AbsolutePosition.Y)
+            if origin.X < 0 or origin.Y < 0 or origin.X > _body.AbsoluteSize.X or origin.Y > _body.AbsoluteSize.Y then origin = _body.AbsoluteSize / 2 end
+            local oldFx = _body:FindFirstChild("BewitchedThemeFx")
+            if oldFx then oldFx:Destroy() end
+            local layer = Instance.new("CanvasGroup")
+            layer.Name = "BewitchedThemeFx"
+            layer.Size = UDim2.new(1, 0, 1, 0)
+            layer.BackgroundTransparency = 1
+            layer.ZIndex = 400
+            layer.GroupTransparency = 0
+            layer.Parent = _body
+            local lcorner = Instance.new("UICorner") lcorner.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius or 10) lcorner.Parent = layer
+            local Quint, Quad, Sine = Enum.EasingStyle.Quint, Enum.EasingStyle.Quad, Enum.EasingStyle.Sine
+            local Out, InOut = Enum.EasingDirection.Out, Enum.EasingDirection.InOut
+            local mid, fade, total
+            if trans == "Sweep" then
+                local function Band(color, points, z)
+                    local f = Instance.new("Frame") f.Size = UDim2.new(1, 0, 1, 0) f.BackgroundColor3 = color f.BorderSizePixel = 0 f.ZIndex = z f.Parent = layer
+                    local g = Instance.new("UIGradient") g.Rotation = 18 g.Offset = Vector2.new(-1, 0) g.Transparency = NumberSequence.new(points) g.Name = "BewitchedBand" g.Parent = f
+                end
+                Band(accent, {NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.47, 0.35), NumberSequenceKeypoint.new(0.5, 1), NumberSequenceKeypoint.new(1, 1)}, 401)
+                Band(fill, {NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.28, 1), NumberSequenceKeypoint.new(0.44, 0.08), NumberSequenceKeypoint.new(0.56, 0.08), NumberSequenceKeypoint.new(0.72, 1), NumberSequenceKeypoint.new(1, 1)}, 402)
+                for _, band in ipairs(layer:GetDescendants()) do if band.Name == "BewitchedBand" then TS:Create(band, TweenInfo.new(0.85, Sine, InOut), {Offset = Vector2.new(1, 0)}):Play() end end
+                mid, fade, total = 0.4, 0.8, 0.95
+            else
+                local reach = math.sqrt(math.max(origin.X, _body.AbsoluteSize.X - origin.X) ^ 2 + math.max(origin.Y, _body.AbsoluteSize.Y - origin.Y) ^ 2) * 2 + 40
+                local function Disc(color, transparency, z)
+                    local d = Instance.new("Frame") d.AnchorPoint = Vector2.new(0.5, 0.5) d.Position = UDim2.new(0, origin.X, 0, origin.Y) d.Size = UDim2.new(0, 0, 0, 0) d.BackgroundColor3 = color d.BackgroundTransparency = transparency d.BorderSizePixel = 0 d.ZIndex = z d.Parent = layer
+                    local c = Instance.new("UICorner") c.CornerRadius = UDim.new(1, 0) c.Parent = d
+                    return d
+                end
+                local lead, bodyDisc = Disc(accent, 0.5, 401), Disc(fill, 0.1, 402)
+                TS:Create(lead, TweenInfo.new(0.6, Quint, Out), {Size = UDim2.new(0, reach, 0, reach)}):Play()
+                task.delay(0.07, function() if bodyDisc.Parent then TS:Create(bodyDisc, TweenInfo.new(0.6, Quint, Out), {Size = UDim2.new(0, reach, 0, reach)}):Play() end end)
+                mid, fade, total = 0.3, 0.55, 1.05
+            end
+            local fx = {applied = false, done = false}
+            function fx.Apply()
+                if fx.applied then return end
+                fx.applied = true
+                BewitchedApplyTheme(name, transition, true)
+            end
+            function fx.Finish()
+                if fx.done then return end
+                fx.done = true
+                fx.Apply()
+                if layer.Parent then layer:Destroy() end
+                if getgenv().BewitchedThemeFx == fx then getgenv().BewitchedThemeFx = nil end
+            end
+            getgenv().BewitchedThemeFx = fx
+            task.delay(mid, function() if not fx.done then fx.Apply() end end)
+            task.delay(fade, function() if not fx.done and layer.Parent then TS:Create(layer, TweenInfo.new(total - fade, Quad, Out), {GroupTransparency = 1}):Play() end end)
+            task.delay(total, fx.Finish)
+            return
+        end
+    end
     local function lighten(c, amt) return Color3.new(math.min(1, c.R + amt), math.min(1, c.G + amt), math.min(1, c.B + amt)) end
     local function darken(c, amt) return Color3.new(math.max(0, c.R - amt), math.max(0, c.G - amt), math.max(0, c.B - amt)) end
     local newSurf2 = lighten(newSurf, 0.04)
@@ -5642,49 +5887,6 @@ function BewitchedApplyTheme(name, transition)
         local body = win.Body
         local _recolorDone = false
         local function _doRecolorNow() end -- se asigna abajo: el recoloreo real esta en este mismo pcall, despues de este bloque
-        -- V9: capa ThemeFx (txt): discos Wave / bandas Sweep, desde el mouse
-        pcall(function()
-            if trans ~= "Off" and trans ~= "None" and body and body.Parent then
-                local TS = game:GetService("TweenService")
-                local UIS = game:GetService("UserInputService")
-                local oldFx = body:FindFirstChild("BewitchedThemeFx")
-                if oldFx then oldFx:Destroy() end
-                local layer = Instance.new("CanvasGroup")
-                layer.Name = "BewitchedThemeFx"
-                layer.Size = UDim2.new(1, 0, 1, 0)
-                layer.BackgroundTransparency = 1
-                layer.ZIndex = 400
-                layer.GroupTransparency = 0
-                layer.Parent = body
-                local corner = Instance.new("UICorner") corner.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius or 10) corner.Parent = layer
-                local mouse = UIS:GetMouseLocation()
-                local origin = Vector2.new(mouse.X - body.AbsolutePosition.X, mouse.Y - body.AbsolutePosition.Y)
-                if origin.X < 0 or origin.Y < 0 or origin.X > body.AbsoluteSize.X or origin.Y > body.AbsoluteSize.Y then origin = body.AbsoluteSize / 2 end
-                local fadeAt, total = 0.55, 1.05
-                if trans == "Sweep" then
-                    fadeAt, total = 0.8, 0.95
-                    local function Band(color, points, z)
-                        local f = Instance.new("Frame") f.Size = UDim2.new(1, 0, 1, 0) f.BackgroundColor3 = color f.BorderSizePixel = 0 f.ZIndex = z f.Parent = layer
-                        local g = Instance.new("UIGradient") g.Rotation = 18 g.Offset = Vector2.new(-1, 0) g.Transparency = NumberSequence.new(points) g.Name = "BewitchedBand" g.Parent = f
-                    end
-                    Band(newAccent, {NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.47, 0.35), NumberSequenceKeypoint.new(0.5, 1), NumberSequenceKeypoint.new(1, 1)}, 401)
-                    Band(newBg, {NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.28, 1), NumberSequenceKeypoint.new(0.44, 0.08), NumberSequenceKeypoint.new(0.56, 0.08), NumberSequenceKeypoint.new(0.72, 1), NumberSequenceKeypoint.new(1, 1)}, 402)
-                    for _, band in ipairs(layer:GetDescendants()) do if band.Name == "BewitchedBand" then TS:Create(band, TweenInfo.new(0.85, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Offset = Vector2.new(1, 0)}):Play() end end
-                else
-                    local reach = math.sqrt(math.max(origin.X, body.AbsoluteSize.X - origin.X) ^ 2 + math.max(origin.Y, body.AbsoluteSize.Y - origin.Y) ^ 2) * 2 + 40
-                    local function Disc(color, transparency, z)
-                        local d = Instance.new("Frame") d.AnchorPoint = Vector2.new(0.5, 0.5) d.Position = UDim2.new(0, origin.X, 0, origin.Y) d.Size = UDim2.new(0, 0, 0, 0) d.BackgroundColor3 = color d.BackgroundTransparency = transparency d.BorderSizePixel = 0 d.ZIndex = z d.Parent = layer
-                        local c = Instance.new("UICorner") c.CornerRadius = UDim.new(1, 0) c.Parent = d
-                        return d
-                    end
-                    local lead, bodyDisc = Disc(newAccent, 0.5, 401), Disc(newBg, 0.1, 402)
-                    TS:Create(lead, TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.new(0, reach, 0, reach)}):Play()
-                    task.delay(0.07, function() if bodyDisc.Parent then TS:Create(bodyDisc, TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.new(0, reach, 0, reach)}):Play() end end)
-                end
-                task.delay(fadeAt, function() if layer.Parent then TS:Create(layer, TweenInfo.new(total - fadeAt, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {GroupTransparency = 1}):Play() end end)
-                task.delay(total, function() if layer.Parent then layer:Destroy() end end)
-            end
-        end)
         -- Body (CanvasGroup) = fondo principal
         if body then
             body.BackgroundColor3 = newBg
@@ -5698,6 +5900,9 @@ function BewitchedApplyTheme(name, transition)
         -- Todos los descendientes: fondos, textos, imagenes, strokes, scrollbars, decoraciones
         for _, d in ipairs(gui:GetDescendants()) do
             pcall(function()
+                -- V10: NO recolorear la decoracion (sus colores son del txt: cable, focos, sol GTA), ni la transicion, ni los agarres.
+                -- Antes ApplyTheme los pasaba por mapColor y los dejaba del color del tema, por eso la decoracion se veia "si pero no por completo".
+                if d:FindFirstAncestor("BewitchedDecor") or d:FindFirstAncestor("BewitchedThemeFx") or d:FindFirstAncestor("BewitchedCornerHandles") then return end
                 if d:IsA("GuiObject") then
                     local nc = mapColor(d.BackgroundColor3)
                     if nc then d.BackgroundColor3 = nc end
@@ -5755,7 +5960,7 @@ function BewitchedApplyTheme(name, transition)
                 end
             end
         end)
-        -- V9: el fade lo hace la capa ThemeFx, no el Body (antes lo dejaba en GroupTransparency 1)
+
         -- Guardar tema
         pcall(function() if writefile then writefile("BewitchedTheme.txt", t.Name .. "||" .. trans) end end)
         -- Guardar colores actuales para el proximo cambio (asi el mapeo del proximo tema parte del tema actual, no del original)
@@ -5950,7 +6155,7 @@ function BewitchedBuildBgGalleryInAirflow()
             end)
         end
         local hint = Instance.new("TextLabel")
-        hint.Size = UDim2.new(1, -16, 0, 28) hint.Position = UDim2.new(0, 8, 0, 148)
+        hint.Size = UDim2.new(1, -16, 0, 28) hint.Position = UDim2.new(0, 8, 0, 212) -- V10: bajado porque el boton BG ON/OFF quedo en 148
         hint.BackgroundTransparency = 1 hint.Text = "X = borrar. Lapiz = editar nombre y link (si cambias link, cambia la foto). Tocar foto = usar como BG."
         -- V9: AGREGAR BG + OPACIDAD BG DENTRO de la galeria (los controles de abajo se quitaron porque ya estan aqui)
         local addBgBtn = Instance.new("TextButton")
@@ -5963,9 +6168,27 @@ function BewitchedBuildBgGalleryInAirflow()
             table.insert(list2, nuevo)
             BewitchedOpenInlineEditor(frame, list2, nuevo, false, function() BewitchedBuildBgGalleryInAirflow() end)
         end)
+        -- V10: BOTON BG ON/OFF en la galeria: si esta apagado, la foto no se ve Y el slider de opacidad se esconde.
+        -- Antes el slider siempre estaba ahi aunque la foto no se viera, y no habia forma de apagar la foto sin borrarla.
+        local bgToggleBtn = Instance.new("TextButton")
+        bgToggleBtn.Size = UDim2.new(0, 130, 0, 24) bgToggleBtn.Position = UDim2.new(0, 8, 0, 148)
+        bgToggleBtn.BackgroundColor3 = (getgenv().BewitchedBgEnabled == false) and Color3.fromRGB(80,80,90) or Color3.fromRGB(46,213,115)
+        bgToggleBtn.Text = (getgenv().BewitchedBgEnabled == false) and "BG: APAGADO" or "BG: ACTIVADO"
+        bgToggleBtn.Font = Enum.Font.GothamBold bgToggleBtn.TextSize = 12 bgToggleBtn.TextColor3 = Color3.fromRGB(255,255,255) bgToggleBtn.Parent = frame
+        local bgTC = Instance.new("UICorner") bgTC.CornerRadius = UDim.new(0, 6) bgTC.Parent = bgToggleBtn
+        pcall(function() BewitchedPressAnim(bgToggleBtn) end)
         local opLbl = Instance.new("TextLabel")
         opLbl.Size = UDim2.new(0, 90, 0, 20) opLbl.Position = UDim2.new(0, 148, 0, 182) opLbl.BackgroundTransparency = 1 opLbl.Text = "OPACIDAD BG" opLbl.Font = Enum.Font.GothamBold opLbl.TextSize = 11 opLbl.TextColor3 = Color3.fromRGB(255,255,255) opLbl.TextXAlignment = Enum.TextXAlignment.Left opLbl.Parent = frame
+        opLbl.Visible = getgenv().BewitchedBgEnabled ~= false
         local opBar = Instance.new("Frame") opBar.Size = UDim2.new(0, 140, 0, 10) opBar.Position = UDim2.new(0, 240, 0, 187) opBar.BackgroundColor3 = Color3.fromRGB(45,45,55) opBar.BorderSizePixel = 0 opBar.Parent = frame
+        opBar.Visible = getgenv().BewitchedBgEnabled ~= false -- V10: slider escondido si BG apagado
+        bgToggleBtn.MouseButton1Click:Connect(function()
+            local on = not (getgenv().BewitchedBgEnabled ~= false)
+            BewitchedSetBgEnabled(on)
+            bgToggleBtn.Text = on and "BG: ACTIVADO" or "BG: APAGADO"
+            bgToggleBtn.BackgroundColor3 = on and Color3.fromRGB(46,213,115) or Color3.fromRGB(80,80,90)
+            opLbl.Visible = on opBar.Visible = on
+        end)
         local opC = Instance.new("UICorner") opC.CornerRadius = UDim.new(1, 0) opC.Parent = opBar
         local opFill = Instance.new("Frame") opFill.Size = UDim2.new(getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15, 0, 1, 0) opFill.BackgroundColor3 = Color3.fromRGB(46,213,115) opFill.BorderSizePixel = 0 opFill.Parent = opBar
         local opFC = Instance.new("UICorner") opFC.CornerRadius = UDim.new(1, 0) opFC.Parent = opFill
@@ -5976,7 +6199,7 @@ function BewitchedBuildBgGalleryInAirflow()
             local pr = math.clamp((x - opBar.AbsolutePosition.X) / math.max(1, opBar.AbsoluteSize.X), 0, 1)
             opFill.Size = UDim2.new(pr, 0, 1, 0) opKnob.Position = UDim2.new(pr, -7, 0.5, -7)
             if getgenv().AIOConfig then getgenv().AIOConfig.bgOpacity = pr end
-            if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.ImageTransparency = 1 - pr end
+            pcall(function() BewitchedApplyDecorBlend() end) -- V10: la opacidad pasa por la mezcla decor+BG, si no la mezcla la pisaba
         end
         opHit.MouseButton1Down:Connect(function(x, y) setOpBg(x) local conn conn = game:GetService("UserInputService").InputChanged:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then setOpBg(inp.Position.X) end end) game:GetService("UserInputService").InputEnded:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then pcall(function() conn:Disconnect() end) end end) end)
         hint.Font = Enum.Font.Gotham hint.TextSize = 10 hint.TextColor3 = Color3.fromRGB(170,170,180) hint.TextWrapped = true hint.TextXAlignment = Enum.TextXAlignment.Left
@@ -6062,7 +6285,7 @@ function BewitchedBuildWheelGalleryInAirflow()
             end)
         end
         local hint = Instance.new("TextLabel")
-        hint.Size = UDim2.new(1, -16, 0, 28) hint.Position = UDim2.new(0, 8, 0, 148)
+        hint.Size = UDim2.new(1, -16, 0, 28) hint.Position = UDim2.new(0, 8, 0, 212) -- V10: bajado porque el boton BG ON/OFF quedo en 148
         hint.BackgroundTransparency = 1 hint.Text = "X = borrar. Lapiz = editar nombre y link (si cambias link, cambia la foto). Tocar foto = usar como Wheel."
         hint.Font = Enum.Font.Gotham hint.TextSize = 10 hint.TextColor3 = Color3.fromRGB(170,170,180) hint.TextWrapped = true hint.TextXAlignment = Enum.TextXAlignment.Left
         hint.Parent = frame
@@ -6654,12 +6877,26 @@ function BewitchedBuildFireColorEditor()
         getgenv().BewitchedFireColorEditorFrame = frame
     end)
 end
-local function applyBgByName(list, name)
+-- V10: BG ACTIVADO: si esta apagado, la foto no se ve y el slider de opacidad se esconde.
+getgenv().BewitchedBgEnabled = getgenv().BewitchedBgEnabled
+if getgenv().BewitchedBgEnabled == nil then getgenv().BewitchedBgEnabled = true end
+function BewitchedSetBgEnabled(on)
+    getgenv().BewitchedBgEnabled = on
+    pcall(function()
+        if getgenv().BewitchedAirflowBg then
+            if on then getgenv().BewitchedAirflowBg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15)
+            else getgenv().BewitchedAirflowBg.ImageTransparency = 1 end
+        end
+    end)
+    pcall(function() if writefile then writefile("BewitchedBgEnabled.txt", on and "on" or "off") end end)
+    pcall(function() BewitchedApplyDecorBlend() end)
+end
+function applyBgByName(list, name)
     local b = findBg(list, name) if not b then return end
     getgenv().BewitchedBgSelected = b.name
     -- (preview se actualiza dentro de la galeria, no GUI aparte)
     local asset = BewitchedGetImage(b.url)
-    if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.Image = asset getgenv().BewitchedAirflowBg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) end
+    if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.Image = asset if getgenv().BewitchedBgEnabled == false then getgenv().BewitchedAirflowBg.ImageTransparency = 1 else getgenv().BewitchedAirflowBg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) end end
     pcall(function() if writefile then writefile(BG_CURRENT_FILE, asset .. "||" .. b.name) end end)
 end
 -- WHEEL REAL V35: buscar PlayerGui.Interface.Wheel, poner ImageLabel MyCustomBack dentro con ZIndex 0, lo demas ZIndex 2/3
@@ -6797,6 +7034,9 @@ function openBewitchedMain()
     for _, t in ipairs(getgenv().BewitchedThemeList) do local _t = t EX:CreateButton({ Name = "TEMA: " .. _t.Name, Desc = "Aplica el tema " .. _t.Name .. " a Airflow y al minimizar", Callback = function() BewitchedApplyTheme(_t.Name) end }) end
     EX:CreateSection("TRANSITION")
     EX:CreateDropdown({ Name = "THEME TRANSITION", Desc = "", Options = {"Wave", "Sweep", "Off"}, Default = getgenv().BewitchedThemeTransition or "Wave", Callback = function(v) getgenv().BewitchedThemeTransition = v end })
+    EX:CreateSection("DECORACION - SE NOTA MAS / MEZCLA CON BG")
+    EX:CreateSlider({ Name = "INTENSIDAD DECOR", Desc = "0 = casi no se nota, 100 = se nota al maximo", Min = 0, Max = 100, Default = getgenv().BewitchedDecorIntensity or 100, Callback = function(v) getgenv().BewitchedDecorIntensity = math.floor(v) BewitchedApplyDecorBlend() end })
+    EX:CreateSlider({ Name = "MEZCLA DECOR + BG", Desc = "0 = solo foto BG, 100 = solo decoracion del tema", Min = 0, Max = 100, Default = getgenv().BewitchedDecorBlend or 70, Callback = function(v) getgenv().BewitchedDecorBlend = math.floor(v) BewitchedApplyDecorBlend() end })
     EX:CreateSection("WINDOW")
     EX:CreateSlider({ Name = "CORNER RADIUS", Desc = "", Min = 0, Max = 28, Default = getgenv().BewitchedCornerRadius or 10, Callback = function(v) getgenv().BewitchedCornerRadius = math.floor(v) BewitchedApplyWindowCustomization() end })
     EX:CreateSlider({ Name = "WINDOW TRANSPARENCY", Desc = "", Min = 0, Max = 80, Default = getgenv().BewitchedWindowTransparency or 0, Callback = function(v) getgenv().BewitchedWindowTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
@@ -6844,6 +7084,7 @@ local _body = Window.Body or Window.Root
     -- Si el Wheel del juego aparece despues (carga tarde), aplicar el guardado
     task.spawn(function() while true do task.wait(2) pcall(function() local Wheel = findWheelGui() if Wheel and not Wheel:FindFirstChild("MyCustomBack") then applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end end) end end)
     hookAirflowClickSound(Window)
+    pcall(function() BewitchedAddCornerHandles() end) -- V10: agarres por esquinas para mover la GUI
     Window:LoadConfig()
     autoDrawLoop()
     autoSpamLoop()
@@ -9316,7 +9557,7 @@ task.spawn(function()
                         local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
                         if hrp then
                             local dist = math.floor((hrp.Position - obj.Position).Magnitude)
-                            lbl.Text = cfg.name.."\n"..dist.." studs"
+                            lbl.Text = dist.." studs" -- V10: ANTES decia nombre + studs, por eso se veia "Old Witch House" arriba (NameLabel) y abajo "Old Witch House / 300 studs" (DistLabel). Ahora DistLabel solo dice los studs.
                             if dist < 20 then lbl.TextColor3 = Color3.fromRGB(0,255,100)
                             elseif dist < 60 then lbl.TextColor3 = Color3.fromRGB(255,215,0)
                             else lbl.TextColor3 = Color3.fromRGB(255,80,80) end
