@@ -5007,6 +5007,8 @@ function Window:SelectTab(tab)
         end)
     end
 
+    -- V13: el boton de tab seleccionado queda opaco. Si Surface2 es casi negro se veia como rectangulo negro con texto invisible. Fondo a Surface para que siempre se distinga.
+    tab._button.BackgroundColor3 = Theme.Surface
     tween(tab._button, { BackgroundTransparency = 0 }, 0.2)
     tween(tab._stroke, { Transparency = 0 }, 0.2)
     tween(tab._label, { TextColor3 = Theme.Text }, 0.2)
@@ -6880,6 +6882,22 @@ function BewitchedApplyTheme(name, transition, _skipAnim)
     local newText = Color3.fromRGB(t.Text[1], t.Text[2], t.Text[3])
     local newMuted = Color3.fromRGB(t.Muted[1], t.Muted[2], t.Muted[3])
     local newAccent = Color3.fromRGB(t.Accent[1], t.Accent[2], t.Accent[3])
+    -- V13 FIX CONTRASTE: si en New Theme pusiste Text o Muted casi del mismo brillo que Surface/Surface2
+    -- (ej. texto negro sobre fondo negro, o gris sobre gris), las letras y las Desc se volvian invisibles.
+    -- Se corrige el tema ANTES de aplicarlo: Text y Muted siempre con contraste vs Surface y vs Surface2 (boton de tab seleccionado).
+    do
+        local function _lum(c) return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B end
+        local function _fixTxt(txt, bg, minDiff, lightVal, darkVal)
+            if math.abs(_lum(txt) - _lum(bg)) < minDiff then
+                return _lum(bg) < 0.5 and Color3.fromRGB(lightVal, lightVal, lightVal) or Color3.fromRGB(darkVal, darkVal, darkVal)
+            end
+            return txt
+        end
+        newText = _fixTxt(newText, newSurf, 0.45, 240, 15); newText = _fixTxt(newText, newSurf2, 0.45, 240, 15)
+        newMuted = _fixTxt(newMuted, newSurf, 0.28, 180, 75); newMuted = _fixTxt(newMuted, newSurf2, 0.28, 180, 75)
+        t.Text = {math.floor(newText.R * 255 + 0.5), math.floor(newText.G * 255 + 0.5), math.floor(newText.B * 255 + 0.5)}
+        t.Muted = {math.floor(newMuted.R * 255 + 0.5), math.floor(newMuted.G * 255 + 0.5), math.floor(newMuted.B * 255 + 0.5)}
+    end
     -- Derivados: Surface2 = Surface un poco mas claro, Surface3 = Item, Stroke = Background oscurecido + 20, AccentDark = Background
     -- V10: TRANSICION FIEL AL TXT (Lib.ThemeTransition), no el resumen del V9.
     -- El txt hace: capa ThemeFx encima, discos Wave / bandas Sweep desde el mouse,
@@ -7060,7 +7078,15 @@ function BewitchedApplyTheme(name, transition, _skipAnim)
                             -- V11: CONTRASTE: si el texto mapeado queda casi del mismo color que su fondo, se vuelve invisible/borroso (pasaba con las letras de los temas).
                             -- Si la diferencia de brillo es menor a 0.28, se fuerza a blanco (fondo oscuro) o negro (fondo claro).
                             if d.Text ~= "" and (d.TextTransparency or 0) < 0.9 then
+                                -- V13: los labels Desc tienen BackgroundTransparency=1, su fondo REAL es el ancestro opaco (la tarjeta).
                                 local bg = d.BackgroundColor3
+                                do
+                                    local p = d.Parent
+                                    while p do
+                                        if p:IsA("GuiObject") and (p.BackgroundTransparency or 1) < 0.5 then bg = p.BackgroundColor3 break end
+                                        p = p.Parent
+                                    end
+                                end
                                 local function _lum(c) return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B end
                                 if math.abs(_lum(tc) - _lum(bg)) < 0.28 then
                                     tc = _lum(bg) < 0.5 and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
@@ -7121,6 +7147,29 @@ function BewitchedApplyTheme(name, transition, _skipAnim)
         -- Guardar colores actuales para el proximo cambio (asi el mapeo del proximo tema parte del tema actual, no del original)
         getgenv().BewitchedCurrentThemeColors = {Background = newBg, Surface = newSurf, Surface2 = newSurf2, Surface3 = newSurf3, Stroke = newStroke, StrokeHover = newStrokeHover, Accent = newAccent, AccentDark = newBg, Text = newText, Muted = newMuted}
         -- V8: marcar cual quedo seleccionado + reaplicar Window Customization (el tema no debe resetear esquinas/transparencia)
+        -- V13 PASADA FINAL DE CONTRASTE: todo texto visible debe contrastar con su fondo efectivo.
+        pcall(function()
+            local win2 = getgenv().BewitchedWindowRef
+            local gui2 = win2 and win2.Gui
+            if gui2 then
+                local function _lum2(c) return 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B end
+                for _, d in ipairs(gui2:GetDescendants()) do
+                    if (d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox")) and d.Text ~= "" and (d.TextTransparency or 0) < 0.9 then
+                        local bg = d.BackgroundColor3
+                        local p = d.Parent
+                        while p do if p:IsA("GuiObject") and (p.BackgroundTransparency or 1) < 0.5 then bg = p.BackgroundColor3 break end p = p.Parent end
+                        if math.abs(_lum2(d.TextColor3) - _lum2(bg)) < 0.30 then
+                            d.TextColor3 = _lum2(bg) < 0.5 and Color3.new(1, 1, 1) or Color3.new(0, 0, 0)
+                        end
+                        if d:IsA("TextBox") and d.PlaceholderText ~= "" then
+                            if math.abs(_lum2(d.PlaceholderColor3) - _lum2(bg)) < 0.20 then
+                                d.PlaceholderColor3 = _lum2(bg) < 0.5 and Color3.fromRGB(170, 170, 170) or Color3.fromRGB(90, 90, 90)
+                            end
+                        end
+                    end
+                end
+            end
+        end)
         pcall(function() BewitchedUpdateThemeSelection() end)
         pcall(function() BewitchedApplyWindowCustomization() end)
         pcall(function() BewitchedApplyDecor(t.Name) end)
@@ -8121,6 +8170,538 @@ local function hookAirflowClickSound(Window)
         Window.Gui.DescendantAdded:Connect(function(d) if d:IsA("TextButton") or d:IsA("ImageButton") then hookBtn(d) end end)
     end)
 end
+-- V5.1 ABILITY SPAMMER - by billierxz - LECTURA ULTRA RAPIDA
+-- BASE: V5.0 EXACTO. GUI IGUAL, AMIGOS IGUAL, MOUSE IGUAL, FIRE IGUAL, RAFAGA x2 IGUAL.
+-- FIX VELOCIDAD:
+-- Antes: lectura en el mismo loop del spam (0.15s) + GetDescendants() cada vez = se saltaba cambios rapidos.
+-- Ahora: Lector rapido aparte a 0.01s + evento instantaneo GetPropertyChangedSignal + nodos en cache.
+-- Sin hab: Ability CENTRO / Border = 99888483766902
+-- Con hab: Ability CENTRO / Icon = 110230816755145 (ejemplo, cada hab tiene su ID)
+-- Wheel.Ability.Text = UNEQUIP cuando Wheel cerrado, por eso se lee por IMAGEN + se aprende ID -> nombre cuando Wheel abierto.
+
+getgenv().SpammerVersion = "V5.1"
+getgenv().SpammerPos = getgenv().SpammerPos or UDim2.new(0.4,0,0.15,0)
+getgenv().SpammerEnabled = getgenv().SpammerEnabled == nil and false or getgenv().SpammerEnabled
+getgenv().SpammerRangeCheck = getgenv().SpammerRangeCheck == nil and true or getgenv().SpammerRangeCheck
+getgenv().SpammerRespectCD = getgenv().SpammerRespectCD == nil and true or getgenv().SpammerRespectCD
+getgenv().SpammerSkipInvis = getgenv().SpammerSkipInvis == nil and true or getgenv().SpammerSkipInvis
+getgenv().SpammerExcludeFriends = getgenv().SpammerExcludeFriends == nil and true or getgenv().SpammerExcludeFriends
+getgenv().SpammerExcludeList = getgenv().SpammerExcludeList or {}
+getgenv().SpammerClosed = false
+getgenv().SpammerMinimized = false
+getgenv().SpammerTab = getgenv().SpammerTab or "SPAMMER"
+getgenv().SpammerShowCrosshair = getgenv().SpammerShowCrosshair == nil and true or getgenv().SpammerShowCrosshair
+getgenv().SpammerSpeed = getgenv().SpammerSpeed or 85
+getgenv().SpammerSpeedDelay = getgenv().SpammerSpeedDelay or 0.15
+getgenv().SpammerTargetMode = getgenv().SpammerTargetMode or "CENTRO"
+getgenv().SpammerMassiveRange = 12
+
+local cachedSelectedName = "Ninguna Equipada"
+local lastValidAbilityName = "Ninguna Equipada"
+local cachedSelectedIcon = ""
+local cachedSelectedIconId = ""
+local lastCenterIconId = ""
+local lastChangeText = ""
+local currentSelectedName = "Ninguna Equipada"
+local currentEquippedName = "Ninguna Equipada"
+local currentAbilityReady = false
+local currentTargetName = "Ninguno"
+local currentCDText = ""
+local lastMousePos = Vector2.new(0,0)
+local friendsCache = {}
+local friendsCacheTime = 0
+local friendsCacheLoaded = false
+getgenv().SpammerIconMap = getgenv().SpammerIconMap or {}
+local iconToName = getgenv().SpammerIconMap
+local NO_ABILITY_IDS = {["99888483766902"] = true, ["134756152464846"] = true, [""] = true}
+
+-- V5.1: CACHE RAPIDO - no volver a buscar nodos cada tick
+local fastCache = {
+    gui = nil, wheel = nil, wheelAbility = nil, wheelCooldown = nil,
+    abilityFrame = nil, iconNode = nil, borderNode = nil, centerCDNode = nil,
+    lastRawName = "", lastIconId = "", lastCD = "",
+    ready = true, cdTxt = "",
+}
+local fastReaderStarted = false
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local LocalPlayer = Players.LocalPlayer
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+if getgenv().SpammerRenderConn then getgenv().SpammerRenderConn:Disconnect() end
+if getgenv().SpammerInputConn then getgenv().SpammerInputConn:Disconnect() end
+if getgenv().SpammerLoopThread then task.cancel(getgenv().SpammerLoopThread) end
+if getgenv().SpammerDotConn then getgenv().SpammerDotConn:Disconnect() end
+if getgenv().SpammerFastThread then task.cancel(getgenv().SpammerFastThread) end
+if getgenv().SpammerFastConn then getgenv().SpammerFastConn:Disconnect() end
+
+local function SpammerGetParent() local s,h = pcall(function() return gethui() end) if s and h then return h end return LocalPlayer:WaitForChild("PlayerGui") end
+local function tweenObj(o,i,p) local t=TweenService:Create(o,i,p) t:Play() return t end
+local rotatingGradients={} local shimmerGradients={} local pulseBoost=0
+
+local function attachOrbitLine(parentObj,colorSeq,thickness,baseSpeed)
+    local stroke=Instance.new("UIStroke") stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border stroke.LineJoinMode=Enum.LineJoinMode.Round stroke.Color=Color3.fromRGB(255,255,255) stroke.Thickness=thickness or 1.6 stroke.Parent=parentObj
+    local grad=Instance.new("UIGradient") grad.Color=colorSeq grad.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(0.22,0.15),NumberSequenceKeypoint.new(0.45,0.88),NumberSequenceKeypoint.new(0.55,0.88),NumberSequenceKeypoint.new(0.78,0.15),NumberSequenceKeypoint.new(1,0)}) grad.Rotation=math.random(0,360) grad.Parent=stroke
+    local e={stroke=stroke,grad=grad,speed=baseSpeed or 140} table.insert(rotatingGradients,e) return e
+end
+local function attachTextGradient(textObj,colorSeq,speed)
+    textObj.TextColor3=Color3.fromRGB(255,255,255) local grad=Instance.new("UIGradient") grad.Color=colorSeq grad.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0),NumberSequenceKeypoint.new(0.22,0.15),NumberSequenceKeypoint.new(0.45,0.88),NumberSequenceKeypoint.new(0.55,0.88),NumberSequenceKeypoint.new(0.78,0.15),NumberSequenceKeypoint.new(1,0)}) grad.Color=colorSeq grad.Offset=Vector2.new(-1,0) grad.Parent=textObj
+    local e={grad=grad,speed=speed or 0.75,phase=math.random()*math.pi*2} table.insert(shimmerGradients,e) return e
+end
+
+local SpammerTHEMES={
+    ON={main=Color3.fromRGB(0,235,165),sec=Color3.fromRGB(0,155,255),bg=Color3.fromRGB(16,48,42),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(0,255,180)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(0,170,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(0,255,180))})},
+    OFF={main=Color3.fromRGB(255,65,95),sec=Color3.fromRGB(145,45,255),bg=Color3.fromRGB(48,18,28),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,65,95)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(150,50,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,65,95))})},
+    TEST_ON={main=Color3.fromRGB(255,195,45),sec=Color3.fromRGB(255,85,170),bg=Color3.fromRGB(52,36,18),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,215,65)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(255,75,175)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,215,65))})},
+    SEARCH={main=Color3.fromRGB(120,185,255),sec=Color3.fromRGB(190,110,255),bg=Color3.fromRGB(22,24,34),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(110,190,255)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(205,115,255)),ColorSequenceKeypoint.new(1,Color3.fromRGB(110,190,255))})},
+    MOUSE={main=Color3.fromRGB(255,165,0),sec=Color3.fromRGB(255,85,170),bg=Color3.fromRGB(52,36,18),seq=ColorSequence.new({ColorSequenceKeypoint.new(0,Color3.fromRGB(255,180,0)),ColorSequenceKeypoint.new(0.5,Color3.fromRGB(255,85,170)),ColorSequenceKeypoint.new(1,Color3.fromRGB(255,180,0))})}
+}
+
+local function speedToDelay(speedVal) return 1.0 - (math.clamp(speedVal, 0, 100) / 100) * (1.0 - 0.01) end
+getgenv().SpammerSpeedDelay = speedToDelay(getgenv().SpammerSpeed)
+
+local function refreshFriendsCache(force)
+    if not getgenv().SpammerExcludeFriends then return end
+    local now = tick()
+    if not force and friendsCacheLoaded and (now - friendsCacheTime) < 30 then return end
+    local ok, pages = pcall(function() return Players:GetFriendsAsync(LocalPlayer.UserId) end)
+    if not ok or not pages then return end
+    local newCache = {}
+    local ok2 = pcall(function()
+        while true do
+            for _, item in ipairs(pages:GetCurrentPage()) do
+                if item.Id then newCache[item.Id] = true end
+                if item.Username then newCache[item.Username:lower()] = true end
+            end
+            if pages.IsFinished then break end
+            pages:AdvanceToNextPageAsync()
+        end
+    end)
+    if ok2 then friendsCache = newCache friendsCacheTime = now friendsCacheLoaded = true end
+end
+local function isPlayerFriend(player)
+    if not getgenv().SpammerExcludeFriends then return false end
+    if not player then return false end
+    refreshFriendsCache(false)
+    if friendsCache[player.UserId] then return true end
+    if player.Name and friendsCache[player.Name:lower()] then return true end
+    if player.DisplayName and friendsCache[player.DisplayName:lower()] then return true end
+    local success, isFriend = pcall(function() return LocalPlayer:IsFriendsWith(player.UserId) end)
+    if success and isFriend then friendsCache[player.UserId] = true return true end
+    return false
+end
+local function isNameFriend(name)
+    if not getgenv().SpammerExcludeFriends then return false end
+    if not name or name == "" then return false end
+    refreshFriendsCache(false)
+    if friendsCache[name:lower()] then return true end
+    local pl = Players:FindFirstChild(name)
+    if pl then return isPlayerFriend(pl) end
+    return false
+end
+local function isExcluded(player)
+    if isPlayerFriend(player) then return true end
+    for _, name in ipairs(getgenv().SpammerExcludeList) do if player.Name:lower() == name:lower() or player.DisplayName:lower() == name:lower() then return true end end return false
+end
+local function isExcludedByName(name)
+    if not name or name == "" then return false end
+    for _, n in ipairs(getgenv().SpammerExcludeList) do if name:lower() == n:lower() then return true end end
+    if getgenv().SpammerExcludeFriends then
+        if isNameFriend(name) then return true end
+        local pl = Players:FindFirstChild(name)
+        if pl and isPlayerFriend(pl) then return true end
+    end
+    return false
+end
+local function isInvisible(player)
+    if not getgenv().SpammerSkipInvis then return false end
+    local char = player.Character if not char then return true end
+    for _, part in ipairs(char:GetDescendants()) do if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 0.9 then return false end end return true
+end
+local function isValidAbilityName(name)
+    if not name or name == "" or name == "UNEQUIP" or name == "Ninguna Equipada" or name == "Detectando..." then return false end
+    local t = name:gsub("%s+", "")
+    if t == "" or t:match("^[%d%.%s]+$") or t:match("^%d+[sS]$") or (#t == 1 and t:match("%d")) or not t:match("%a") then return false end
+    return true
+end
+local MASSIVE_KEYWORDS = {"incendia", "ignis", "inferno", "meteor", "explosion", "nova", "tempest", "storm", "rain", "bomb", "area", "eruption", "volcano", "flame", "fuego"}
+local function isMassiveAbility(abilityName)
+    if not abilityName then return false end local low = abilityName:lower()
+    for _, kw in ipairs(MASSIVE_KEYWORDS) do if low:find(kw, 1, true) then return true end end return false
+end
+local function parseCDText(raw)
+    if not raw or raw == "" then return 0, "" end
+    local clean = raw:gsub("<[^>]+>", ""):gsub("%s+", "")
+    if clean == "" then return 0, "" end
+    if tonumber(clean) then return tonumber(clean), clean end
+    local n2 = clean:match("(%d+%.?%d*)")
+    if n2 then return tonumber(n2), n2 end return 0, clean
+end
+local function isCDReady(rawCD, cdNum)
+    if not getgenv().SpammerRespectCD then return true end
+    if not rawCD or rawCD == "" then return true end
+    local clean = tostring(rawCD):gsub("<[^>]+>", ""):gsub("%s+", ""):lower()
+    if clean == "" then return true end
+    if clean:find("ready") or clean:find("listo") or clean:find("unequip") then return true end
+    if not clean:match("%d") then return true end
+    if cdNum and cdNum > 10 then return true end
+    return (cdNum or 0) < 0.05
+end
+local function getAssetId(url)
+    if not url or url == "" then return "" end
+    local id = url:match("(%d+)$")
+    if id then return id end
+    return url
+end
+local function getGui() return LocalPlayer.PlayerGui:FindFirstChild("Interface") end
+local function safeText(o)
+    local ok, t = pcall(function() return o.Text end)
+    if ok and t then return tostring(t) end
+    return ""
+end
+
+-- ========== V5.1 CACHE DE NODOS - SOLO SE BUSCA UNA VEZ ==========
+local function refreshFastCache()
+    local gui = getGui()
+    if not gui then return end
+    if fastCache.gui ~= gui then fastCache.gui = gui fastCache.wheel = nil fastCache.abilityFrame = nil end
+    if not fastCache.wheel or not fastCache.wheel.Parent then
+        fastCache.wheel = gui:FindFirstChild("Wheel")
+        if fastCache.wheel then
+            fastCache.wheelAbility = fastCache.wheel:FindFirstChild("Ability")
+            fastCache.wheelCooldown = fastCache.wheel:FindFirstChild("Cooldown")
+        end
+    end
+    if not fastCache.abilityFrame or not fastCache.abilityFrame.Parent then
+        fastCache.abilityFrame = gui:FindFirstChild("Ability")
+        if fastCache.abilityFrame then
+            -- Buscar Icon / Border UNA sola vez, no cada tick
+            fastCache.iconNode = nil
+            fastCache.borderNode = nil
+            fastCache.centerCDNode = nil
+            for _, d in ipairs(fastCache.abilityFrame:GetDescendants()) do
+                if d:IsA("ImageLabel") and d.Name == "Icon" and not fastCache.iconNode then fastCache.iconNode = d end
+                if d:IsA("ImageLabel") and d.Name == "Border" and not fastCache.borderNode then fastCache.borderNode = d end
+                if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Name == "Cooldown" and not fastCache.centerCDNode then fastCache.centerCDNode = d end
+            end
+            -- Si Icon no existe, usar ImageLabel principal
+            if not fastCache.iconNode then
+                local mainImg = fastCache.abilityFrame:FindFirstChild("ImageLabel")
+                if mainImg and mainImg:IsA("ImageLabel") then fastCache.iconNode = mainImg end
+            end
+        end
+    end
+    -- Si Icon se destruyo y se recreo, rebuscar solo si Parent es nil
+    if fastCache.iconNode and not fastCache.iconNode.Parent then fastCache.iconNode = nil fastCache.abilityFrame = nil end
+    if fastCache.borderNode and not fastCache.borderNode.Parent then fastCache.borderNode = nil end
+end
+
+local function getFastCenterIconId()
+    local iconId = ""
+    local borderId = ""
+    if fastCache.iconNode and fastCache.iconNode.Parent then
+        local ok, img = pcall(function() return fastCache.iconNode.Image end)
+        if ok and img then iconId = getAssetId(img) end
+    end
+    if fastCache.borderNode and fastCache.borderNode.Parent then
+        local ok, img = pcall(function() return fastCache.borderNode.Image end)
+        if ok and img then borderId = getAssetId(img) end
+    end
+    if iconId == "" or iconId == "134756152464846" then
+        if borderId ~= "" then return borderId, iconId end
+    end
+    return iconId, borderId
+end
+local function isWheelOpenFast()
+    if not fastCache.wheel or not fastCache.wheel.Parent then return false end
+    if fastCache.wheel.Visible == false then return false end
+    if fastCache.wheel.AbsoluteSize.X < 5 then return false end
+    return true
+end
+
+-- ========== V5.1 LECTOR RAPIDO - CORRE APARTE, NO ESPERA AL SPAM ==========
+local function processFastRead()
+    refreshFastCache()
+    local rawName = ""
+    if fastCache.wheelAbility and fastCache.wheelAbility.Parent then rawName = safeText(fastCache.wheelAbility) end
+    local rawCD = ""
+    if fastCache.wheelCooldown and fastCache.wheelCooldown.Parent then rawCD = safeText(fastCache.wheelCooldown) end
+    local centerIconId = getFastCenterIconId()
+    local cdNum, cdTxt = parseCDText(rawCD)
+    if (cdNum == 0 and rawCD == "") and fastCache.centerCDNode and fastCache.centerCDNode.Parent then
+        local ctxt = safeText(fastCache.centerCDNode)
+        if ctxt ~= "" then local n2, t2 = parseCDText(ctxt) cdNum, cdTxt = n2, t2 end
+    end
+    local effectiveCDText = rawCD ~= "" and rawCD or cdTxt
+    local ready = isCDReady(effectiveCDText, cdNum)
+    fastCache.lastRawName = rawName
+    fastCache.lastIconId = centerIconId
+    fastCache.lastCD = effectiveCDText
+    fastCache.ready = ready
+    fastCache.cdTxt = cdTxt
+
+    -- 1. Texto valido = hab real, aprender al instante ID -> nombre
+    if isValidAbilityName(rawName) then
+        if centerIconId ~= "" and not NO_ABILITY_IDS[centerIconId] then
+            iconToName[centerIconId] = rawName
+        end
+        if rawName ~= cachedSelectedName then
+            lastChangeText = "CAMBIO: " .. rawName .. " | IconID=" .. centerIconId .. " | CD='" .. rawCD .. "'"
+        end
+        cachedSelectedName = rawName
+        lastValidAbilityName = rawName
+        cachedSelectedIconId = centerIconId
+        return
+    end
+    -- 2. Texto UNEQUIP / "" -> confiar en IMAGEN
+    if centerIconId ~= "" and iconToName[centerIconId] then
+        local mapped = iconToName[centerIconId]
+        if isValidAbilityName(mapped) then
+            cachedSelectedName = mapped
+            lastValidAbilityName = mapped
+            cachedSelectedIconId = centerIconId
+            return
+        end
+    end
+    if centerIconId ~= "" and NO_ABILITY_IDS[centerIconId] then
+        cachedSelectedName = "UNEQUIP"
+        cachedSelectedIconId = centerIconId
+        return
+    end
+    -- 3. Imagen nueva no aprendida todavia, mantener ultima buena, no borrarla
+    if isValidAbilityName(lastValidAbilityName) then
+        cachedSelectedName = lastValidAbilityName
+        return
+    end
+    cachedSelectedName = "UNEQUIP"
+end
+
+local function startFastReader()
+    if fastReaderStarted then return end
+    fastReaderStarted = true
+    refreshFastCache()
+    -- Evento instantaneo: en cuanto cambia el texto, procesar sin esperar
+    if fastCache.wheelAbility then
+        pcall(function()
+            fastCache.wheelAbility:GetPropertyChangedSignal("Text"):Connect(function()
+                if not getgenv().SpammerClosed then processFastRead() end
+            end)
+        end)
+    end
+    if fastCache.iconNode then
+        pcall(function()
+            fastCache.iconNode:GetPropertyChangedSignal("Image"):Connect(function()
+                if not getgenv().SpammerClosed then processFastRead() end
+            end)
+        end)
+    end
+    if fastCache.borderNode then
+        pcall(function()
+            fastCache.borderNode:GetPropertyChangedSignal("Image"):Connect(function()
+                if not getgenv().SpammerClosed then processFastRead() end
+            end)
+        end)
+    end
+    -- Poll rapido 0.01s como respaldo, por si el evento no dispara en movil
+    getgenv().SpammerFastThread = task.spawn(function()
+        while not getgenv().SpammerClosed do
+            local ok, err = pcall(processFastRead)
+            -- Si los nodos se recrearon (respawn / rejoin), reconectar eventos
+            if fastCache.wheelAbility and not fastCache._eventHooked then
+                fastCache._eventHooked = true
+                pcall(function()
+                    fastCache.wheelAbility:GetPropertyChangedSignal("Text"):Connect(function()
+                        if not getgenv().SpammerClosed then processFastRead() end
+                    end)
+                end)
+            end
+            task.wait(0.01)
+        end
+    end)
+    -- Tambien en cada frame, por si cambias en medio de frame
+    getgenv().SpammerFastConn = RunService.RenderStepped:Connect(function()
+        if getgenv().SpammerClosed then return end
+        pcall(processFastRead)
+    end)
+end
+
+-- getAbilityData ahora solo devuelve lo ya leido rapido, no busca nada pesado
+local function getAbilityData()
+    return cachedSelectedName, cachedSelectedName, fastCache.ready, fastCache.cdTxt or "", lastChangeText
+end
+
+local function getWheelNodes()
+    local gui = getGui()
+    local wheel = gui and gui:FindFirstChild("Wheel")
+    if not wheel then return nil, nil, nil end
+    return wheel, wheel:FindFirstChild("Ability"), wheel:FindFirstChild("Cooldown")
+end
+local function getNPCs()
+    local res = {}
+    if workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters") then for _, obj in ipairs(workspace.Game.Characters:GetChildren()) do table.insert(res, obj) end end
+    if workspace:FindFirstChild("Live") then for _, obj in ipairs(workspace.Live:GetChildren()) do table.insert(res, obj) end end
+    if workspace:FindFirstChild("Mobs") then for _, obj in ipairs(workspace.Mobs:GetChildren()) do table.insert(res, obj) end end
+    if #res == 0 then for _, obj in ipairs(workspace:GetChildren()) do if obj:FindFirstChildOfClass("Humanoid") and obj ~= LocalPlayer.Character then table.insert(res, obj) end end end
+    return res
+end
+local function getCharactersFolder()
+    if workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters") then return workspace.Game.Characters end
+    return nil
+end
+local function resolveCharactersModel(charOrName)
+    local folder = getCharactersFolder()
+    if not folder then return nil end
+    if typeof(charOrName) == "string" then return folder:FindFirstChild(charOrName) end
+    if typeof(charOrName) == "Instance" then
+        if charOrName.Parent == folder then return charOrName end
+        local byName = folder:FindFirstChild(charOrName.Name)
+        if byName then return byName end
+        return charOrName
+    end
+    return nil
+end
+local function isTargetAlive(charModel)
+    if not charModel then return false end
+    if not charModel.Parent then return false end
+    local hum = charModel:FindFirstChildOfClass("Humanoid")
+    if hum and hum.Health <= 0 then return false end
+    if not charModel:FindFirstChild("HumanoidRootPart") then return false end
+    return true
+end
+local function fireAbility(targetCharacter, abilityName, targetCFrame)
+    if not abilityName or abilityName == "Ninguna Equipada" or abilityName == "Detectando..." or abilityName == "UNEQUIP" then return end
+    if not isValidAbilityName(abilityName) then return end
+    local network = ReplicatedStorage:FindFirstChild("Network")
+    if not network or not network:FindFirstChild("AbilityTrigger") then return end
+    local targetModel = resolveCharactersModel(targetCharacter)
+    if not targetModel then return end
+    if isExcludedByName(targetModel.Name) then return end
+    if not isTargetAlive(targetModel) then return end
+    network.AbilityTrigger:FireServer(abilityName, targetModel)
+end
+local function burstFire(charModel, abilityName)
+    if not charModel or not abilityName then return end
+    local firstModel = resolveCharactersModel(charModel)
+    if not firstModel then return end
+    local firstName = firstModel.Name
+    task.spawn(function()
+        fireAbility(firstModel, abilityName, nil)
+        task.wait(0.03)
+        local secondModel = resolveCharactersModel(firstName)
+        if secondModel and isTargetAlive(secondModel) and not isExcludedByName(secondModel.Name) then fireAbility(secondModel, abilityName, nil) end
+    end)
+end
+local function getTargetAtMouseExact()
+    local mouse = LocalPlayer:GetMouse()
+    if not mouse then return nil, nil end
+    local targetPart = mouse.Target
+    if not targetPart then return nil, nil end
+    local charsFolder = getCharactersFolder()
+    if not charsFolder then return nil, nil end
+    local model = targetPart
+    for _ = 1, 10 do if not model then break end if model.Parent == charsFolder then break end model = model.Parent end
+    if not model or model.Parent ~= charsFolder then return nil, nil end
+    if model.Name == LocalPlayer.Name then return nil, nil end
+    if isExcludedByName(model.Name) then return nil, nil end
+    local pl = Players:FindFirstChild(model.Name)
+    if pl and isInvisible(pl) then return nil, nil end
+    if pl then return pl, model end
+    if model:FindFirstChildOfClass("Humanoid") then return {Name = model.Name}, model end
+    return nil, nil
+end
+local function getTargetFromPoint(screenPoint, radius)
+    local camera = workspace.CurrentCamera
+    local nearestTarget, nearestCharacter = nil, nil
+    local shortestDistance = math.huge
+    local charsFolder = getCharactersFolder()
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            if not isExcluded(player) and not isInvisible(player) then
+                local screenPos, onScreen = camera:WorldToViewportPoint(player.Character.HumanoidRootPart.Position)
+                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = player if charsFolder and charsFolder:FindFirstChild(player.Name) then nearestCharacter = charsFolder:FindFirstChild(player.Name) else nearestCharacter = player.Character end end end
+            end
+        end
+    end
+    local npcs = getNPCs()
+    for _, npc in ipairs(npcs) do
+        if npc ~= LocalPlayer.Character and npc:FindFirstChild("HumanoidRootPart") and npc:FindFirstChildOfClass("Humanoid") then
+            if not isExcludedByName(npc.Name) then
+                local screenPos, onScreen = camera:WorldToViewportPoint(npc.HumanoidRootPart.Position)
+                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = {Name = npc.Name} if charsFolder and charsFolder:FindFirstChild(npc.Name) then nearestCharacter = charsFolder:FindFirstChild(npc.Name) else nearestCharacter = npc end end end
+            end
+        end
+    end
+    return nearestTarget, nearestCharacter
+end
+local function getTargetAtCenter() return getTargetFromPoint(Vector2.new(workspace.CurrentCamera.ViewportSize.X / 2, workspace.CurrentCamera.ViewportSize.Y / 2), 150) end
+local function getTargetAtMouse() return getTargetAtMouseExact() end
+local function getCurrentTarget() if getgenv().SpammerTargetMode == "MOUSE" then return getTargetAtMouse() else return getTargetAtCenter() end end
+local function getMassiveCFrame(targetChar)
+    if targetChar and targetChar:FindFirstChild("HumanoidRootPart") then return CFrame.new(targetChar.HumanoidRootPart.Position.X, 1.23913, targetChar.HumanoidRootPart.Position.Z) end
+    local mouse = LocalPlayer:GetMouse() if mouse and mouse.Hit then return CFrame.new(mouse.Hit.Position.X, 1.23913, mouse.Hit.Position.Z) end
+    local myChar = LocalPlayer.Character if myChar and myChar:FindFirstChild("HumanoidRootPart") then return CFrame.new(myChar.HumanoidRootPart.Position.X, 1.23913, myChar.HumanoidRootPart.Position.Z) end return nil
+end
+local function spamLoop()
+    while true do
+        task.wait(getgenv().SpammerSpeedDelay)
+        if getgenv().SpammerClosed then break end
+        refreshFriendsCache(false)
+        local selectedName, equippedName, isReady, cdTxt, changeTxt = getAbilityData()
+        currentSelectedName = selectedName
+        currentEquippedName = equippedName
+        currentAbilityReady = isReady
+        currentCDText = cdTxt or ""
+        if changeTxt and changeTxt ~= "" then getgenv().SpammerLastChange = changeTxt end
+        if getgenv().SpammerEnabled then
+            if selectedName == "Ninguna Equipada" or selectedName == "UNEQUIP" then currentTargetName = "Ninguno"
+            elseif selectedName == equippedName then
+                local target, char = getCurrentTarget()
+                if isMassiveAbility(equippedName) then
+                    if currentAbilityReady or not getgenv().SpammerRespectCD then
+                        local myChar = LocalPlayer.Character
+                        if target and char and myChar and myChar:FindFirstChild("HumanoidRootPart") then
+                            if isExcludedByName(char.Name) then currentTargetName = char.Name .. " (Amigo/Excluido)"
+                            else local charHRP = char:FindFirstChild("HumanoidRootPart") local dist = charHRP and (myChar.HumanoidRootPart.Position - charHRP.Position).Magnitude or 999 if dist <= getgenv().SpammerMassiveRange then currentTargetName = target.Name burstFire(char, equippedName) else currentTargetName = target.Name .. " (Muy Lejos)" end end
+                        else currentTargetName = "Ninguno" end
+                    end
+                else
+                    if target and char then
+                        if isExcludedByName(char.Name) then currentTargetName = char.Name .. " (Amigo/Excluido)"
+                        else currentTargetName = target.Name if currentAbilityReady or not getgenv().SpammerRespectCD then if getgenv().SpammerRangeCheck then local myChar = LocalPlayer.Character if myChar and myChar:FindFirstChild("HumanoidRootPart") and (myChar.HumanoidRootPart.Position - char.HumanoidRootPart.Position).Magnitude <= 50 then burstFire(char, equippedName) end else burstFire(char, equippedName) end end end
+                    else currentTargetName = "Ninguno" end
+                end
+            end
+        else currentTargetName = "Ninguno" end
+    end
+end
+
+-- V13: crosshair del spammer (overlay aparte, NO es la GUI del spammer)
+local function createCenterCrosshair()
+    local dotGui = Instance.new("ScreenGui") dotGui.Name = "BillierxzSpammerCrosshair" dotGui.ResetOnSpawn = false dotGui.IgnoreGuiInset = true dotGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling dotGui.Parent = SpammerGetParent()
+    local container = Instance.new("Frame") container.AnchorPoint = Vector2.new(0.5, 0.5) container.Position = UDim2.new(0.5, 0, 0.5, 0) container.Size = UDim2.new(0, 20, 0, 20) container.BackgroundTransparency = 1 container.Parent = dotGui
+    local dot = Instance.new("Frame") dot.Size = UDim2.new(0, 6, 0, 6) dot.Position = UDim2.new(0.5, -3, 0.5, -3) dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255) dot.BorderSizePixel = 0 dot.Parent = container Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+    local hLine = Instance.new("Frame") hLine.Size = UDim2.new(1, 0, 0, 2) hLine.Position = UDim2.new(0, 0, 0.5, -1) hLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255) hLine.BackgroundTransparency = 0.3 hLine.BorderSizePixel = 0 hLine.Parent = container
+    local vLine = Instance.new("Frame") vLine.Size = UDim2.new(0, 2, 1, 0) vLine.Position = UDim2.new(0.5, -1, 0, 0) vLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255) vLine.BackgroundTransparency = 0.3 vLine.BorderSizePixel = 0 vLine.Parent = container
+    local mouseDot = Instance.new("Frame") mouseDot.Size = UDim2.new(0, 10, 0, 10) mouseDot.AnchorPoint = Vector2.new(0.5, 0.5) mouseDot.Position = UDim2.new(0.5, 0, 0.5, 0) mouseDot.BackgroundColor3 = Color3.fromRGB(255, 165, 0) mouseDot.BorderSizePixel = 0 mouseDot.Visible = false mouseDot.Parent = dotGui Instance.new("UICorner", mouseDot).CornerRadius = UDim.new(1, 0)
+    local mouseRing = Instance.new("UIStroke") mouseRing.Color = Color3.fromRGB(255, 255, 255) mouseRing.Thickness = 1.5 mouseRing.Parent = mouseDot
+    getgenv().SpammerDotConn = RunService.RenderStepped:Connect(function() if getgenv().SpammerClosed then if dotGui then dotGui:Destroy() end return end if getgenv().SpammerShowCrosshair then if getgenv().SpammerTargetMode == "MOUSE" then container.Visible = false mouseDot.Visible = true local mp = UIS:GetMouseLocation() if mp.X ~= 0 or mp.Y ~= 0 then lastMousePos = mp mouseDot.Position = UDim2.new(0, mp.X, 0, mp.Y) end if getgenv().SpammerEnabled and currentTargetName ~= "Ninguno" then mouseDot.BackgroundColor3 = Color3.fromRGB(0, 255, 100) else mouseDot.BackgroundColor3 = Color3.fromRGB(255, 165, 0) end else mouseDot.Visible = false container.Visible = true if getgenv().SpammerEnabled and currentTargetName ~= "Ninguno" then dot.BackgroundColor3 = Color3.fromRGB(0, 255, 100) hLine.BackgroundColor3 = Color3.fromRGB(0, 255, 100) vLine.BackgroundColor3 = Color3.fromRGB(0, 255, 100) else dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255) hLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255) vLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255) end end else container.Visible = false mouseDot.Visible = false end end)
+end
+
+-- V13: loop del spammer (pulse/gradientes de su V5.1). Los labels de Airflow se actualizan solos con Update.
+startFastReader()
+refreshFriendsCache(true)
+getgenv().SpammerRenderConn = RunService.RenderStepped:Connect(function(dt)
+    if getgenv().SpammerClosed then return end
+    if pulseBoost > 0 then pulseBoost = math.max(0, pulseBoost - dt * 950) end
+    for _, item in ipairs(rotatingGradients) do if item.grad and item.grad.Parent then item.grad.Rotation = (item.grad.Rotation + (item.speed + pulseBoost) * dt) % 360 end end
+    local now = tick()
+    for _, item in ipairs(shimmerGradients) do if item.grad and item.grad.Parent then local wave = math.sin(now * item.speed * 2 + item.phase) * 0.45 item.grad.Offset = Vector2.new(wave, 0) end end
+end)
+if not getgenv().SpammerLoopStarted then getgenv().SpammerLoopStarted = true getgenv().SpammerLoopThread = task.spawn(spamLoop) end
+
 function openBewitchedMain()
     local Airflow = Library
     local bgList = loadBgList()
@@ -8179,9 +8760,9 @@ function openBewitchedMain()
     CC:CreateSection("PALETA GRADIENT - 2 COLORES (Gradient Color 1 y 2 de Septus)")
     CC:CreateLabel({ Text = "Elige Color 1 y Color 2, luego APLICAR GRADIENT. El fuego usa esos 2 colores.", Update = function() local a = getgenv().BewitchedGradientA local b = getgenv().BewitchedGradientB return "GRADIENT 1: (" .. a[1] .. "," .. a[2] .. "," .. a[3] .. ") | GRADIENT 2: (" .. b[1] .. "," .. b[2] .. "," .. b[3] .. ")" end, UpdateRate = 1 })
     CC:CreateLabel({ Text = "GRADIENT COLOR 1 - toca un color:" })
-    for _, col in ipairs({{255,45,85,"Rojo"},{45,125,245,"Azul"},{155,100,245,"Morado"},{46,213,115,"Verde"},{255,205,50,"Amarillo"},{0,225,225,"Cyan"},{255,130,200,"Rosado"},{255,255,255,"Blanco"},{0,0,0,"Negro"},{255,122,24,"Naranja"},{125,211,252,"Celeste"},{255,72,150,"Rosa Fuerte"}}) do local _c = col CC:CreateButton({ Name = "GRADIENT 1: " .. _c[4], Desc = "Pone Gradient Color 1 en " .. _c[4], Callback = function() getgenv().BewitchedGradientA = {_c[1], _c[2], _c[3]} pcall(function() BewitchedRefreshGenericDecor() end) end }) end
+    for _, col in ipairs({{255,45,85,"Rojo"},{45,125,245,"Azul"},{155,100,245,"Morado"},{46,213,115,"Verde"},{255,205,50,"Amarillo"},{0,225,225,"Cyan"},{255,130,200,"Rosado"},{255,255,255,"Blanco"},{0,0,0,"Negro"},{255,122,24,"Naranja"},{125,211,252,"Celeste"},{255,72,150,"Rosa Fuerte"}}) do local _c = col CC:CreateButton({ Name = "GRADIENT 1: " .. _c[4], Desc = "Pone Gradient Color 1 en " .. _c[4], Callback = function() getgenv().BewitchedGradientA = {_c[1], _c[2], _c[3]} end }) end
     CC:CreateLabel({ Text = "GRADIENT COLOR 2 - toca un color:" })
-    for _, col in ipairs({{255,45,85,"Rojo"},{45,125,245,"Azul"},{155,100,245,"Morado"},{46,213,115,"Verde"},{255,205,50,"Amarillo"},{0,225,225,"Cyan"},{255,130,200,"Rosado"},{255,255,255,"Blanco"},{0,0,0,"Negro"},{255,122,24,"Naranja"},{125,211,252,"Celeste"},{255,72,150,"Rosa Fuerte"}}) do local _c = col CC:CreateButton({ Name = "GRADIENT 2: " .. _c[4], Desc = "Pone Gradient Color 2 en " .. _c[4], Callback = function() getgenv().BewitchedGradientB = {_c[1], _c[2], _c[3]} pcall(function() BewitchedRefreshGenericDecor() end) end }) end
+    for _, col in ipairs({{255,45,85,"Rojo"},{45,125,245,"Azul"},{155,100,245,"Morado"},{46,213,115,"Verde"},{255,205,50,"Amarillo"},{0,225,225,"Cyan"},{255,130,200,"Rosado"},{255,255,255,"Blanco"},{0,0,0,"Negro"},{255,122,24,"Naranja"},{125,211,252,"Celeste"},{255,72,150,"Rosa Fuerte"}}) do local _c = col CC:CreateButton({ Name = "GRADIENT 2: " .. _c[4], Desc = "Pone Gradient Color 2 en " .. _c[4], Callback = function() getgenv().BewitchedGradientB = {_c[1], _c[2], _c[3]} end }) end
     CC:CreateButton({ Name = "APLICAR GRADIENT A FUEGO", Desc = "El fuego usa Gradient 1 + Gradient 2", Callback = function() local a = getgenv().BewitchedGradientA local b = getgenv().BewitchedGradientB getgenv().IncColorPrideColors = {a, b} getgenv().IncColorPresetMode = "pride" getgenv().IncColorPresetName = "Gradient" getgenv().IncColorEnabled = true if getgenv().IncColorApply then getgenv().IncColorApply() end end })
     CC:CreateSection("PALETA MULTI - MAS DE 1 COLOR (New Theme, para el fuego)")
     CC:CreateLabel({ Text = "Toca colores para agregarlos a la lista, luego APLICAR MULTI. El fuego usa todos esos colores.", Update = function() local list = getgenv().BewitchedMultiPalette local s = "" for i, c in ipairs(list) do s = s .. "(" .. c[1] .. "," .. c[2] .. "," .. c[3] .. ") " end if s == "" then s = "Vacio - toca colores abajo" end return "MULTI: " .. s end, UpdateRate = 1 })
@@ -8249,6 +8830,47 @@ function openBewitchedMain()
     WHEELTAB:CreateSlider({ Name = "OPACIDAD WHEEL", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = 100 - ((getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0) * 100), Callback = function(v) local o = 1 - (v / 100) if getgenv().AIOConfig then getgenv().AIOConfig.wheelOpacity = o end applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end })
     WHEELTAB:CreateLabel({ Text = "made by billierxz" })
         -- Galeria BG dentro de Airflow (se construye al abrir, no en otra GUI)
+
+    -- V13 PESTANA ABILITY SPAMMER: TODO el spammer V5.1, sin su GUI vieja (mezclado en Airflow).
+    -- Logica completa arriba: lector rapido 0.01s + evento instantaneo, cache de nodos, aprendizaje icono->nombre,
+    -- UNEQUIP por Border 99888483766902, fireAbility + burstFire x2, MOUSE/DED0 + CENTRO, massive, rango, CD, invis, amigos, excluidos, crosshair.
+    local spammerTab = Window:CreateTab({ Name = "Ability Spammer", Icon = "zap", Desc = "Spammer V5.1 - Lector ultra rapido" })
+    spammerTab:CreateSection("ABILITY SPAMMER")
+    spammerTab:CreateToggle({ Name = "SPAMMER: ON/OFF", Desc = "Activa / desactiva el spam de la habilidad equipada", Default = getgenv().SpammerEnabled, Callback = function(v) getgenv().SpammerEnabled = v end })
+    spammerTab:CreateToggle({ Name = "RANGO: ON/OFF", Desc = "Solo dispara si el objetivo esta dentro del rango", Default = getgenv().SpammerRangeCheck, Callback = function(v) getgenv().SpammerRangeCheck = v end })
+    spammerTab:CreateToggle({ Name = "CD: ON/OFF", Desc = "Respeta el cooldown de la habilidad (OFF = dispara aunque este en CD)", Default = getgenv().SpammerRespectCD, Callback = function(v) getgenv().SpammerRespectCD = v end })
+    spammerTab:CreateToggle({ Name = "INVIS: ON/OFF", Desc = "Salta objetivos invisibles", Default = getgenv().SpammerSkipInvis, Callback = function(v) getgenv().SpammerSkipInvis = v end })
+    spammerTab:CreateToggle({ Name = "AMIGOS: EXCLUIR", Desc = "No dispara a tus amigos de Roblox", Default = getgenv().SpammerExcludeFriends, Callback = function(v) getgenv().SpammerExcludeFriends = v refreshFriendsCache(true) end })
+    spammerTab:CreateToggle({ Name = "PUNTERO: ON/OFF", Desc = "Muestra el punto / puntero en el centro de la pantalla", Default = getgenv().SpammerShowCrosshair, Callback = function(v) getgenv().SpammerShowCrosshair = v end })
+    spammerTab:CreateSection("OBJETIVO Y VELOCIDAD")
+    spammerTab:CreateDropdown({ Name = "MODO DE OBJETIVO", Desc = "MOUSE / DEDO = apunta con mouse o dedo | CENTRO = centro de pantalla", Options = { "CENTRO", "MOUSE" }, Default = getgenv().SpammerTargetMode or "CENTRO", Callback = function(v) getgenv().SpammerTargetMode = v end })
+    spammerTab:CreateSlider({ Name = "Velocidad", Desc = "Velocidad del spam (0-100)", Min = 0, Max = 100, Default = getgenv().SpammerSpeed or 85, Callback = function(v) getgenv().SpammerSpeed = v getgenv().SpammerSpeedDelay = speedToDelay(v) end })
+    spammerTab:CreateSlider({ Name = "Rango Massive", Desc = "Distancia maxima para habilidades massive", Min = 1, Max = 50, Default = getgenv().SpammerMassiveRange or 12, Callback = function(v) getgenv().SpammerMassiveRange = v end })
+    spammerTab:CreateSection("ESTADO EN VIVO")
+    spammerTab:CreateLabel({ Text = "Habilidad: ...", Update = function() return "Habilidad: " .. currentSelectedName end, UpdateRate = 0.25 })
+    spammerTab:CreateLabel({ Text = "Estado: ...", Update = function()
+        if currentSelectedName == "Ninguna Equipada" or currentSelectedName == "UNEQUIP" then return "Estado: [SIN HABILIDAD - UNEQUIP]"
+        elseif currentSelectedName ~= currentEquippedName then return "Estado: [ESPERANDO...]"
+        elseif not currentAbilityReady then return "Estado: [EN CD" .. (currentCDText ~= "" and " - " .. currentCDText or "") .. "]"
+        else return "Estado: [LISTA]" end
+    end, UpdateRate = 0.25 })
+    spammerTab:CreateLabel({ Text = "Objetivo: Ninguno", Update = function()
+        local modeTxt = getgenv().SpammerTargetMode or "CENTRO"
+        if currentTargetName ~= "Ninguno" then return "Objetivo: [" .. modeTxt .. "] " .. currentTargetName else return "Objetivo: Ninguno" end
+    end, UpdateRate = 0.25 })
+    spammerTab:CreateLabel({ Text = "Ultimo cambio: -", Update = function() local ch = getgenv().SpammerLastChange or "" return "Ultimo cambio: " .. (ch ~= "" and ch or "-") end, UpdateRate = 0.5 })
+    spammerTab:CreateLabel({ Text = "Modo: ...", Update = function() if (getgenv().SpammerTargetMode or "CENTRO") == "MOUSE" then return "Modo: MOUSE / DEDO - Apunta con mouse o dedo" else return "Modo: CENTRO - Usa el centro de pantalla" end end, UpdateRate = 0.5 })
+    spammerTab:CreateSection("EXCLUIDOS")
+    spammerTab:CreateLabel({ Text = "Excluidos: 0", Update = function() return "Excluidos: " .. #getgenv().SpammerExcludeList .. (#getgenv().SpammerExcludeList > 0 and " (" .. table.concat(getgenv().SpammerExcludeList, ", ") .. ")" or "") end, UpdateRate = 0.5 })
+    spammerTab:CreateInput({ Name = "Excluir jugador", Desc = "Escribe el nombre y dale a Agregar", Placeholder = "Nombre del jugador", Callback = function(v) getgenv()._SpammerExcludePending = v end })
+    spammerTab:CreateButton({ Name = "Agregar a excluidos", Desc = "Agrega el nombre escrito arriba a la lista de excluidos", Callback = function()
+        local n = getgenv()._SpammerExcludePending or ""
+        if n ~= "" then table.insert(getgenv().SpammerExcludeList, n) getgenv()._SpammerExcludePending = "" end
+    end })
+    spammerTab:CreateButton({ Name = "Limpiar excluidos", Desc = "Borra toda la lista de excluidos", Callback = function() getgenv().SpammerExcludeList = {} end })
+    spammerTab:CreateButton({ Name = "Refrescar amigos", Desc = "Vuelve a cargar tu lista de amigos para excluirlos", Callback = function() refreshFriendsCache(true) end })
+    pcall(function() createCenterCrosshair() end)
+
     pcall(function() BewitchedBuildBgGalleryInAirflow() end)
     pcall(function() BewitchedBuildWheelGalleryInAirflow() end)
     pcall(function() BewitchedBuildNewThemeEditor() end)
