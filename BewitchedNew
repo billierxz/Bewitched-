@@ -6892,8 +6892,13 @@ function BewitchedApplyTheme(name, transition, _skipAnim)
             return txt
         end
         -- V14: SUAVE y SIN mutar t: solo cuando de verdad es invisible (<0.15). Antes con 0.45 + mutar t, los temas quedaban con texto blanco/gris y "no se veian los cambios".
-        newText = _fixTxt(newText, newSurf, 0.15, 240, 15); newText = _fixTxt(newText, newSurf2, 0.15, 240, 15)
-        newMuted = _fixTxt(newMuted, newSurf, 0.10, 180, 75); newMuted = _fixTxt(newMuted, newSurf2, 0.10, 180, 75)
+        -- V15 FIX: newSurf2 se define DESPUES de este bloque, usarlo aqui daba _lum(nil) y tronaba TODO BewitchedApplyTheme (por eso no aplicaba tema ni decor).
+        -- Ahora se calcula el Surface2 local aqui mismo y todo el fix va en pcall para que un fix de contraste NUNCA pueda tumbar el tema de nuevo.
+        pcall(function()
+            local _surf2 = Color3.new(math.min(1, newSurf.R + 0.04), math.min(1, newSurf.G + 0.04), math.min(1, newSurf.B + 0.04))
+            newText = _fixTxt(newText, newSurf, 0.15, 240, 15); newText = _fixTxt(newText, _surf2, 0.15, 240, 15)
+            newMuted = _fixTxt(newMuted, newSurf, 0.10, 180, 75); newMuted = _fixTxt(newMuted, _surf2, 0.10, 180, 75)
+        end)
     end
     -- Derivados: Surface2 = Surface un poco mas claro, Surface3 = Item, Stroke = Background oscurecido + 20, AccentDark = Background
     -- V10: TRANSICION FIEL AL TXT (Lib.ThemeTransition), no el resumen del V9.
@@ -8750,13 +8755,18 @@ function openBewitchedMain()
     local ESP = Window:CreateTab({ Name = "ESP", Desc = "ESP", Icon = "eye" })
     getgenv().BewitchedEspTabRef = ESP
     ESP:CreateSection("ESP - JUGADORES")
-    ESP:CreateToggle({ Name = "ESP ALL", Desc = "ESP de jugadores", Default = getgenv().ESPEnabled == nil and true or getgenv().ESPEnabled, Callback = function(v) getgenv().ESPEnabled = v getgenv().ESPHideGame = v end }) -- V9: ESP prendido = overhead del juego escondido (2do ESP: solo nombre, otro color)
+    -- V15: reparar estado guardado malo: en el V66 original ESP ALL y ESP ONLY MODE nunca podian estar ON a la vez.
+    -- Si quedaron los dos ON (porque los toggles de Airflow no se excluian), ESP ALL parecia prendido pero solo mostraba la lista (por eso "solo amigos").
+    if getgenv().ESPEnabled and getgenv().ESPOnlyMode then getgenv().ESPOnlyMode = false end
+    if getgenv().ESPOnlyFriends and getgenv().ESPOnlyMode then getgenv().ESPOnlyMode = false end
+    local espAllToggle, espOnlyToggle, espFriendsToggle
+    espAllToggle = ESP:CreateToggle({ Name = "ESP ALL", Desc = "ESP de jugadores", Default = getgenv().ESPEnabled == nil and true or getgenv().ESPEnabled, Callback = function(v) getgenv().ESPEnabled = v getgenv().ESPHideGame = v if v then getgenv().ESPOnlyMode = false getgenv().ESPOnlyFriends = false pcall(function() if espOnlyToggle then espOnlyToggle:Set(false, true) end end) pcall(function() if espFriendsToggle then espFriendsToggle:Set(false, true) end end) end end }) -- V9: ESP prendido = overhead del juego escondido (2do ESP: solo nombre, otro color)
     ESP:CreateToggle({ Name = "SHOW ESP IN CHAR", Desc = "Antes TEST", Default = getgenv().ESPTest or false, Callback = function(v) getgenv().ESPTest = v end })
     ESP:CreateToggle({ Name = "TAGS", Desc = "Ocultar tags del juego", Default = getgenv().ESPHideGame or false, Callback = function(v) getgenv().ESPHideGame = v end })
     ESP:CreateToggle({ Name = "DOT", Desc = "Punto en torso", Default = getgenv().ESPDot == nil and true or getgenv().ESPDot, Callback = function(v) getgenv().ESPDot = v end })
     ESP:CreateSection("ESP ONLY - SOLO ESTOS")
-    ESP:CreateToggle({ Name = "ESP ONLY MODE", Desc = "Solo la lista de abajo", Default = getgenv().ESPOnlyMode or false, Callback = function(v) getgenv().ESPOnlyMode = v end })
-    ESP:CreateToggle({ Name = "ESP ONLY FRIENDS", Desc = "Quita todos los ESP y solo pone ESP a tus amigos en el servidor", Default = getgenv().ESPOnlyFriends or false, Callback = function(v) getgenv().ESPOnlyFriends = v end })
+    espOnlyToggle = ESP:CreateToggle({ Name = "ESP ONLY MODE", Desc = "Solo la lista de abajo", Default = getgenv().ESPOnlyMode or false, Callback = function(v) getgenv().ESPOnlyMode = v if v then getgenv().ESPEnabled = false getgenv().ESPOnlyFriends = false pcall(function() if espAllToggle then espAllToggle:Set(false, true) end end) pcall(function() if espFriendsToggle then espFriendsToggle:Set(false, true) end end) end end })
+    espFriendsToggle = ESP:CreateToggle({ Name = "ESP ONLY FRIENDS", Desc = "Quita todos los ESP y solo pone ESP a tus amigos en el servidor", Default = getgenv().ESPOnlyFriends or false, Callback = function(v) getgenv().ESPOnlyFriends = v if v then getgenv().ESPOnlyMode = false getgenv().ESPEnabled = true getgenv().ESPHideGame = true pcall(function() if espOnlyToggle then espOnlyToggle:Set(false, true) end end) pcall(function() if espAllToggle then espAllToggle:Set(true, true) end end) end end })
     ESP:CreateInput({ Name = "ESP ONLY - buscar jugador", Desc = "Buscador arriba de la lista", Placeholder = "Buscar jugador...", Callback = function(t) getgenv().BewitchedESPOnlyInput = t end })
     ESP:CreateButton({ Name = "ANADIR A ESP ONLY", Desc = "Anade a la lista ESP Only", Callback = function() local n = findPlayerByName(getgenv().BewitchedESPOnlyInput) if n then getgenv().ESPOnlyList = getgenv().ESPOnlyList or {} table.insert(getgenv().ESPOnlyList, {user = n}) end end })
     ESP:CreateButton({ Name = "LIMPIAR ESP ONLY", Desc = "Borra la lista ESP Only", Callback = function() getgenv().ESPOnlyList = {} end })
@@ -8889,15 +8899,6 @@ function openBewitchedMain()
     end })
     spammerTab:CreateButton({ Name = "Limpiar excluidos", Desc = "Borra toda la lista de excluidos", Callback = function() getgenv().SpammerExcludeList = {} end })
     spammerTab:CreateButton({ Name = "Refrescar amigos", Desc = "Vuelve a cargar tu lista de amigos para excluirlos", Callback = function() task.spawn(function() refreshFriendsCache(true) end) end })
-    -- V14 IGNORE FRIENDS: boton que dice IGNORE FRIENDS. Si esta activo, busca quienes son tus amigos y el spam NO les pega a ellos.
-    spammerTab:CreateLabel({ Text = "IGNORE FRIENDS: ...", Update = function()
-        local on = getgenv().SpammerExcludeFriends
-        return "IGNORE FRIENDS: " .. (on and "ON - no le pega a tus amigos (" .. (getgenv().SpammerFriendsCount or 0) .. " amigos cargados)" or "OFF - si les pega")
-    end, UpdateRate = 0.5 })
-    spammerTab:CreateButton({ Name = "IGNORE FRIENDS", Desc = "ON = el spam ignora a tus amigos | OFF = si les pega. Toca para cambiar", Callback = function()
-        getgenv().SpammerExcludeFriends = not getgenv().SpammerExcludeFriends
-        if getgenv().SpammerExcludeFriends then task.spawn(function() refreshFriendsCache(true) end) end
-    end })
     -- V14: arranque diferido del spammer (Opiumware) + crosshair
     task.defer(function() pcall(function() BewitchedStartSpammer() end) end)
     pcall(function() createCenterCrosshair() end)
