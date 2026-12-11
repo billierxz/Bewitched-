@@ -12,7 +12,7 @@ local function BewitchedCleanOldESP()
         local cam = workspace.CurrentCamera if cam then table.insert(parents, cam) end
         table.insert(parents, workspace)
         for _, par in ipairs(parents) do
-            for _, g in ipairs(par:GetChildren()) do
+            for _, g in ipairs(par:GetDescendants()) do -- V9: GetDescendants (antes GetChildren no limpiaba los ESP dentro de carpetas)
                 if g:IsA("BillboardGui") and (g.Name:sub(1,4) == "ESP_" or g.Name:sub(1,9) == "ESP_Grimo" or g.Name:sub(1,8) == "ESP_Info" or g.Name:sub(1,7) == "ESP_Dot") then
                     pcall(function() g:Destroy() end)
                 end
@@ -3371,6 +3371,9 @@ function Library.Window(_, opts)
     else
         self:_showLoader(opts)
     end
+    -- V9: WindowRef = la INSTANCIA real, no la clase. Antes apuntaba a `local Window = {}` (la clase),
+    -- asi que ApplyTheme / WindowCustomization / galerias hacian win.Gui == nil y se salian sin hacer nada.
+    pcall(function() getgenv().BewitchedWindowRef = self end)
     return self
 end
 
@@ -5447,6 +5450,111 @@ getgenv().BewitchedGradientA = getgenv().BewitchedGradientA or {255,45,85}
 getgenv().BewitchedGradientB = getgenv().BewitchedGradientB or {45,125,245}
 getgenv().BewitchedMultiPalette = getgenv().BewitchedMultiPalette or {}
 local function BewitchedFindTheme(name) for _, t in ipairs(getgenv().BewitchedThemeList) do if t.Name == name then return t end end return getgenv().BewitchedThemeList[1] end
+
+-- V9: Decoraciones como en el txt (SetHalloweenDecor / SetWinterDecor / SetGTADecor):
+-- contenedor CanvasGroup ZIndex 4 encima del BG (BG ZIndex 0), con fade GroupTransparency 1 -> 0.
+-- Antes las decoraciones eran los glows de Airflow tapados por el BG y pisados por ApplyTheme.
+function BewitchedApplyDecor(themeName)
+    pcall(function()
+        local win = getgenv().BewitchedWindowRef
+        if not win or not win.Gui then local L = getgenv().BewitchedAirflowLibrary if L and L.Windows and #L.Windows > 0 then win = L.Windows[#L.Windows] end end
+        if not win or not win.Body then return end
+        local body = win.Body
+        local old = body:FindFirstChild("BewitchedDecor")
+        if old then old:Destroy() end
+        local kind = nil
+        if themeName == "Halloween" then kind = "Halloween"
+        elseif themeName == "Winter" then kind = "Winter"
+        elseif themeName == "GTA VI" or themeName == "GTA" then kind = "GTA" end
+        if not kind then return end
+        local TS = game:GetService("TweenService")
+        local cont = Instance.new("CanvasGroup")
+        cont.Name = "BewitchedDecor"
+        cont.Size = UDim2.new(1, 0, 1, 0)
+        cont.BackgroundTransparency = 1
+        cont.GroupTransparency = 1
+        cont.ZIndex = 4
+        cont.ClipsDescendants = true
+        cont.Parent = body
+        local dc = Instance.new("UICorner") dc.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius or 10) dc.Parent = cont
+        if kind == "Halloween" then
+            local glow = Instance.new("Frame") glow.Size = UDim2.new(1, 0, 0.4, 0) glow.Position = UDim2.new(0, 0, 0.6, 0) glow.BackgroundColor3 = Color3.fromRGB(255, 122, 24) glow.BorderSizePixel = 0 glow.Parent = cont
+            local gg = Instance.new("UIGradient") gg.Rotation = 90 gg.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.7)}) gg.Parent = glow
+            for i, x in ipairs({0.2, 0.5, 0.8}) do
+                local dot = Instance.new("Frame") dot.Size = UDim2.new(0, 18, 0, 18) dot.Position = UDim2.new(x, 0, 0.06, 0) dot.BackgroundColor3 = Color3.fromRGB(255, 140, 40) dot.BorderSizePixel = 0 dot.Parent = cont
+                local dc2 = Instance.new("UICorner") dc2.CornerRadius = UDim.new(1, 0) dc2.Parent = dot
+            end
+        elseif kind == "Winter" then
+            local wires = Instance.new("Frame") wires.Size = UDim2.new(1, 0, 0, 2) wires.Position = UDim2.new(0, 0, 0, 4) wires.BackgroundColor3 = Color3.fromRGB(38, 58, 84) wires.BorderSizePixel = 0 wires.Parent = cont
+            local bulbs = {Color3.fromRGB(255, 82, 82), Color3.fromRGB(255, 206, 84), Color3.fromRGB(94, 230, 140), Color3.fromRGB(96, 165, 250)}
+            for i = 1, 8 do
+                local b = Instance.new("Frame") b.Size = UDim2.new(0, 12, 0, 12) b.Position = UDim2.new(i / 9, 0, 0, 10) b.BackgroundColor3 = bulbs[(i - 1) % 4 + 1] b.BorderSizePixel = 0 b.Parent = cont
+                local bc = Instance.new("UICorner") bc.CornerRadius = UDim.new(1, 0) bc.Parent = b
+            end
+            -- Nieve: puntitos blancos que caen (como en el txt, simplificado)
+            task.spawn(function()
+                for i = 1, 14 do
+                    if not cont.Parent then break end
+                    local fl = Instance.new("Frame") fl.Size = UDim2.new(0, 4, 0, 4) fl.Position = UDim2.new(math.random(), 0, 0, -6) fl.BackgroundColor3 = Color3.fromRGB(238, 247, 255) fl.BorderSizePixel = 0 fl.Parent = cont
+                    local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(1, 0) fc.Parent = fl
+                    TS:Create(fl, TweenInfo.new(3 + math.random(), Enum.EasingStyle.Linear), {Position = UDim2.new(math.random(), 0, 1, 10)}):Play()
+                end
+            end)
+        elseif kind == "GTA" then
+            local glow = Instance.new("Frame") glow.Size = UDim2.new(1, 0, 0.46, 0) glow.Position = UDim2.new(0, 0, 0.54, 0) glow.BackgroundColor3 = Color3.new(1, 1, 1) glow.BorderSizePixel = 0 glow.Parent = cont
+            local gg = Instance.new("UIGradient") gg.Rotation = 90 gg.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 62, 150)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 154, 48))}) gg.Transparency = NumberSequence.new({NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.82)}) gg.Parent = glow
+        end
+        TS:Create(cont, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {GroupTransparency = 0}):Play()
+        getgenv().BewitchedDecorKind = kind
+    end)
+end
+
+-- V9: Animacion de click como en el txt (Bind: escala al presionar + sonido). Se pone en Add, Cancel, tabs, swatches y botones de galeria.
+function BewitchedPressAnim(btn)
+    pcall(function()
+        local scale = btn:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+        scale.Scale = 1 scale.Parent = btn
+        local TS = game:GetService("TweenService")
+        btn.MouseButton1Down:Connect(function() TS:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 0.93}):Play() end)
+        btn.MouseButton1Up:Connect(function() TS:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play() end)
+        btn.MouseLeave:Connect(function() TS:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play() end)
+    end)
+end
+
+-- V9: Sincroniza visualmente los toggles individuales de ESP Stuff cuando se le da a ESP STUFF ALL.
+-- Airflow no expone un Set() para sus toggles, asi que se busca cada fila por su titulo y se mueve su switch.
+function BewitchedSyncEspStuffToggles(on)
+    pcall(function()
+        local tab = getgenv().BewitchedEspTabRef
+        if not tab or not tab.List then return end
+        local names = {"GRIMOIRE", "TOTEM", "ANCESTOR", "BONES", "OAK TREE", "RED OAK", "SIGIL", "DAGGER"}
+        local accent = getgenv().BewitchedAirflowLibrary and getgenv().BewitchedAirflowLibrary.Theme and getgenv().BewitchedAirflowLibrary.Theme.Accent or Color3.fromRGB(46, 213, 115)
+        for _, row in ipairs(tab.List:GetDescendants()) do
+            if row:IsA("TextLabel") then
+                for _, nm in ipairs(names) do
+                    if row.Text == nm then
+                        local holder = row.Parent
+                        if holder then
+                            -- Buscar el switch: el Frame con un hijo Frame (knob) dentro del holder
+                            for _, ch in ipairs(holder:GetDescendants()) do
+                                if ch:IsA("Frame") and ch:FindFirstChildOfClass("Frame") then
+                                    local knob = ch:FindFirstChildOfClass("Frame")
+                                    if knob then
+                                        pcall(function()
+                                            game:GetService("TweenService"):Create(ch, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {BackgroundColor3 = on and accent or Color3.fromRGB(34, 34, 48)}):Play()
+                                            game:GetService("TweenService"):Create(knob, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = on and UDim2.new(1, -22, 0, 2) or UDim2.new(0, 2, 0, 2)}):Play()
+                                        end)
+                                    end
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
 function BewitchedApplyTheme(name, transition)
     local t = BewitchedFindTheme(name)
     if not t then return end
@@ -5524,20 +5632,59 @@ function BewitchedApplyTheme(name, transition)
     -- 2) Recorrer TODA la GUI real de Airflow (Window.Gui) y remapear cada color viejo -> nuevo
     pcall(function()
         local win = getgenv().BewitchedWindowRef
+        if not win or not win.Gui then local L = getgenv().BewitchedAirflowLibrary if L and L.Windows and #L.Windows > 0 then win = L.Windows[#L.Windows] getgenv().BewitchedWindowRef = win end end
         local gui = win and win.Gui
         if not gui then return end
-        -- Transicion: Fade = parpadeo, Wave = deslizamiento del contenido
+        -- V9: Transicion como en el txt (Lib.ThemeTransition): capa ThemeFx encima de Body,
+        -- Wave = 2 discos que se expanden desde el mouse, Sweep = 2 bandas que barren.
+        -- El recoloreo pasa a la mitad (mid), luego la capa se desvanece y se destruye.
+        -- Antes era un Fade/Wave con task.wait que no se veia porque win.Content no existe.
         local body = win.Body
-        local content = win.Content
-        if trans == "Fade" and body and body:IsA("CanvasGroup") then
-            game:GetService("TweenService"):Create(body, TweenInfo.new(0.18), {GroupTransparency = 1}):Play()
-            task.wait(0.2)
-        elseif trans == "Wave" and content then
-            local orig = content.Position
-            game:GetService("TweenService"):Create(content, TweenInfo.new(0.18), {Position = UDim2.new(orig.X.Scale, orig.X.Offset - 24, orig.Y.Scale, orig.Y.Offset)}):Play()
-            task.wait(0.2)
-            content.Position = orig
-        end
+        local _recolorDone = false
+        local function _doRecolorNow() end -- se asigna abajo: el recoloreo real esta en este mismo pcall, despues de este bloque
+        -- V9: capa ThemeFx (txt): discos Wave / bandas Sweep, desde el mouse
+        pcall(function()
+            if trans ~= "Off" and trans ~= "None" and body and body.Parent then
+                local TS = game:GetService("TweenService")
+                local UIS = game:GetService("UserInputService")
+                local oldFx = body:FindFirstChild("BewitchedThemeFx")
+                if oldFx then oldFx:Destroy() end
+                local layer = Instance.new("CanvasGroup")
+                layer.Name = "BewitchedThemeFx"
+                layer.Size = UDim2.new(1, 0, 1, 0)
+                layer.BackgroundTransparency = 1
+                layer.ZIndex = 400
+                layer.GroupTransparency = 0
+                layer.Parent = body
+                local corner = Instance.new("UICorner") corner.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius or 10) corner.Parent = layer
+                local mouse = UIS:GetMouseLocation()
+                local origin = Vector2.new(mouse.X - body.AbsolutePosition.X, mouse.Y - body.AbsolutePosition.Y)
+                if origin.X < 0 or origin.Y < 0 or origin.X > body.AbsoluteSize.X or origin.Y > body.AbsoluteSize.Y then origin = body.AbsoluteSize / 2 end
+                local fadeAt, total = 0.55, 1.05
+                if trans == "Sweep" then
+                    fadeAt, total = 0.8, 0.95
+                    local function Band(color, points, z)
+                        local f = Instance.new("Frame") f.Size = UDim2.new(1, 0, 1, 0) f.BackgroundColor3 = color f.BorderSizePixel = 0 f.ZIndex = z f.Parent = layer
+                        local g = Instance.new("UIGradient") g.Rotation = 18 g.Offset = Vector2.new(-1, 0) g.Transparency = NumberSequence.new(points) g.Name = "BewitchedBand" g.Parent = f
+                    end
+                    Band(newAccent, {NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 1), NumberSequenceKeypoint.new(0.47, 0.35), NumberSequenceKeypoint.new(0.5, 1), NumberSequenceKeypoint.new(1, 1)}, 401)
+                    Band(newBg, {NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.28, 1), NumberSequenceKeypoint.new(0.44, 0.08), NumberSequenceKeypoint.new(0.56, 0.08), NumberSequenceKeypoint.new(0.72, 1), NumberSequenceKeypoint.new(1, 1)}, 402)
+                    for _, band in ipairs(layer:GetDescendants()) do if band.Name == "BewitchedBand" then TS:Create(band, TweenInfo.new(0.85, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {Offset = Vector2.new(1, 0)}):Play() end end
+                else
+                    local reach = math.sqrt(math.max(origin.X, body.AbsoluteSize.X - origin.X) ^ 2 + math.max(origin.Y, body.AbsoluteSize.Y - origin.Y) ^ 2) * 2 + 40
+                    local function Disc(color, transparency, z)
+                        local d = Instance.new("Frame") d.AnchorPoint = Vector2.new(0.5, 0.5) d.Position = UDim2.new(0, origin.X, 0, origin.Y) d.Size = UDim2.new(0, 0, 0, 0) d.BackgroundColor3 = color d.BackgroundTransparency = transparency d.BorderSizePixel = 0 d.ZIndex = z d.Parent = layer
+                        local c = Instance.new("UICorner") c.CornerRadius = UDim.new(1, 0) c.Parent = d
+                        return d
+                    end
+                    local lead, bodyDisc = Disc(newAccent, 0.5, 401), Disc(newBg, 0.1, 402)
+                    TS:Create(lead, TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.new(0, reach, 0, reach)}):Play()
+                    task.delay(0.07, function() if bodyDisc.Parent then TS:Create(bodyDisc, TweenInfo.new(0.6, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2.new(0, reach, 0, reach)}):Play() end end)
+                end
+                task.delay(fadeAt, function() if layer.Parent then TS:Create(layer, TweenInfo.new(total - fadeAt, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {GroupTransparency = 1}):Play() end end)
+                task.delay(total, function() if layer.Parent then layer:Destroy() end end)
+            end
+        end)
         -- Body (CanvasGroup) = fondo principal
         if body then
             body.BackgroundColor3 = newBg
@@ -5608,9 +5755,7 @@ function BewitchedApplyTheme(name, transition)
                 end
             end
         end)
-        if trans == "Fade" and body and body:IsA("CanvasGroup") then
-            game:GetService("TweenService"):Create(body, TweenInfo.new(0.25), {GroupTransparency = 0}):Play()
-        end
+        -- V9: el fade lo hace la capa ThemeFx, no el Body (antes lo dejaba en GroupTransparency 1)
         -- Guardar tema
         pcall(function() if writefile then writefile("BewitchedTheme.txt", t.Name .. "||" .. trans) end end)
         -- Guardar colores actuales para el proximo cambio (asi el mapeo del proximo tema parte del tema actual, no del original)
@@ -5618,6 +5763,7 @@ function BewitchedApplyTheme(name, transition)
         -- V8: marcar cual quedo seleccionado + reaplicar Window Customization (el tema no debe resetear esquinas/transparencia)
         pcall(function() BewitchedUpdateThemeSelection() end)
         pcall(function() BewitchedApplyWindowCustomization() end)
+        pcall(function() BewitchedApplyDecor(t.Name) end)
         -- V8: asegurar que las decoraciones queden por encima del BG
         pcall(function()
             local w2 = getgenv().BewitchedWindowRef
@@ -5632,32 +5778,62 @@ function BewitchedApplyTheme(name, transition)
 end
 function BewitchedApplyWindowCustomization()
     pcall(function()
-        local win = getgenv().BewitchedWindowRef if not win or not win.Gui then return end
+        local win = getgenv().BewitchedWindowRef if not win or not win.Gui then local L = getgenv().BewitchedAirflowLibrary if L and L.Windows and #L.Windows > 0 then win = L.Windows[#L.Windows] getgenv().BewitchedWindowRef = win end end if not win or not win.Gui then return end
         local body = win.Body
         local radius = getgenv().BewitchedCornerRadius or 10
         local winT = getgenv().BewitchedWindowTransparency or 0
         local panelT = getgenv().BewitchedPanelTransparency or 0
+        -- V9: REGISTRO como en el txt (BoundCorners / PanelElements), no adivinanza por color.
+        -- La primera vez, registrar: esquina del Body + TODOS los UICorner + paneles (Surface) que ya existen.
+        -- Y conectar DescendantAdded UNA vez, para que las pestañas que se crean despues (THEMES, ESP, etc.) tambien entren al registro.
+        if not getgenv().BewitchedWCConnected then
+            getgenv().BewitchedWCConnected = true
+            getgenv().BewitchedBoundCorners = getgenv().BewitchedBoundCorners or {}
+            getgenv().BewitchedPanelElements = getgenv().BewitchedPanelElements or {}
+            local function register(d)
+                pcall(function()
+                    if d:IsA("UICorner") then
+                        local reg = getgenv().BewitchedBoundCorners
+                        local found = false for _, c in ipairs(reg) do if c == d then found = true break end end
+                        if not found then table.insert(reg, d) end
+                    elseif d:IsA("Frame") and d ~= body then
+                        -- Panel = Frame con color Surface del tema actual (se registra, el color se revisa en cada Apply)
+                        local reg = getgenv().BewitchedPanelElements
+                        local found = false for _, e in ipairs(reg) do if e == d then found = true break end end
+                        if not found then table.insert(reg, d) end
+                    end
+                end)
+            end
+            for _, d in ipairs(win.Gui:GetDescendants()) do register(d) end
+            win.Gui.DescendantAdded:Connect(function(d) register(d) pcall(function() if d:IsA("UICorner") then d.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius or 10) end end) end)
+        end
+        -- Ventana: transparencia real del Body (CanvasGroup) + esquina REAL del Body, sin cap de 12
         if body then
-            -- Ventana: transparencia real del Body (CanvasGroup) + esquina REAL del Body, sin cap de 12
             body.BackgroundTransparency = winT / 100
             local bc = body:FindFirstChildOfClass("UICorner")
             if bc then bc.CornerRadius = UDim.new(0, radius) end
             if win.BodyStroke then win.BodyStroke.Transparency = math.clamp(panelT / 100, 0, 0.9) end
         end
-        -- Paneles y botones: transparencia por CERCANIA (no exacto, porque despues de un tema los colores ya cambiaron)
-        -- y esquinas = radius para que de verdad se note.
+        -- Esquinas: TODAS las registradas (txt: SetCornerRadius -> BoundCorners)
+        for _, c in ipairs(getgenv().BewitchedBoundCorners or {}) do
+            pcall(function() if c.Parent then c.CornerRadius = UDim.new(0, radius) end end)
+        end
+        -- Paneles: transparencia por CERCANIA al Surface actual (no exacto, porque el tema ya los recoloro)
         local th = getgenv().BewitchedAirflowLibrary and getgenv().BewitchedAirflowLibrary.Theme
         local surfColors = {}
         if th then surfColors = {th.Surface, th.Surface2, th.Surface3} end
         local function dist(a, b) return math.sqrt((a.R-b.R)^2 + (a.G-b.G)^2 + (a.B-b.B)^2) end
-        for _, d in ipairs(win.Gui:GetDescendants()) do
+        for _, d in ipairs(getgenv().BewitchedPanelElements or {}) do
             pcall(function()
-                if d:IsA("Frame") and d ~= body then
+                if d.Parent and d:IsA("Frame") and d ~= body then
                     for _, sc in ipairs(surfColors) do if dist(d.BackgroundColor3, sc) < 0.20 then d.BackgroundTransparency = math.clamp(panelT / 100, 0, 0.9) break end end
                 end
-                if d:IsA("UICorner") and d.Parent ~= body then
-                    d.CornerRadius = UDim.new(0, radius)
-                end
+            end)
+        end
+        -- Tambien los que aun no estaban registrados (por si el registro se hizo antes de que existieran)
+        for _, d in ipairs(win.Gui:GetDescendants()) do
+            pcall(function()
+                if d:IsA("UICorner") and d.Parent ~= body then d.CornerRadius = UDim.new(0, radius) end
             end)
         end
     end)
@@ -5707,7 +5883,7 @@ function BewitchedBuildBgGalleryInAirflow()
         local list2 = getgenv().BewitchedBgListRef or {}
         local frame = Instance.new("Frame")
         frame.Name = "BewitchedBgGalleryInAirflow"
-        frame.Size = UDim2.new(1, -8, 0, 260)
+        frame.Size = UDim2.new(1, -8, 0, 320)
         frame.BackgroundColor3 = Color3.fromRGB(25,25,35)
         frame.BorderSizePixel = 0
         frame.Parent = list
@@ -5776,6 +5952,33 @@ function BewitchedBuildBgGalleryInAirflow()
         local hint = Instance.new("TextLabel")
         hint.Size = UDim2.new(1, -16, 0, 28) hint.Position = UDim2.new(0, 8, 0, 148)
         hint.BackgroundTransparency = 1 hint.Text = "X = borrar. Lapiz = editar nombre y link (si cambias link, cambia la foto). Tocar foto = usar como BG."
+        -- V9: AGREGAR BG + OPACIDAD BG DENTRO de la galeria (los controles de abajo se quitaron porque ya estan aqui)
+        local addBgBtn = Instance.new("TextButton")
+        addBgBtn.Size = UDim2.new(0, 130, 0, 24) addBgBtn.Position = UDim2.new(0, 8, 0, 180)
+        addBgBtn.BackgroundColor3 = Color3.fromRGB(46,213,115) addBgBtn.Text = "AGREGAR BG" addBgBtn.Font = Enum.Font.GothamBold addBgBtn.TextSize = 12 addBgBtn.TextColor3 = Color3.fromRGB(255,255,255) addBgBtn.Parent = frame
+        local abC = Instance.new("UICorner") abC.CornerRadius = UDim.new(0, 6) abC.Parent = addBgBtn
+        pcall(function() BewitchedPressAnim(addBgBtn) end)
+        addBgBtn.MouseButton1Click:Connect(function()
+            local nuevo = {name = "BG " .. tostring(#list2 + 1), url = ""}
+            table.insert(list2, nuevo)
+            BewitchedOpenInlineEditor(frame, list2, nuevo, false, function() BewitchedBuildBgGalleryInAirflow() end)
+        end)
+        local opLbl = Instance.new("TextLabel")
+        opLbl.Size = UDim2.new(0, 90, 0, 20) opLbl.Position = UDim2.new(0, 148, 0, 182) opLbl.BackgroundTransparency = 1 opLbl.Text = "OPACIDAD BG" opLbl.Font = Enum.Font.GothamBold opLbl.TextSize = 11 opLbl.TextColor3 = Color3.fromRGB(255,255,255) opLbl.TextXAlignment = Enum.TextXAlignment.Left opLbl.Parent = frame
+        local opBar = Instance.new("Frame") opBar.Size = UDim2.new(0, 140, 0, 10) opBar.Position = UDim2.new(0, 240, 0, 187) opBar.BackgroundColor3 = Color3.fromRGB(45,45,55) opBar.BorderSizePixel = 0 opBar.Parent = frame
+        local opC = Instance.new("UICorner") opC.CornerRadius = UDim.new(1, 0) opC.Parent = opBar
+        local opFill = Instance.new("Frame") opFill.Size = UDim2.new(getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15, 0, 1, 0) opFill.BackgroundColor3 = Color3.fromRGB(46,213,115) opFill.BorderSizePixel = 0 opFill.Parent = opBar
+        local opFC = Instance.new("UICorner") opFC.CornerRadius = UDim.new(1, 0) opFC.Parent = opFill
+        local opKnob = Instance.new("Frame") opKnob.Size = UDim2.new(0, 14, 0, 14) opKnob.Position = UDim2.new(getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15, -7, 0.5, -7) opKnob.BackgroundColor3 = Color3.fromRGB(255,255,255) opKnob.BorderSizePixel = 0 opKnob.Parent = opBar
+        local opKC = Instance.new("UICorner") opKC.CornerRadius = UDim.new(1, 0) opKC.Parent = opKnob
+        local opHit = Instance.new("TextButton") opHit.Size = UDim2.new(1, 0, 1, 0) opHit.BackgroundTransparency = 1 opHit.Text = "" opHit.Parent = opBar
+        local function setOpBg(x)
+            local pr = math.clamp((x - opBar.AbsolutePosition.X) / math.max(1, opBar.AbsoluteSize.X), 0, 1)
+            opFill.Size = UDim2.new(pr, 0, 1, 0) opKnob.Position = UDim2.new(pr, -7, 0.5, -7)
+            if getgenv().AIOConfig then getgenv().AIOConfig.bgOpacity = pr end
+            if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.ImageTransparency = 1 - pr end
+        end
+        opHit.MouseButton1Down:Connect(function(x, y) setOpBg(x) local conn conn = game:GetService("UserInputService").InputChanged:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then setOpBg(inp.Position.X) end end) game:GetService("UserInputService").InputEnded:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then pcall(function() conn:Disconnect() end) end end) end)
         hint.Font = Enum.Font.Gotham hint.TextSize = 10 hint.TextColor3 = Color3.fromRGB(170,170,180) hint.TextWrapped = true hint.TextXAlignment = Enum.TextXAlignment.Left
         hint.Parent = frame
         BewitchedNoDrag(frame)
@@ -5793,7 +5996,7 @@ function BewitchedBuildWheelGalleryInAirflow()
         local list2 = getgenv().BewitchedWheelListRef or {}
         local frame = Instance.new("Frame")
         frame.Name = "BewitchedWheelGalleryInAirflow"
-        frame.Size = UDim2.new(1, -8, 0, 260)
+        frame.Size = UDim2.new(1, -8, 0, 320)
         frame.BackgroundColor3 = Color3.fromRGB(25,25,35)
         frame.BorderSizePixel = 0
         frame.Parent = list
@@ -6005,10 +6208,16 @@ function BewitchedBuildNewThemeEditor()
         local nbc = Instance.new("UICorner") nbc.CornerRadius = UDim.new(0, 8) nbc.Parent = nameBox
         nameBox.FocusLost:Connect(function() getgenv().BewitchedNewThemeDraft.Name = nameBox.Text if nameBox.Text == "" then getgenv().BewitchedNewThemeDraft.Name = "Custom 1" end end)
         -- Basic / Advanced
-        local basicBtn = Instance.new("TextButton") basicBtn.Size = UDim2.new(0.27,0,0,26) basicBtn.Position = UDim2.new(0,8,0,84) basicBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) basicBtn.Text = "" basicBtn.Font = Enum.Font.GothamBold basicBtn.TextSize = 12 basicBtn.TextColor3 = Color3.fromRGB(20,20,20) basicBtn.Parent = frame
+        -- V9: pestañitas Basic / Advanced COMO EN EL TXT: con texto, indicador que se desliza y animacion al cambiar.
+        -- Antes el texto estaba vacio y no se veia cual estaba activa ni habia animacion.
+        local basicBtn = Instance.new("TextButton") basicBtn.Size = UDim2.new(0.27,0,0,26) basicBtn.Position = UDim2.new(0,8,0,84) basicBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) basicBtn.Text = "Basic" basicBtn.Font = Enum.Font.GothamBold basicBtn.TextSize = 12 basicBtn.TextColor3 = Color3.fromRGB(20,20,20) basicBtn.Parent = frame
         local bbc = Instance.new("UICorner") bbc.CornerRadius = UDim.new(0, 8) bbc.Parent = basicBtn
-        local advBtn = Instance.new("TextButton") advBtn.Size = UDim2.new(0.27,0,0,26) advBtn.Position = UDim2.new(0.29,0,0,84) advBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) advBtn.Text = "" advBtn.Font = Enum.Font.GothamBold advBtn.TextSize = 12 advBtn.TextColor3 = Color3.fromRGB(170,170,170) advBtn.Parent = frame
+        local advBtn = Instance.new("TextButton") advBtn.Size = UDim2.new(0.27,0,0,26) advBtn.Position = UDim2.new(0.29,0,0,84) advBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) advBtn.Text = "Advanced" advBtn.Font = Enum.Font.GothamBold advBtn.TextSize = 12 advBtn.TextColor3 = Color3.fromRGB(170,170,170) advBtn.Parent = frame
         local abc = Instance.new("UICorner") abc.CornerRadius = UDim.new(0, 8) abc.Parent = advBtn
+        local tabIndicator = Instance.new("Frame") tabIndicator.Size = UDim2.new(0.27,0,0,3) tabIndicator.Position = UDim2.new(0,8,0,110) tabIndicator.BackgroundColor3 = Color3.fromRGB(46,213,115) tabIndicator.BorderSizePixel = 0 tabIndicator.Parent = frame
+        local tic = Instance.new("UICorner") tic.CornerRadius = UDim.new(1, 0) tic.Parent = tabIndicator
+        pcall(function() BewitchedPressAnim(basicBtn) end)
+        pcall(function() BewitchedPressAnim(advBtn) end)
         -- PREVIEW de la GUI (a la derecha) - se actualiza en vivo
         local previewTitle = Instance.new("TextLabel") previewTitle.Size = UDim2.new(0.4,0,0,16) previewTitle.Position = UDim2.new(0.58,0,0,32) previewTitle.BackgroundTransparency = 1 previewTitle.Text = "" previewTitle.Font = Enum.Font.GothamBold previewTitle.TextSize = 11 previewTitle.TextColor3 = Color3.fromRGB(170,170,170) previewTitle.TextXAlignment = Enum.TextXAlignment.Left previewTitle.Parent = frame
         local previewGui = Instance.new("Frame") previewGui.Name = "NewThemePreviewGui" previewGui.Size = UDim2.new(0.4,0,0,200) previewGui.Position = UDim2.new(0.58,0,0,52) previewGui.BackgroundColor3 = Color3.fromRGB(40,41,41) previewGui.BorderSizePixel = 0 previewGui.Parent = frame
@@ -6063,8 +6272,10 @@ function BewitchedBuildNewThemeEditor()
         local rows = {}
         local function makeRow(key, labelText, y)
             local lbl = Instance.new("TextLabel") lbl.Size = UDim2.new(0, 100, 0, 26) lbl.Position = UDim2.new(0, 8, 0, y) lbl.BackgroundTransparency = 1 lbl.Text = labelText lbl.Font = Enum.Font.GothamBold lbl.TextSize = 12 lbl.TextColor3 = Color3.fromRGB(255,255,255) lbl.TextXAlignment = Enum.TextXAlignment.Left lbl.Parent = frame
-            local swatch = Instance.new("TextButton") swatch.Size = UDim2.new(0, 36, 0, 26) swatch.Position = UDim2.new(0, 150, 0, y) swatch.Text = "" swatch.BackgroundColor3 = Color3.fromRGB(getgenv().BewitchedNewThemeDraft[key][1], getgenv().BewitchedNewThemeDraft[key][2], getgenv().BewitchedNewThemeDraft[key][3]) swatch.Parent = frame
+            local swatch = Instance.new("TextButton") swatch.Size = UDim2.new(0, 36, 0, 26) swatch.Position = UDim2.new(0, 150, 0, y) swatch.Text = "" swatch.BackgroundColor3 = Color3.fromRGB(getgenv().BewitchedNewThemeDraft[key][1], getgenv().BewitchedNewThemeDraft[key][2], getgenv().BewitchedNewThemeDraft[key][3]) swatch.AutoButtonColor = false swatch.Parent = frame
             local swc = Instance.new("UICorner") swc.CornerRadius = UDim.new(0, 8) swc.Parent = swatch
+            local swStroke = Instance.new("UIStroke") swStroke.Color = Color3.new(1, 1, 1) swStroke.Thickness = 1 swStroke.Transparency = 0.8 swStroke.Parent = swatch -- V9: borde blanco como en el txt
+            pcall(function() BewitchedPressAnim(swatch) end)
             local hexBox = Instance.new("TextBox") hexBox.Size = UDim2.new(0, 90, 0, 26) hexBox.Position = UDim2.new(0, 192, 0, y) hexBox.BackgroundColor3 = Color3.fromRGB(35,35,42) hexBox.Text = hexFromRGB(getgenv().BewitchedNewThemeDraft[key]) hexBox.Font = Enum.Font.Gotham hexBox.TextSize = 12 hexBox.TextColor3 = Color3.fromRGB(255,255,255) hexBox.Parent = frame
             local hxc = Instance.new("UICorner") hxc.CornerRadius = UDim.new(0, 8) hxc.Parent = hexBox
             hexBox.FocusLost:Connect(function()
@@ -6078,7 +6289,15 @@ function BewitchedBuildNewThemeEditor()
                 local picker = Instance.new("Frame") picker.Name = "BewitchedColorPicker" picker.Size = UDim2.new(0, 220, 0, 160) picker.Position = UDim2.new(0, 60, 0, 120) picker.BackgroundColor3 = Color3.fromRGB(15,15,20) picker.BorderSizePixel = 0 picker.ZIndex = 10 picker.Parent = frame
                 getgenv().BewitchedCurrentPickerFrame = picker
                 BewitchedNoDrag(picker)
-                task.spawn(function() task.wait(0.15) local conn conn = game:GetService("UserInputService").InputBegan:Connect(function(inp) if not picker.Parent then conn:Disconnect() return end if inp.UserInputType ~= Enum.UserInputType.MouseButton1 and inp.UserInputType ~= Enum.UserInputType.Touch then return end local pos = inp.Position local ap, asz = picker.AbsolutePosition, picker.AbsoluteSize local inside = pos.X >= ap.X and pos.X <= ap.X + asz.X and pos.Y >= ap.Y and pos.Y <= ap.Y + asz.Y if not inside then picker:Destroy() getgenv().BewitchedCurrentPickerFrame = nil conn:Disconnect() end end) end)
+                -- V9: catcher como en el txt: boton invisible que cubre TODO el editor, al picar fuera del picker lo cierra.
+                -- Antes era un InputBegan con delay que a veces no cerraba o cerraba al picar el mismo swatch.
+                local catcher = Instance.new("TextButton")
+                catcher.Name = "BewitchedPickerCatcher"
+                catcher.Size = UDim2.new(1, 0, 1, 0) catcher.BackgroundTransparency = 1 catcher.Text = "" catcher.AutoButtonColor = false catcher.ZIndex = 9 catcher.Parent = frame
+                picker.ZIndex = 10
+                catcher.MouseButton1Click:Connect(function() picker:Destroy() catcher:Destroy() getgenv().BewitchedCurrentPickerFrame = nil end)
+                -- Al cerrar el picker por otro lado, quitar el catcher tambien
+                picker.AncestryChanged:Connect(function() if not picker.Parent then pcall(function() catcher:Destroy() end) end end)
                 local pkc = Instance.new("UICorner") pkc.CornerRadius = UDim.new(0, 10) pkc.Parent = picker
                 local cur = getgenv().BewitchedNewThemeDraft[key]
                 local h, s, v = Color3.fromRGB(cur[1], cur[2], cur[3]):ToHSV()
@@ -6137,13 +6356,26 @@ function BewitchedBuildNewThemeEditor()
         rows.Muted = makeRow("Muted", "Muted", 266)
         local function setMode(mode)
             getgenv().BewitchedNewThemeMode = mode
+            local TS = game:GetService("TweenService")
             basicBtn.BackgroundColor3 = (mode == "Basic") and Color3.fromRGB(240,240,240) or Color3.fromRGB(35,35,42)
             basicBtn.TextColor3 = (mode == "Basic") and Color3.fromRGB(20,20,20) or Color3.fromRGB(170,170,170)
             advBtn.BackgroundColor3 = (mode == "Advanced") and Color3.fromRGB(240,240,240) or Color3.fromRGB(35,35,42)
             advBtn.TextColor3 = (mode == "Advanced") and Color3.fromRGB(20,20,20) or Color3.fromRGB(170,170,170)
+            -- Indicador se desliza debajo de la pestaña activa (como en el txt)
+            TS:Create(tabIndicator, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = (mode == "Basic") and UDim2.new(0, 8, 0, 110) or UDim2.new(0.29, 0, 0, 110)}):Play()
             local showAdv = (mode == "Advanced")
             for _, k in ipairs({"Item", "Muted"}) do
                 rows[k].lbl.Visible = showAdv rows[k].swatch.Visible = showAdv rows[k].hexBox.Visible = showAdv
+                -- Filas entran deslizandose desde la derecha al cambiar de pestaña
+                if showAdv then
+                    local origLbl, origSw, origHex = rows[k].lbl.Position, rows[k].swatch.Position, rows[k].hexBox.Position
+                    rows[k].lbl.Position = UDim2.new(origLbl.X.Scale, origLbl.X.Offset + 16, origLbl.Y.Scale, origLbl.Y.Offset)
+                    rows[k].swatch.Position = UDim2.new(origSw.X.Scale, origSw.X.Offset + 16, origSw.Y.Scale, origSw.Y.Offset)
+                    rows[k].hexBox.Position = UDim2.new(origHex.X.Scale, origHex.X.Offset + 16, origHex.Y.Scale, origHex.Y.Offset)
+                    TS:Create(rows[k].lbl, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = origLbl}):Play()
+                    TS:Create(rows[k].swatch, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = origSw}):Play()
+                    TS:Create(rows[k].hexBox, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = origHex}):Play()
+                end
             end
         end
         basicBtn.MouseButton1Click:Connect(function() setMode("Basic") end)
@@ -6171,6 +6403,8 @@ function BewitchedBuildNewThemeEditor()
                 frame:Destroy()
             end)
         end
+        pcall(function() BewitchedPressAnim(cancelBtn) end)
+        pcall(function() BewitchedPressAnim(addBtn) end)
         cancelBtn.MouseButton1Click:Connect(function() closeEditorAnimated() end)
         addBtn.MouseButton1Click:Connect(function()
             local d = getgenv().BewitchedNewThemeDraft
@@ -6182,6 +6416,8 @@ function BewitchedBuildNewThemeEditor()
             if exTab2 then exTab2:CreateButton({ Name = "TEMA: " .. nm, Desc = "Tema custom: " .. nm, Callback = function() BewitchedApplyTheme(nm) end }) end
             BewitchedApplyTheme(nm)
             pcall(function() if writefile then writefile("BewitchedCustomThemes.txt", nm .. "\\n") end end)
+            -- V9: Add cierra el editor con la animacion (antes se quedaba abierto)
+            closeEditorAnimated()
         end)
         refreshPreview()
         BewitchedNoDrag(frame)
@@ -6276,7 +6512,17 @@ function BewitchedBuildNewPresetEditor()
         local cbc = Instance.new("UICorner") cbc.CornerRadius = UDim.new(1, 0) cbc.Parent = cancelBtn
         local addBtn = Instance.new("TextButton") addBtn.Size = UDim2.new(0.27,0,0,28) addBtn.Position = UDim2.new(0.29,0,0,252) addBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) addBtn.Text = "Add" addBtn.Font = Enum.Font.GothamBold addBtn.TextSize = 12 addBtn.TextColor3 = Color3.fromRGB(20,20,20) addBtn.Parent = frame
         local abc2 = Instance.new("UICorner") abc2.CornerRadius = UDim.new(1, 0) abc2.Parent = addBtn
-        cancelBtn.MouseButton1Click:Connect(function() frame:Destroy() end)
+        pcall(function() BewitchedPressAnim(cancelBtn) end)
+        pcall(function() BewitchedPressAnim(addBtn) end)
+        local function closePresetAnimated()
+            pcall(function()
+                local TS = game:GetService("TweenService")
+                TS:Create(frame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(1, -8, 0, 0)}):Play()
+                task.wait(0.28)
+                frame:Destroy()
+            end)
+        end
+        cancelBtn.MouseButton1Click:Connect(function() closePresetAnimated() end)
         addBtn.MouseButton1Click:Connect(function()
             local d = getgenv().BewitchedNewPresetDraft
             local nm = d.Name if nm == "" then nm = "Mi Preset 1" end
@@ -6292,7 +6538,7 @@ function BewitchedBuildNewPresetEditor()
             local ccTab2 = getgenv().BewitchedCcTabRef
             if ccTab2 then ccTab2:CreateButton({ Name = "PRESET: " .. nm, Desc = "Aplica tu preset " .. nm, Callback = function() applyIncendiaPreset(newPreset) end }) end
             applyIncendiaPreset(newPreset)
-            frame:Destroy()
+            closePresetAnimated()
         end)
         refreshPresetPreview()
     end)
@@ -6471,6 +6717,7 @@ function openBewitchedMain()
     getgenv().BewitchedBgList = bgList
     getgenv().BewitchedWheelList = wheelList
     local Window = Airflow:CreateWindow({ Name = "Bewitched", LoadingSubtitle = "by billierxz", ToggleUIKeybind = "RightControl", ConfigurationSaving = { Enabled = true, FolderName = "BewitchedByBillierxz", FileName = "default" }, Home = { Name = "Home", Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" }, Pages = { { Name = "Info", Icon = "info", Content = "Bewitched By Billierxz" } } } })
+    getgenv().BewitchedWindowRef = Window -- V9: instancia real
     local Main = Window:CreateTab({ Name = "MAIN", Desc = "Stomp + Skill", Icon = "sparkles" })
     Main:CreateSection("STOMP")
     Main:CreateToggle({ Name = "STOMP ALL", Desc = "Todos menos team (Safe)", Default = getgenv().AIOConfig and getgenv().AIOConfig.stompAll or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.stompAll = v if v then getgenv().AIOConfig.stompOnly = false end end end })
@@ -6487,8 +6734,9 @@ function openBewitchedMain()
     Main:CreateSection("SONIDO - SUENA AL DAR CLICK EN UN BOTON DE AIRFLOW")
     Main:CreateToggle({ Name = "SONIDO CLICK", Desc = "Suena cuando le das click a un boton de esta GUI", Default = getgenv().AIOConfig and getgenv().AIOConfig.clickSound or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.clickSound = v end end })
     local ESP = Window:CreateTab({ Name = "ESP", Desc = "ESP", Icon = "eye" })
+    getgenv().BewitchedEspTabRef = ESP
     ESP:CreateSection("ESP - JUGADORES")
-    ESP:CreateToggle({ Name = "ESP ALL", Desc = "ESP de jugadores", Default = getgenv().ESPEnabled == nil and true or getgenv().ESPEnabled, Callback = function(v) getgenv().ESPEnabled = v end })
+    ESP:CreateToggle({ Name = "ESP ALL", Desc = "ESP de jugadores", Default = getgenv().ESPEnabled == nil and true or getgenv().ESPEnabled, Callback = function(v) getgenv().ESPEnabled = v getgenv().ESPHideGame = v end }) -- V9: ESP prendido = overhead del juego escondido (2do ESP: solo nombre, otro color)
     ESP:CreateToggle({ Name = "SHOW ESP IN CHAR", Desc = "Antes TEST", Default = getgenv().ESPTest or false, Callback = function(v) getgenv().ESPTest = v end })
     ESP:CreateToggle({ Name = "TAGS", Desc = "Ocultar tags del juego", Default = getgenv().ESPHideGame or false, Callback = function(v) getgenv().ESPHideGame = v end })
     ESP:CreateToggle({ Name = "DOT", Desc = "Punto en torso", Default = getgenv().ESPDot == nil and true or getgenv().ESPDot, Callback = function(v) getgenv().ESPDot = v end })
@@ -6499,7 +6747,10 @@ function openBewitchedMain()
     ESP:CreateButton({ Name = "ANADIR A ESP ONLY", Desc = "Anade a la lista ESP Only", Callback = function() local n = findPlayerByName(getgenv().BewitchedESPOnlyInput) if n then getgenv().ESPOnlyList = getgenv().ESPOnlyList or {} table.insert(getgenv().ESPOnlyList, {user = n}) end end })
     ESP:CreateButton({ Name = "LIMPIAR ESP ONLY", Desc = "Borra la lista ESP Only", Callback = function() getgenv().ESPOnlyList = {} end })
     ESP:CreateSection("ESP STUFF")
-    ESP:CreateToggle({ Name = "ESP STUFF ALL", Desc = "Activa TODOS los de ESP Stuff y se ven como activados", Default = getgenv().ESPStuffAll or false, Callback = function(v) getgenv().ESPStuffAll = v if getgenv().AIOConfig and getgenv().AIOConfig.esp then for k,_ in pairs(getgenv().AIOConfig.esp) do getgenv().AIOConfig.esp[k] = v end end getgenv().ESPStuffGrimoire = v end })
+    ESP:CreateToggle({ Name = "ESP STUFF ALL", Desc = "Activa TODOS los de ESP Stuff y se ven como activados", Default = getgenv().ESPStuffAll or false, Callback = function(v) getgenv().ESPStuffAll = v if getgenv().AIOConfig and getgenv().AIOConfig.esp then for k,_ in pairs(getgenv().AIOConfig.esp) do getgenv().AIOConfig.esp[k] = v end end getgenv().ESPStuffGrimoire = v
+        -- V9: los botones individuales TAMBIEN se activan visualmente (antes solo cambiaba el global, los toggles se quedaban apagados)
+        pcall(function() BewitchedSyncEspStuffToggles(v) end)
+    end })
     ESP:CreateToggle({ Name = "GRIMOIRE", Desc = "Se ve desde muy lejos, sigue en mano / backpack", Default = getgenv().ESPStuffGrimoire or false, Callback = function(v) getgenv().ESPStuffGrimoire = v end })
     ESP:CreateToggle({ Name = "TOTEM", Desc = "TOTEM", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Totem = v end end })
     ESP:CreateToggle({ Name = "ANCESTOR", Desc = "ANCESTOR", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Ancestor = v end end })
@@ -6545,7 +6796,7 @@ function openBewitchedMain()
     EX:CreateSection("TEMAS")
     for _, t in ipairs(getgenv().BewitchedThemeList) do local _t = t EX:CreateButton({ Name = "TEMA: " .. _t.Name, Desc = "Aplica el tema " .. _t.Name .. " a Airflow y al minimizar", Callback = function() BewitchedApplyTheme(_t.Name) end }) end
     EX:CreateSection("TRANSITION")
-    EX:CreateDropdown({ Name = "THEME TRANSITION", Desc = "", Options = {"Wave", "Fade", "None"}, Default = getgenv().BewitchedThemeTransition or "Wave", Callback = function(v) getgenv().BewitchedThemeTransition = v end })
+    EX:CreateDropdown({ Name = "THEME TRANSITION", Desc = "", Options = {"Wave", "Sweep", "Off"}, Default = getgenv().BewitchedThemeTransition or "Wave", Callback = function(v) getgenv().BewitchedThemeTransition = v end })
     EX:CreateSection("WINDOW")
     EX:CreateSlider({ Name = "CORNER RADIUS", Desc = "", Min = 0, Max = 28, Default = getgenv().BewitchedCornerRadius or 10, Callback = function(v) getgenv().BewitchedCornerRadius = math.floor(v) BewitchedApplyWindowCustomization() end })
     EX:CreateSlider({ Name = "WINDOW TRANSPARENCY", Desc = "", Min = 0, Max = 80, Default = getgenv().BewitchedWindowTransparency or 0, Callback = function(v) getgenv().BewitchedWindowTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
@@ -6554,24 +6805,18 @@ function openBewitchedMain()
     EX:CreateToggle({ Name = "TIME OF DAY", Desc = "", Default = getgenv().BewitchedTimeOfDayEnabled or false, Callback = function(v) getgenv().BewitchedTimeOfDayEnabled = v if v then BewitchedStartTimeOfDayLoop() else pcall(function() if writefile then writefile("BewitchedTimeOfDay.txt", "off") end end) end end })
     EX:CreateButton({ Name = "TIME OF DAY - APLICAR", Desc = "", Callback = function() BewitchedApplyTimeOfDayNow() end })
     EX:CreateSection("BG - GALERIA")
-    EX:CreateSection("BG")
-    EX:CreateDropdown({ Name = "SELECCIONAR BG", Desc = "Elige un BG guardado y se aplica", Options = bgNames(bgList), Default = bgList[1] and bgList[1].name or "Default", Callback = function(v) getgenv().BewitchedBgSelected = v applyBgByName(bgList, v) end })
-    for _, b in ipairs(bgList) do local _b = b EX:CreateButton({ Name = "USAR BG: " .. _b.name, Desc = "Aplica este BG", Callback = function() getgenv().BewitchedBgSelected = _b.name applyBgByName(bgList, _b.name) end }) end
-    EX:CreateInput({ Name = "BG - link nuevo", Desc = "Link postimg https://i.postimg.cc/... o solo ID numerico", Placeholder = "Link BG...", Callback = function(t) getgenv().BewitchedBGInput = t end })
-    EX:CreateInput({ Name = "BG - nombre para guardar", Desc = "Nombre con el que lo vas a guardar, ej: Mi Foto 1", Placeholder = "Nombre BG...", Callback = function(t) getgenv().BewitchedBgNameInput = t end })
-    EX:CreateButton({ Name = "AGREGAR BG", Desc = "Descarga, guarda con ese nombre y lo aplica", Callback = function() local l = getgenv().BewitchedBGInput if not l or l == "" then return end local nm = getgenv().BewitchedBgNameInput if not nm or nm == "" then nm = "BG " .. tostring(#bgList + 1) end local entry = {name = nm, url = l} table.insert(bgList, entry) saveBgList(bgList) getgenv().BewitchedBgSelected = nm applyBgByName(bgList, nm) local _e = entry EX:CreateButton({ Name = "USAR BG: " .. _e.name, Desc = "Aplica este BG", Callback = function() getgenv().BewitchedBgSelected = _e.name applyBgByName(bgList, _e.name) end }) end })
-    EX:CreateInput({ Name = "BG - nuevo nombre", Desc = "Escribe el nuevo nombre para el BG seleccionado", Placeholder = "Nuevo nombre...", Callback = function(t) getgenv().BewitchedBgRenameInput = t end })
-    EX:CreateButton({ Name = "RENOMBRAR BG SELECCIONADO", Desc = "Renombra el BG que elegiste en SELECCIONAR BG", Callback = function() local sel = getgenv().BewitchedBgSelected local nn = getgenv().BewitchedBgRenameInput if not nn or nn == "" then return end local b = findBg(bgList, sel) if b then b.name = nn getgenv().BewitchedBgSelected = nn saveBgList(bgList) end end })
-    EX:CreateButton({ Name = "ELIMINAR BG SELECCIONADO", Desc = "Borra el BG que elegiste (no borra Default)", Callback = function() local sel = getgenv().BewitchedBgSelected if sel == "Default" then return end for i, b in ipairs(bgList) do if b.name == sel then table.remove(bgList, i) break end end saveBgList(bgList) getgenv().BewitchedBgSelected = bgList[1] and bgList[1].name or "Default" applyBgByName(bgList, getgenv().BewitchedBgSelected) end })
-    EX:CreateSlider({ Name = "OPACIDAD BG", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) * 100, Callback = function(v) local o = v / 100 if getgenv().AIOConfig then getgenv().AIOConfig.bgOpacity = o end if getgenv().BewitchedAirflowBg then getgenv().BewitchedAirflowBg.ImageTransparency = 1 - o end end })
-    EX:CreateSection("TRACKERS")
-    EX:CreateToggle({ Name = "REGENT NOTIFY", Desc = "Notifica cuando cambia regente", Default = getgenv().AIOConfig and getgenv().AIOConfig.regentNotify or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.regentNotify = v end end })
-    EX:CreateToggle({ Name = "TREE STATUS", Desc = "Muestra cooldown White Tree", Default = getgenv().AIOConfig and getgenv().AIOConfig.treeStatus or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.treeStatus = v end end })
     EX:CreateLabel({ Text = "made by billierxz" })
     EX:CreateSection("SISTEMA")
     EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
     EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda config de Airflow", Callback = function() Window:SaveConfig("default") end })
     EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra esta GUI", Callback = function() Window:Destroy() end })
+    -- V9: TRACKERS en su propia pestana (antes estaban en THEMES/BG)
+    local TRACKERS = Window:CreateTab({ Name = "TRACKERS", Desc = "Regent + Tree", Icon = "bell" })
+    getgenv().BewitchedTrackersTabRef = TRACKERS
+    TRACKERS:CreateSection("REGENT")
+    TRACKERS:CreateToggle({ Name = "REGENT NOTIFY", Desc = "Notifica cuando cambia regente", Default = getgenv().AIOConfig and getgenv().AIOConfig.regentNotify or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.regentNotify = v end end })
+    TRACKERS:CreateSection("TREE")
+    TRACKERS:CreateToggle({ Name = "TREE STATUS", Desc = "Muestra cooldown White Tree", Default = getgenv().AIOConfig and getgenv().AIOConfig.treeStatus or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.treeStatus = v end end })
     -- V8: WHEEL en su propia pestana nueva (todo lo de Wheel + su galeria)
     local WHEELTAB = Window:CreateTab({ Name = "WHEEL", Desc = "Wheel", Icon = "circle" })
     getgenv().BewitchedWheelTabRef = WHEELTAB
@@ -9421,7 +9666,15 @@ local function setupPlayerESP(plr)
     return data
 end
 for _, plr in ipairs(Players:GetPlayers()) do setupPlayerESP(plr) end
-getgenv().ESPAddConn=Players.PlayerAdded:Connect(setupPlayerESP) getgenv().ESPRemConn=Players.PlayerRemoving:Connect(function(plr) destroyPlayerESP(plr) for k,pair in pairs(immortalPairs) do if pair.a == plr.Name or pair.b == plr.Name then immortalPairs[k] = nil end end end)
+-- V9: desconectar conexiones viejas de V66 antes de crear las nuevas (si no, al re-ejecutar quedan 2 loops y 2 ESP por jugador)
+    pcall(function() if getgenv().ESPAddConn then getgenv().ESPAddConn:Disconnect() end end)
+    pcall(function() if getgenv().ESPRemConn then getgenv().ESPRemConn:Disconnect() end end)
+    pcall(function() if getgenv().ESPRenderConn then getgenv().ESPRenderConn:Disconnect() end end)
+    pcall(function() if getgenv().ESPInputConn then getgenv().ESPInputConn:Disconnect() end end)
+    pcall(function() if getgenv().ESPEffectsConn then getgenv().ESPEffectsConn:Disconnect() end end)
+    pcall(function() if getgenv().ESPWatch then task.cancel(getgenv().ESPWatch) end end)
+    pcall(function() if getgenv().ESPMetaThread then task.cancel(getgenv().ESPMetaThread) end end)
+    getgenv().ESPAddConn=Players.PlayerAdded:Connect(setupPlayerESP) getgenv().ESPRemConn=Players.PlayerRemoving:Connect(function(plr) destroyPlayerESP(plr) for k,pair in pairs(immortalPairs) do if pair.a == plr.Name or pair.b == plr.Name then immortalPairs[k] = nil end end end)
 
 -- ============ GUI CON PESTAÑAS ============
 local statusLbl1,statusLbl2 local mainFrame,mainOrbit,accentDot,statusBox,statusOrbit,titleGradEntry
@@ -9590,7 +9843,7 @@ local function createGui()
 end
 createGui()
 getgenv().ESPMetaThread=task.spawn(function()
-    while true do task.wait(0.12) if getgenv().ESPClosed then break end if getgenv().ESPHideGame then pcall(setGameOverheadHidden,true) end
+    while true do task.wait(0.12) if getgenv().ESPClosed then break end if getgenv().ESPHideGame or getgenv().ESPEnabled then pcall(setGameOverheadHidden,true) end -- V9: ESP prendido = overhead del juego escondido (sin esto se ven 2 ESP)
         for plr, data in pairs(espObjects) do
         if getgenv().ESPOnlyFriends and not isFriendPlr(plr) then if data.infoGui then data.infoGui.Enabled = false end if data.dotGui then data.dotGui.Enabled = false end continue end
             if getgenv().ESPClosed then break end if not isPlayerTargeted(plr) then continue end
