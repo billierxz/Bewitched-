@@ -1,10 +1,10 @@
--- V3.6 ABILITY SPAMMER - by billierxz
--- BASE: V3.5 que SI funciona. GUI IGUAL, LECTURA IGUAL, FIRE IGUAL.
--- FIX 1 AMIGOS: cache con GetFriendsAsync + IsFriendsWith, se checa en target + spam normal + masivas. Si AMIGOS: EXCLUIDOS, ignora amigos aunque les apuntes.
--- FIX 2 MOUSE/DEDO: ya no usa radio 150 ni lastMousePos. Solo dispara si Mouse.Target es de verdad ese personaje. Si no apuntas a nadie, NO dispara.
--- FIX 3 UNEQUIP: si Wheel.Ability.Text == "UNEQUIP", muestra Habilidad: UNEQUIP y no spamea.
+-- V3.7 ABILITY SPAMMER - by billierxz
+-- BASE: V3.6. GUI IGUAL, AMIGOS IGUAL, MOUSE IGUAL, FIRE IGUAL.
+-- FIX UNEQUIP: Wheel.Ability.Text es lo que TOCAS en la Wheel, no lo que tienes equipado.
+-- Antes: al salirte de la Wheel, Ability.Text = UNEQUIP y lo tomaba como que no tenias hab.
+-- Ahora: si la Wheel esta CERRADA, ignora UNEQUIP y se queda con la ultima hab buena. Solo muestra UNEQUIP si la Wheel esta ABIERTA y de verdad tocas UNEQUIP.
 
-getgenv().SpammerVersion = "V3.6"
+getgenv().SpammerVersion = "V3.7"
 getgenv().SpammerPos = getgenv().SpammerPos or UDim2.new(0.4,0,0.15,0)
 getgenv().SpammerEnabled = getgenv().SpammerEnabled == nil and false or getgenv().SpammerEnabled
 getgenv().SpammerRangeCheck = getgenv().SpammerRangeCheck == nil and true or getgenv().SpammerRangeCheck
@@ -22,6 +22,7 @@ getgenv().SpammerTargetMode = getgenv().SpammerTargetMode or "CENTRO"
 getgenv().SpammerMassiveRange = 12
 
 local cachedSelectedName = "Ninguna Equipada"
+local lastValidAbilityName = "Ninguna Equipada"
 local cachedSelectedIcon = ""
 local cachedSelectedIconId = ""
 local lastCenterIconId = ""
@@ -32,7 +33,6 @@ local currentAbilityReady = false
 local currentTargetName = "Ninguno"
 local currentCDText = ""
 local lastMousePos = Vector2.new(0,0)
--- FIX AMIGOS: cache para no llamar IsFriendsWith cada frame
 local friendsCache = {}
 local friendsCacheTime = 0
 local friendsCacheLoaded = false
@@ -74,11 +74,6 @@ local THEMES={
 local function speedToDelay(speedVal) return 1.0 - (math.clamp(speedVal, 0, 100) / 100) * (1.0 - 0.01) end
 getgenv().SpammerSpeedDelay = speedToDelay(getgenv().SpammerSpeed)
 
--- =========================================================================
--- FIX 1 AMIGOS - CACHE REAL DE TUS AMIGOS
--- Se carga con GetFriendsAsync (lista real de Roblox) y se refresca cada 30s
--- + respaldo con IsFriendsWith por si un amigo entro apenas y no esta en cache
--- =========================================================================
 local function refreshFriendsCache(force)
     if not getgenv().SpammerExcludeFriends then return end
     local now = tick()
@@ -106,11 +101,9 @@ local function isPlayerFriend(player)
     if not getgenv().SpammerExcludeFriends then return false end
     if not player then return false end
     refreshFriendsCache(false)
-    -- 1) cache por UserId (lo mas rapido y seguro)
     if friendsCache[player.UserId] then return true end
     if player.Name and friendsCache[player.Name:lower()] then return true end
     if player.DisplayName and friendsCache[player.DisplayName:lower()] then return true end
-    -- 2) respaldo directo por si apenas se hizo amigo y no alcanzo a entrar al cache
     local success, isFriend = pcall(function() return LocalPlayer:IsFriendsWith(player.UserId) end)
     if success and isFriend then friendsCache[player.UserId] = true return true end
     return false
@@ -128,12 +121,9 @@ local function isExcluded(player)
     if isPlayerFriend(player) then return true end
     for _, name in ipairs(getgenv().SpammerExcludeList) do if player.Name:lower() == name:lower() or player.DisplayName:lower() == name:lower() then return true end end return false
 end
--- FIX 1: checar por nombre del modelo de Characters, porque ahi ya no tienes el Player
 local function isExcludedByName(name)
     if not name or name == "" then return false end
-    -- Lista manual
     for _, n in ipairs(getgenv().SpammerExcludeList) do if name:lower() == n:lower() then return true end end
-    -- Amigos
     if getgenv().SpammerExcludeFriends then
         if isNameFriend(name) then return true end
         local pl = Players:FindFirstChild(name)
@@ -178,11 +168,6 @@ local function safeText(o)
     return ""
 end
 
--- =========================================================================
--- LECTURA - DIRECTA POR TEXTO
--- Interface.Wheel.Ability.Text = nombre / UNEQUIP
--- Interface.Wheel.Cooldown.Text = CD
--- =========================================================================
 local function getWheelNodes()
     local gui = getGui()
     local wheel = gui and gui:FindFirstChild("Wheel")
@@ -190,6 +175,14 @@ local function getWheelNodes()
     local abilityNode = wheel:FindFirstChild("Ability")
     local cooldownNode = wheel:FindFirstChild("Cooldown")
     return wheel, abilityNode, cooldownNode
+end
+local function isWheelOpen()
+    local gui = getGui()
+    local wheel = gui and gui:FindFirstChild("Wheel")
+    if not wheel then return false end
+    if wheel.Visible == false then return false end
+    if wheel.AbsoluteSize.X < 5 then return false end
+    return true
 end
 
 local function getWheelSlot(i)
@@ -232,18 +225,49 @@ local function getAbilityData()
     local rawCD = ""
     if abilityNode then rawName = safeText(abilityNode) end
     if cooldownNode then rawCD = safeText(cooldownNode) end
-    -- FIX 3 UNEQUIP: si el juego dice UNEQUIP, NO mantener la hab anterior, mostrar UNEQUIP y no spamear
+    local wheelOpen = isWheelOpen()
+    -- FIX V3.7 UNEQUIP: solo es UNEQUIP de verdad si la Wheel esta ABIERTA y estas tocando UNEQUIP
     if rawName == "UNEQUIP" then
-        if cachedSelectedName ~= "UNEQUIP" then
-            lastChangeText = "CAMBIO: UNEQUIP | sin habilidad"
-            cachedSelectedName = "UNEQUIP"
+        if not wheelOpen then
+            -- Te saliste de la Wheel, no es que no tengas hab. Volver a la ultima hab buena y seguir spameando esa.
+            if isValidAbilityName(lastValidAbilityName) then
+                cachedSelectedName = lastValidAbilityName
+                local cdNum2, cdTxt2 = parseCDText(rawCD)
+                -- Si al salir la Wheel el CD quedo en UNEQUIP, no usarlo. Usar CD del centro si hay.
+                if cdNum2 == 0 and rawCD == "" then
+                    local _, centerCDNode = getCenterData()
+                    if centerCDNode then local ctxt = safeText(centerCDNode) if ctxt ~= "" then local n2, t2 = parseCDText(ctxt) cdNum2, cdTxt2 = n2, t2 end end
+                end
+                return lastValidAbilityName, lastValidAbilityName, (cdNum2 < 0.05), cdTxt2, lastChangeText
+            else
+                return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
+            end
+        else
+            if cachedSelectedName ~= "UNEQUIP" then
+                lastChangeText = "CAMBIO: UNEQUIP | sin habilidad"
+                cachedSelectedName = "UNEQUIP"
+            end
+            return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
         end
-        return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
     end
     if isValidAbilityName(rawName) then
+        -- Solo guardar como ultima hab buena si la Wheel esta abierta (la acabas de seleccionar) O si ya era la misma
+        -- Asi si el texto cambia solo por tocar otra hab sin soltar, igual se actualiza, que es lo que quieres
         if rawName ~= cachedSelectedName then
             lastChangeText = "CAMBIO: " .. rawName .. " | CD='" .. rawCD .. "'"
             cachedSelectedName = rawName
+        end
+        lastValidAbilityName = rawName
+    else
+        -- Texto vacio y Wheel cerrada = no borrar la hab, seguir con la ultima buena
+        if rawName == "" and not wheelOpen and isValidAbilityName(lastValidAbilityName) then
+            cachedSelectedName = lastValidAbilityName
+            local cdNum3, cdTxt3 = parseCDText(rawCD)
+            if cdNum3 == 0 and rawCD == "" then
+                local _, centerCDNode = getCenterData()
+                if centerCDNode then local ctxt = safeText(centerCDNode) if ctxt ~= "" then local n2, t2 = parseCDText(ctxt) cdNum3, cdTxt3 = n2, t2 end end
+            end
+            return lastValidAbilityName, lastValidAbilityName, (cdNum3 < 0.05), cdTxt3, lastChangeText
         end
     end
     local selectedName = cachedSelectedName
@@ -252,7 +276,6 @@ local function getAbilityData()
         selectedName = rawName
         equippedName = rawName
     end
-    -- Si cached quedo en UNEQUIP pero ya hay una hab valida arriba, ya se actualizo. Si sigue en UNEQUIP y raw esta vacio, seguir mostrando UNEQUIP
     if cachedSelectedName == "UNEQUIP" and not isValidAbilityName(rawName) then
         return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
     end
@@ -272,6 +295,10 @@ local function getAbilityData()
         isReady = (cdNum < 0.05)
     else
         isReady = false
+    end
+    -- Si la Wheel esta cerrada y ya teniamos una hab buena, esa es la que spamea, no UNEQUIP
+    if not wheelOpen and isValidAbilityName(lastValidAbilityName) then
+        return lastValidAbilityName, lastValidAbilityName, isReady, cdTxt, lastChangeText
     end
     return selectedName, equippedName, isReady, cdTxt, lastChangeText
 end
@@ -311,11 +338,9 @@ local function fireAbility(targetCharacter, abilityName, targetCFrame)
     if not network or not network:FindFirstChild("AbilityTrigger") then return end
     local targetModel = resolveCharactersModel(targetCharacter)
     if not targetModel then return end
-    -- FIX 1: ultimo filtro antes de disparar, por si el target cambio a un amigo entre frames
     if isExcludedByName(targetModel.Name) then return end
     network.AbilityTrigger:FireServer(abilityName, targetModel)
 end
--- FIX 2 MOUSE: solo si Mouse.Target es de verdad parte de un personaje de Characters
 local function getTargetAtMouseExact()
     local mouse = LocalPlayer:GetMouse()
     if not mouse then return nil, nil end
@@ -323,7 +348,6 @@ local function getTargetAtMouseExact()
     if not targetPart then return nil, nil end
     local charsFolder = getCharactersFolder()
     if not charsFolder then return nil, nil end
-    -- Buscar el modelo padre en Characters
     local model = targetPart
     for _ = 1, 10 do
         if not model then break end
@@ -331,15 +355,11 @@ local function getTargetAtMouseExact()
         model = model.Parent
     end
     if not model or model.Parent ~= charsFolder then return nil, nil end
-    -- No pegarle a tu propio personaje
     if model.Name == LocalPlayer.Name then return nil, nil end
-    -- FIX AMIGOS + lista: si es amigo / excluido, NO es target
     if isExcludedByName(model.Name) then return nil, nil end
-    -- Invisibles
     local pl = Players:FindFirstChild(model.Name)
     if pl and isInvisible(pl) then return nil, nil end
     if pl then return pl, model end
-    -- NPC
     if model:FindFirstChildOfClass("Humanoid") then return {Name = model.Name}, model end
     return nil, nil
 end
@@ -361,7 +381,6 @@ local function getTargetFromPoint(screenPoint, radius)
     local npcs = getNPCs()
     for _, npc in ipairs(npcs) do
         if npc ~= LocalPlayer.Character and npc:FindFirstChild("HumanoidRootPart") and npc:FindFirstChildOfClass("Humanoid") then
-            -- NPCs tambien respetan lista de excluidos por nombre
             if not isExcludedByName(npc.Name) then
                 local screenPos, onScreen = camera:WorldToViewportPoint(npc.HumanoidRootPart.Position)
                 if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = {Name = npc.Name}
@@ -373,7 +392,6 @@ local function getTargetFromPoint(screenPoint, radius)
     return nearestTarget, nearestCharacter
 end
 local function getTargetAtCenter() return getTargetFromPoint(Vector2.new(workspace.CurrentCamera.ViewportSize.X / 2, workspace.CurrentCamera.ViewportSize.Y / 2), 150) end
--- FIX 2: MOUSE ya no usa GetMouseLocation + radio 150 + lastMousePos
 local function getTargetAtMouse() return getTargetAtMouseExact() end
 local function getCurrentTarget() if getgenv().SpammerTargetMode == "MOUSE" then return getTargetAtMouse() else return getTargetAtCenter() end end
 local function getMassiveCFrame(targetChar)
@@ -385,7 +403,6 @@ local function spamLoop()
     while true do
         task.wait(getgenv().SpammerSpeedDelay)
         if getgenv().SpammerClosed then break end
-        -- Refrescar amigos cada cierto tiempo sin frenar el loop
         refreshFriendsCache(false)
         local selectedName, equippedName, isReady, cdTxt, changeTxt = getAbilityData()
         currentSelectedName = selectedName
@@ -394,14 +411,12 @@ local function spamLoop()
         currentCDText = cdTxt or ""
         if changeTxt and changeTxt ~= "" then getgenv().SpammerLastChange = changeTxt end
         if getgenv().SpammerEnabled then
-            -- FIX 3: UNEQUIP / sin hab = no spamear, mostrar Ninguno
             if selectedName == "Ninguna Equipada" or selectedName == "UNEQUIP" then currentTargetName = "Ninguno"
             elseif selectedName == equippedName then
                 local target, char = getCurrentTarget()
                 if isMassiveAbility(equippedName) then
                     if currentAbilityReady or not getgenv().SpammerRespectCD then
                         local myChar = LocalPlayer.Character
-                        -- FIX 2 + FIX 1: masivas TAMBIEN ocupan target real, y si es amigo no disparan. Sin target = NO dispara.
                         if target and char and myChar and myChar:FindFirstChild("HumanoidRootPart") then
                             if isExcludedByName(char.Name) then currentTargetName = char.Name .. " (Amigo/Excluido)"
                             else
@@ -412,12 +427,10 @@ local function spamLoop()
                             end
                         else
                             currentTargetName = "Ninguno"
-                            -- ANTES: aqui disparaba a Mouse/Dedo sin target. AHORA: no dispara, para que no le pegue a alguien sin apuntar.
                         end
                     end
                 else
                     if target and char then
-                        -- FIX 1: checar amigos + lista por nombre del modelo, no solo por lista manual
                         if isExcludedByName(char.Name) then
                             currentTargetName = char.Name .. " (Amigo/Excluido)"
                         else
@@ -434,7 +447,7 @@ local function spamLoop()
     end
 end
 
--- GUI IGUAL V3.0 / V3.2 / V3.3 / V3.4 / V3.5
+-- GUI IGUAL V3.0 / V3.2 / V3.3 / V3.4 / V3.5 / V3.6
 local mainOrbit, accentDot, titleGradEntry, toggleBtn, toggleOrbit, toggleBar, toggleTextGrad, rangeBtn, rangeOrbit, rangeBar, rangeTextGrad, cdBtn, cdOrbit, cdBar, cdTextGrad, invisBtn, invisOrbit, invisBar, invisTextGrad, friendBtn, friendOrbit, friendBar, friendTextGrad, excludeBtn, excludeBar, crosshairBtn, crosshairOrbit, crosshairBar, crosshairTextGrad, modeBtn, modeOrbit, modeBar, modeTextGrad, speedSliderFill, speedSliderKnob, speedLabel
 local tabBtns = {}
 local bodySpammer, bodyAjustes, bodyExcluir
@@ -529,7 +542,6 @@ local function createCenterCrosshair()
 end
 createGui()
 createCenterCrosshair()
--- Precargar amigos al inicio para que ya ignore desde el primer segundo
 refreshFriendsCache(true)
 getgenv().SpammerRenderConn = RunService.RenderStepped:Connect(function(dt)
     if getgenv().SpammerClosed then return end
