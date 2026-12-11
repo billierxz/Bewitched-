@@ -5433,13 +5433,13 @@ getgenv().BewitchedThemeList = {
     {Name="Gris Azul", Background={18,22,32}, Surface={26,32,46}, Item={38,46,66}, Text={235,240,250}, Muted={150,165,190}, Accent={60,75,105}},
     {Name="Uva", Background={24,14,30}, Surface={36,20,44}, Item={52,30,64}, Text={245,235,255}, Muted={180,150,200}, Accent={75,45,75}},
     {Name="Blanco", Background={240,240,240}, Surface={250,250,250}, Item={230,230,230}, Text={20,20,20}, Muted={120,120,120}, Accent={255,255,255}},
-    {Name="Halloween", Background={14,9,18}, Surface={26,16,30}, Item={40,24,42}, Text={255,238,220}, Muted={178,142,122}, Accent={255,122,24}},
-    {Name="Winter", Background={8,15,30}, Surface={14,25,46}, Item={22,38,68}, Text={236,245,255}, Muted={140,170,207}, Accent={125,211,252}},
-    {Name="GTA VI", Background={20,8,28}, Surface={32,12,42}, Item={48,18,62}, Text={255,240,248}, Muted={205,150,195}, Accent={255,72,150}},
-    {Name="Morning", Background={255,243,230}, Surface={255,251,245}, Item={255,233,214}, Text={74,44,32}, Muted={150,110,92}, Accent={255,140,66}},
-    {Name="Day", Background={216,236,255}, Surface={242,249,255}, Item={194,222,250}, Text={16,40,72}, Muted={78,108,148}, Accent={30,136,255}},
-    {Name="Evening", Background={40,22,52}, Surface={58,32,66}, Item={82,44,78}, Text={255,236,222}, Muted={216,160,150}, Accent={255,118,74}},
-    {Name="Night", Background={6,8,22}, Surface={13,16,38}, Item={22,27,58}, Text={226,232,255}, Muted={140,155,200}, Accent={120,140,255}},
+    {Name="Halloween", Decor="Halloween", Background={14,9,18}, Surface={26,16,30}, Item={40,24,42}, Text={255,238,220}, Muted={178,142,122}, Accent={255,122,24}},
+    {Name="Winter", Decor="Winter", Background={8,15,30}, Surface={14,25,46}, Item={22,38,68}, Text={236,245,255}, Muted={140,170,207}, Accent={125,211,252}},
+    {Name="GTA VI", Decor="GTA", Background={20,8,28}, Surface={32,12,42}, Item={48,18,62}, Text={255,240,248}, Muted={205,150,195}, Accent={255,72,150}},
+    {Name="Morning", Decor="tod_morning", Background={255,243,230}, Surface={255,251,245}, Item={255,233,214}, Text={74,44,32}, Muted={150,110,92}, Accent={255,140,66}},
+    {Name="Day", Decor="tod_day", Background={216,236,255}, Surface={242,249,255}, Item={194,222,250}, Text={16,40,72}, Muted={78,108,148}, Accent={30,136,255}},
+    {Name="Evening", Decor="tod_evening", Background={40,22,52}, Surface={58,32,66}, Item={82,44,78}, Text={255,236,222}, Muted={216,160,150}, Accent={255,118,74}},
+    {Name="Night", Decor="tod_night", Background={6,8,22}, Surface={13,16,38}, Item={22,27,58}, Text={226,232,255}, Muted={140,155,200}, Accent={120,140,255}},
 }
 getgenv().BewitchedThemeName = getgenv().BewitchedThemeName or "Negro"
 getgenv().BewitchedThemeTransition = getgenv().BewitchedThemeTransition or "Wave"
@@ -6633,9 +6633,11 @@ function BewitchedApplyDecor(themeName)
         if not win or not win.Body then return end
         local body = win.Body
         local kind = nil
-        if themeName == "Halloween" then kind = "Halloween"
-        elseif themeName == "Winter" then kind = "Winter"
-        elseif themeName == "GTA VI" or themeName == "GTA" then kind = "GTA" end
+        local _t = BewitchedFindTheme(themeName)
+        local _decor = _t and _t.Decor or nil
+        if _decor == "Halloween" or themeName == "Halloween" then kind = "Halloween"
+        elseif _decor == "Winter" or themeName == "Winter" then kind = "Winter"
+        elseif _decor == "GTA" or themeName == "GTA VI" or themeName == "GTA" then kind = "GTA" end
         -- Parar la decoracion anterior (sus loops) y quitarla, como hace el txt al cambiar de tema
         if getgenv().BewitchedDecorControl and getgenv().BewitchedDecorControl.Stop then pcall(function() getgenv().BewitchedDecorControl.Stop() end) end
         getgenv().BewitchedDecorControl = nil
@@ -6831,10 +6833,45 @@ function BewitchedSyncEspStuffToggles(on)
         end
     end)
 end
+
+-- V12: Decor generico sacado del txt de Septus (Gradient Color 1/2 + particulas).
+-- ON cuando el tema NO tiene decor especial, OFF cuando si (Halloween/Winter/GTA/Advent/TOD).
+local BewitchedGenericDecorActive = false
+local function BewitchedSetGenericDecor(on)
+    pcall(function()
+        local win = getgenv().BewitchedWindowRef
+        if not win or not win.Body then return end
+        local body = win.Body
+        local old = body:FindFirstChild("BewitchedGenericDecor")
+        if on == BewitchedGenericDecorActive and old then return end
+        BewitchedGenericDecorActive = on
+        if old then old:Destroy() end
+        if not on then return end
+        local c1 = Color3.fromRGB((getgenv().BewitchedGradientA or {255,45,85})[1], (getgenv().BewitchedGradientA or {255,45,85})[2], (getgenv().BewitchedGradientA or {255,45,85})[3])
+        local c2 = Color3.fromRGB((getgenv().BewitchedGradientB or {45,125,245})[1], (getgenv().BewitchedGradientB or {45,125,245})[2], (getgenv().BewitchedGradientB or {45,125,245})[3])
+        local cont = Instance.new("CanvasGroup")
+        cont.Name = "BewitchedGenericDecor" cont.Size = UDim2.new(1, 0, 1, 0) cont.BackgroundTransparency = 1 cont.GroupTransparency = 1 cont.ZIndex = 3 cont.ClipsDescendants = true cont.Parent = body
+        local dc = Instance.new("UICorner") dc.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius or 10) dc.Parent = cont
+        local glow = Instance.new("Frame") glow.Name = "Glow" glow.Size = UDim2.new(1, 0, 0.4, 0) glow.AnchorPoint = Vector2.new(0, 1) glow.Position = UDim2.new(0, 0, 1, 0) glow.BackgroundColor3 = Color3.new(1, 1, 1) glow.BorderSizePixel = 0 glow.Parent = cont
+        local g = Instance.new("UIGradient") g.Rotation = 90 g.Color = ColorSequence.new(c1, c2) g.Transparency = NumberSequence.new(1, 0.85) g.Parent = glow
+        local rng = Random.new(7)
+        for i = 1, 14 do
+            local dot = Instance.new("Frame") dot.Name = "P" dot.Size = UDim2.fromOffset(rng:NextInteger(2, 5), rng:NextInteger(2, 5)) dot.AnchorPoint = Vector2.new(0.5, 0.5) dot.Position = UDim2.fromScale(rng:NextNumber(0.05, 0.95), rng:NextNumber(0.15, 0.9)) dot.BackgroundColor3 = (i % 2 == 0) and c1 or c2 dot.BackgroundTransparency = rng:NextNumber(0.3, 0.7) dot.BorderSizePixel = 0 dot.Parent = cont
+            local dcc = Instance.new("UICorner") dcc.CornerRadius = UDim.new(1, 0) dcc.Parent = dot
+        end
+        game:GetService("TweenService"):Create(cont, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {GroupTransparency = 0}):Play()
+    end)
+end
+function BewitchedRefreshGenericDecor()
+    if BewitchedGenericDecorActive then BewitchedGenericDecorActive = false BewitchedSetGenericDecor(true) end
+end
+
 function BewitchedApplyTheme(name, transition, _skipAnim)
     local t = BewitchedFindTheme(name)
     if not t then return end
     getgenv().BewitchedThemeName = t.Name
+    -- V12: decor generico solo si el tema no trae decor especial
+    pcall(function() BewitchedSetGenericDecor(not (t.Decor and t.Decor ~= "None")) end)
     local trans = transition or getgenv().BewitchedThemeTransition or "Wave"
     -- Colores NUEVOS derivados de la tabla del tema (Septus)
     local newBg = Color3.fromRGB(t.Background[1], t.Background[2], t.Background[3])
@@ -7520,7 +7557,7 @@ end
 
 -- ================= NEW THEME EDITOR (como en las fotos, dentro de Airflow) =================
 -- Draft del New Theme: Background, Surface, Item, Text, Muted, Accent + Nombre + Basic/Advanced
-getgenv().BewitchedNewThemeDraft = getgenv().BewitchedNewThemeDraft or {Name="Custom 1", Background={40,41,41}, Surface={51,51,51}, Item={60,60,60}, Text={236,236,236}, Muted={160,160,160}, Accent={212,212,216}}
+getgenv().BewitchedNewThemeDraft = getgenv().BewitchedNewThemeDraft or {Name="Custom 1", Decor="None", Background={40,41,41}, Surface={51,51,51}, Item={60,60,60}, Text={236,236,236}, Muted={160,160,160}, Accent={212,212,216}}
 getgenv().BewitchedNewThemeMode = getgenv().BewitchedNewThemeMode or "Basic"
 local function hexFromRGB(c) return string.format("#%02x%02x%02x", math.clamp(math.floor(c[1]),0,255), math.clamp(math.floor(c[2]),0,255), math.clamp(math.floor(c[3]),0,255)) end
 local function rgbFromHex(h)
@@ -7542,9 +7579,9 @@ function BewitchedBuildNewThemeEditor()
         frame.BorderSizePixel = 0
         frame.Parent = list
         local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 12) fc.Parent = frame
-        local title = Instance.new("TextLabel") title.Size = UDim2.new(1,-16,0,20) title.Position = UDim2.new(0,8,0,6) title.BackgroundTransparency = 1 title.Text = "" title.Font = Enum.Font.GothamBold title.TextSize = 13 title.TextColor3 = Color3.fromRGB(255,255,255) title.TextXAlignment = Enum.TextXAlignment.Left title.Parent = frame
+        local title = Instance.new("TextLabel") title.Size = UDim2.new(1,-16,0,20) title.Position = UDim2.new(0,8,0,6) title.BackgroundTransparency = 1 title.Text = "NEW THEME" title.Font = Enum.Font.GothamBold title.TextSize = 13 title.TextColor3 = Color3.fromRGB(255,255,255) title.TextXAlignment = Enum.TextXAlignment.Left title.Parent = frame
         -- NAME
-        local nameLbl = Instance.new("TextLabel") nameLbl.Size = UDim2.new(0,60,0,18) nameLbl.Position = UDim2.new(0,8,0,32) nameLbl.BackgroundTransparency = 1 nameLbl.Text = "" nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 11 nameLbl.TextColor3 = Color3.fromRGB(170,170,170) nameLbl.TextXAlignment = Enum.TextXAlignment.Left nameLbl.Parent = frame
+        local nameLbl = Instance.new("TextLabel") nameLbl.Size = UDim2.new(0,60,0,18) nameLbl.Position = UDim2.new(0,8,0,32) nameLbl.BackgroundTransparency = 1 nameLbl.Text = "Name" nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 11 nameLbl.TextColor3 = Color3.fromRGB(170,170,170) nameLbl.TextXAlignment = Enum.TextXAlignment.Left nameLbl.Parent = frame
         local nameBox = Instance.new("TextBox") nameBox.Size = UDim2.new(0.55,-16,0,26) nameBox.Position = UDim2.new(0,8,0,52) nameBox.BackgroundColor3 = Color3.fromRGB(35,35,42) nameBox.Text = getgenv().BewitchedNewThemeDraft.Name nameBox.Font = Enum.Font.Gotham nameBox.TextSize = 13 nameBox.TextColor3 = Color3.fromRGB(255,255,255) nameBox.Parent = frame
         local nbc = Instance.new("UICorner") nbc.CornerRadius = UDim.new(0, 8) nbc.Parent = nameBox
         nameBox.FocusLost:Connect(function() getgenv().BewitchedNewThemeDraft.Name = nameBox.Text if nameBox.Text == "" then getgenv().BewitchedNewThemeDraft.Name = "Custom 1" end end)
@@ -7560,7 +7597,7 @@ function BewitchedBuildNewThemeEditor()
         pcall(function() BewitchedPressAnim(basicBtn) end)
         pcall(function() BewitchedPressAnim(advBtn) end)
         -- PREVIEW de la GUI (a la derecha) - se actualiza en vivo
-        local previewTitle = Instance.new("TextLabel") previewTitle.Size = UDim2.new(0.4,0,0,16) previewTitle.Position = UDim2.new(0.58,0,0,32) previewTitle.BackgroundTransparency = 1 previewTitle.Text = "" previewTitle.Font = Enum.Font.GothamBold previewTitle.TextSize = 11 previewTitle.TextColor3 = Color3.fromRGB(170,170,170) previewTitle.TextXAlignment = Enum.TextXAlignment.Left previewTitle.Parent = frame
+        local previewTitle = Instance.new("TextLabel") previewTitle.Size = UDim2.new(0.4,0,0,16) previewTitle.Position = UDim2.new(0.58,0,0,32) previewTitle.BackgroundTransparency = 1 previewTitle.Text = "Preview" previewTitle.Font = Enum.Font.GothamBold previewTitle.TextSize = 11 previewTitle.TextColor3 = Color3.fromRGB(170,170,170) previewTitle.TextXAlignment = Enum.TextXAlignment.Left previewTitle.Parent = frame
         local previewGui = Instance.new("Frame") previewGui.Name = "NewThemePreviewGui" previewGui.Size = UDim2.new(0.4,0,0,200) previewGui.Position = UDim2.new(0.58,0,0,52) previewGui.BackgroundColor3 = Color3.fromRGB(40,41,41) previewGui.BorderSizePixel = 0 previewGui.Parent = frame
         local pgc = Instance.new("UICorner") pgc.CornerRadius = UDim.new(0, 8) pgc.Parent = previewGui
         -- PREVIEW = LA GUI DE AIRFLOW REAL, no una random: mismos tabs, mismo titulo, mismos controles
@@ -7587,7 +7624,7 @@ function BewitchedBuildNewThemeEditor()
         local previewAccentBar = Instance.new("Frame") previewAccentBar.Size = UDim2.new(1,-120,0,10) previewAccentBar.Position = UDim2.new(0,56,0,70) previewAccentBar.BackgroundColor3 = Color3.fromRGB(212,212,216) previewAccentBar.BorderSizePixel = 0 previewAccentBar.Parent = previewGui
         local pabc = Instance.new("UICorner") pabc.CornerRadius = UDim.new(0, 5) pabc.Parent = previewAccentBar
         local previewMinBtn = Instance.new("TextLabel") previewMinBtn.Size = UDim2.new(0, 14, 0, 14) previewMinBtn.Position = UDim2.new(1, -18, 0, 4) previewMinBtn.BackgroundTransparency = 1 previewMinBtn.Text = "X" previewMinBtn.Font = Enum.Font.GothamBold previewMinBtn.TextSize = 9 previewMinBtn.TextColor3 = Color3.fromRGB(255,255,255) previewMinBtn.Parent = previewGui
-        local previewHint = Instance.new("TextLabel") previewHint.Size = UDim2.new(0.4,0,0,40) previewHint.Position = UDim2.new(0.58,0,0,108) previewHint.BackgroundTransparency = 1 previewHint.Text = "" previewHint.Font = Enum.Font.Gotham previewHint.TextSize = 10 previewHint.TextColor3 = Color3.fromRGB(170,170,170) previewHint.TextWrapped = true previewHint.TextXAlignment = Enum.TextXAlignment.Left previewHint.Parent = previewGui
+        local previewHint = Instance.new("TextLabel") previewHint.Size = UDim2.new(0.4,0,0,40) previewHint.Position = UDim2.new(0.58,0,0,108) previewHint.BackgroundTransparency = 1 previewHint.Text = "Preview en vivo - asi se vera tu GUI" previewHint.Font = Enum.Font.Gotham previewHint.TextSize = 10 previewHint.TextColor3 = Color3.fromRGB(170,170,170) previewHint.TextWrapped = true previewHint.TextXAlignment = Enum.TextXAlignment.Left previewHint.Parent = previewGui
         local function refreshPreview()
             local d = getgenv().BewitchedNewThemeDraft
             local bg = Color3.fromRGB(d.Background[1], d.Background[2], d.Background[3])
@@ -7722,6 +7759,27 @@ function BewitchedBuildNewThemeEditor()
         basicBtn.MouseButton1Click:Connect(function() setMode("Basic") end)
         advBtn.MouseButton1Click:Connect(function() setMode("Advanced") end)
         setMode(getgenv().BewitchedNewThemeMode)
+        -- Selector Decor del tema custom (sacado del txt de Septus): None / Halloween / Winter / GTA
+        local decorLbl = Instance.new("TextLabel") decorLbl.Size = UDim2.new(0, 60, 0, 18) decorLbl.Position = UDim2.new(0, 8, 0, 272) decorLbl.BackgroundTransparency = 1 decorLbl.Text = "Decor" decorLbl.Font = Enum.Font.GothamBold decorLbl.TextSize = 11 decorLbl.TextColor3 = Color3.fromRGB(170, 170, 170) decorLbl.TextXAlignment = Enum.TextXAlignment.Left decorLbl.Parent = frame
+        local decorBtns = {}
+        local function paintDecor()
+            for nm, btn in pairs(decorBtns) do
+                local on = getgenv().BewitchedNewThemeDraft.Decor == nm
+                btn.BackgroundColor3 = on and Color3.fromRGB(240, 240, 240) or Color3.fromRGB(35, 35, 42)
+                btn.TextColor3 = on and Color3.fromRGB(20, 20, 20) or Color3.fromRGB(170, 170, 170)
+            end
+        end
+        for i, nm in ipairs({"None", "Halloween", "Winter", "GTA"}) do
+            local btn = Instance.new("TextButton") btn.Size = UDim2.new(0, 72, 0, 22) btn.Position = UDim2.new(0, 72 + (i - 1) * 78, 0, 270) btn.BackgroundColor3 = Color3.fromRGB(35, 35, 42) btn.Text = nm btn.Font = Enum.Font.GothamBold btn.TextSize = 11 btn.TextColor3 = Color3.fromRGB(170, 170, 170) btn.Parent = frame
+            local cc = Instance.new("UICorner") cc.CornerRadius = UDim.new(0, 6) cc.Parent = btn
+            decorBtns[nm] = btn
+            btn.MouseButton1Click:Connect(function()
+                getgenv().BewitchedNewThemeDraft.Decor = nm
+                paintDecor()
+                if refreshPreview then refreshPreview() end
+            end)
+        end
+        paintDecor()
         -- Cancel / Add
         local cancelBtn = Instance.new("TextButton") cancelBtn.Size = UDim2.new(0.27,0,0,28) cancelBtn.Position = UDim2.new(0,8,0,300) cancelBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) cancelBtn.Text = "Cancel" cancelBtn.Font = Enum.Font.GothamBold cancelBtn.TextSize = 12 cancelBtn.TextColor3 = Color3.fromRGB(255,255,255) cancelBtn.Parent = frame
         local cbc = Instance.new("UICorner") cbc.CornerRadius = UDim.new(1, 0) cbc.Parent = cancelBtn
@@ -7750,7 +7808,7 @@ function BewitchedBuildNewThemeEditor()
         addBtn.MouseButton1Click:Connect(function()
             local d = getgenv().BewitchedNewThemeDraft
             local nm = d.Name if nm == "" then nm = "Custom 1" end
-            local newTheme = {Name=nm, Background=d.Background, Surface=d.Surface, Item=d.Item, Text=d.Text, Muted=d.Muted, Accent=d.Accent}
+            local newTheme = {Name=nm, Decor=d.Decor or "None", Background=d.Background, Surface=d.Surface, Item=d.Item, Text=d.Text, Muted=d.Muted, Accent=d.Accent}
             table.insert(getgenv().BewitchedThemeList, newTheme)
             -- Boton para este tema nuevo dentro del mismo tab
             local exTab2 = getgenv().BewitchedExTabRef
@@ -8121,9 +8179,9 @@ function openBewitchedMain()
     CC:CreateSection("PALETA GRADIENT - 2 COLORES (Gradient Color 1 y 2 de Septus)")
     CC:CreateLabel({ Text = "Elige Color 1 y Color 2, luego APLICAR GRADIENT. El fuego usa esos 2 colores.", Update = function() local a = getgenv().BewitchedGradientA local b = getgenv().BewitchedGradientB return "GRADIENT 1: (" .. a[1] .. "," .. a[2] .. "," .. a[3] .. ") | GRADIENT 2: (" .. b[1] .. "," .. b[2] .. "," .. b[3] .. ")" end, UpdateRate = 1 })
     CC:CreateLabel({ Text = "GRADIENT COLOR 1 - toca un color:" })
-    for _, col in ipairs({{255,45,85,"Rojo"},{45,125,245,"Azul"},{155,100,245,"Morado"},{46,213,115,"Verde"},{255,205,50,"Amarillo"},{0,225,225,"Cyan"},{255,130,200,"Rosado"},{255,255,255,"Blanco"},{0,0,0,"Negro"},{255,122,24,"Naranja"},{125,211,252,"Celeste"},{255,72,150,"Rosa Fuerte"}}) do local _c = col CC:CreateButton({ Name = "GRADIENT 1: " .. _c[4], Desc = "Pone Gradient Color 1 en " .. _c[4], Callback = function() getgenv().BewitchedGradientA = {_c[1], _c[2], _c[3]} end }) end
+    for _, col in ipairs({{255,45,85,"Rojo"},{45,125,245,"Azul"},{155,100,245,"Morado"},{46,213,115,"Verde"},{255,205,50,"Amarillo"},{0,225,225,"Cyan"},{255,130,200,"Rosado"},{255,255,255,"Blanco"},{0,0,0,"Negro"},{255,122,24,"Naranja"},{125,211,252,"Celeste"},{255,72,150,"Rosa Fuerte"}}) do local _c = col CC:CreateButton({ Name = "GRADIENT 1: " .. _c[4], Desc = "Pone Gradient Color 1 en " .. _c[4], Callback = function() getgenv().BewitchedGradientA = {_c[1], _c[2], _c[3]} pcall(function() BewitchedRefreshGenericDecor() end) end }) end
     CC:CreateLabel({ Text = "GRADIENT COLOR 2 - toca un color:" })
-    for _, col in ipairs({{255,45,85,"Rojo"},{45,125,245,"Azul"},{155,100,245,"Morado"},{46,213,115,"Verde"},{255,205,50,"Amarillo"},{0,225,225,"Cyan"},{255,130,200,"Rosado"},{255,255,255,"Blanco"},{0,0,0,"Negro"},{255,122,24,"Naranja"},{125,211,252,"Celeste"},{255,72,150,"Rosa Fuerte"}}) do local _c = col CC:CreateButton({ Name = "GRADIENT 2: " .. _c[4], Desc = "Pone Gradient Color 2 en " .. _c[4], Callback = function() getgenv().BewitchedGradientB = {_c[1], _c[2], _c[3]} end }) end
+    for _, col in ipairs({{255,45,85,"Rojo"},{45,125,245,"Azul"},{155,100,245,"Morado"},{46,213,115,"Verde"},{255,205,50,"Amarillo"},{0,225,225,"Cyan"},{255,130,200,"Rosado"},{255,255,255,"Blanco"},{0,0,0,"Negro"},{255,122,24,"Naranja"},{125,211,252,"Celeste"},{255,72,150,"Rosa Fuerte"}}) do local _c = col CC:CreateButton({ Name = "GRADIENT 2: " .. _c[4], Desc = "Pone Gradient Color 2 en " .. _c[4], Callback = function() getgenv().BewitchedGradientB = {_c[1], _c[2], _c[3]} pcall(function() BewitchedRefreshGenericDecor() end) end }) end
     CC:CreateButton({ Name = "APLICAR GRADIENT A FUEGO", Desc = "El fuego usa Gradient 1 + Gradient 2", Callback = function() local a = getgenv().BewitchedGradientA local b = getgenv().BewitchedGradientB getgenv().IncColorPrideColors = {a, b} getgenv().IncColorPresetMode = "pride" getgenv().IncColorPresetName = "Gradient" getgenv().IncColorEnabled = true if getgenv().IncColorApply then getgenv().IncColorApply() end end })
     CC:CreateSection("PALETA MULTI - MAS DE 1 COLOR (New Theme, para el fuego)")
     CC:CreateLabel({ Text = "Toca colores para agregarlos a la lista, luego APLICAR MULTI. El fuego usa todos esos colores.", Update = function() local list = getgenv().BewitchedMultiPalette local s = "" for i, c in ipairs(list) do s = s .. "(" .. c[1] .. "," .. c[2] .. "," .. c[3] .. ") " end if s == "" then s = "Vacio - toca colores abajo" end return "MULTI: " .. s end, UpdateRate = 1 })
