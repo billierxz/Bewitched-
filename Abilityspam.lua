@@ -1,12 +1,10 @@
--- V3.5 ABILITY SPAMMER - by billierxz
--- BASE: V3.4 que SI lee. GUI IGUAL, LECTURA IGUAL, TARGET IGUAL.
--- UNICO CAMBIO: FIRE.
--- ANTES: masivas mandaban CFrame, normales mandaban player.Character -> el servidor las ignoraba.
--- AHORA CONFIRMADO CON TU LARP SPY:
--- Network.AbilityTrigger:FireServer("Incendia", workspace.Game.Characters:GetChildren()[2])
--- Segundo argumento SIEMPRE es un modelo de workspace.Game.Characters, nunca CFrame.
+-- V3.6 ABILITY SPAMMER - by billierxz
+-- BASE: V3.5 que SI funciona. GUI IGUAL, LECTURA IGUAL, FIRE IGUAL.
+-- FIX 1 AMIGOS: cache con GetFriendsAsync + IsFriendsWith, se checa en target + spam normal + masivas. Si AMIGOS: EXCLUIDOS, ignora amigos aunque les apuntes.
+-- FIX 2 MOUSE/DEDO: ya no usa radio 150 ni lastMousePos. Solo dispara si Mouse.Target es de verdad ese personaje. Si no apuntas a nadie, NO dispara.
+-- FIX 3 UNEQUIP: si Wheel.Ability.Text == "UNEQUIP", muestra Habilidad: UNEQUIP y no spamea.
 
-getgenv().SpammerVersion = "V3.5"
+getgenv().SpammerVersion = "V3.6"
 getgenv().SpammerPos = getgenv().SpammerPos or UDim2.new(0.4,0,0.15,0)
 getgenv().SpammerEnabled = getgenv().SpammerEnabled == nil and false or getgenv().SpammerEnabled
 getgenv().SpammerRangeCheck = getgenv().SpammerRangeCheck == nil and true or getgenv().SpammerRangeCheck
@@ -34,6 +32,10 @@ local currentAbilityReady = false
 local currentTargetName = "Ninguno"
 local currentCDText = ""
 local lastMousePos = Vector2.new(0,0)
+-- FIX AMIGOS: cache para no llamar IsFriendsWith cada frame
+local friendsCache = {}
+local friendsCacheTime = 0
+local friendsCacheLoaded = false
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -72,13 +74,72 @@ local THEMES={
 local function speedToDelay(speedVal) return 1.0 - (math.clamp(speedVal, 0, 100) / 100) * (1.0 - 0.01) end
 getgenv().SpammerSpeedDelay = speedToDelay(getgenv().SpammerSpeed)
 
+-- =========================================================================
+-- FIX 1 AMIGOS - CACHE REAL DE TUS AMIGOS
+-- Se carga con GetFriendsAsync (lista real de Roblox) y se refresca cada 30s
+-- + respaldo con IsFriendsWith por si un amigo entro apenas y no esta en cache
+-- =========================================================================
+local function refreshFriendsCache(force)
+    if not getgenv().SpammerExcludeFriends then return end
+    local now = tick()
+    if not force and friendsCacheLoaded and (now - friendsCacheTime) < 30 then return end
+    local ok, pages = pcall(function() return Players:GetFriendsAsync(LocalPlayer.UserId) end)
+    if not ok or not pages then return end
+    local newCache = {}
+    local ok2 = pcall(function()
+        while true do
+            for _, item in ipairs(pages:GetCurrentPage()) do
+                if item.Id then newCache[item.Id] = true end
+                if item.Username then newCache[item.Username:lower()] = true end
+            end
+            if pages.IsFinished then break end
+            pages:AdvanceToNextPageAsync()
+        end
+    end)
+    if ok2 then
+        friendsCache = newCache
+        friendsCacheTime = now
+        friendsCacheLoaded = true
+    end
+end
 local function isPlayerFriend(player)
     if not getgenv().SpammerExcludeFriends then return false end
-    local success, isFriend = pcall(function() return LocalPlayer:IsFriendsWith(player.UserId) end) return success and isFriend
+    if not player then return false end
+    refreshFriendsCache(false)
+    -- 1) cache por UserId (lo mas rapido y seguro)
+    if friendsCache[player.UserId] then return true end
+    if player.Name and friendsCache[player.Name:lower()] then return true end
+    if player.DisplayName and friendsCache[player.DisplayName:lower()] then return true end
+    -- 2) respaldo directo por si apenas se hizo amigo y no alcanzo a entrar al cache
+    local success, isFriend = pcall(function() return LocalPlayer:IsFriendsWith(player.UserId) end)
+    if success and isFriend then friendsCache[player.UserId] = true return true end
+    return false
+end
+local function isNameFriend(name)
+    if not getgenv().SpammerExcludeFriends then return false end
+    if not name or name == "" then return false end
+    refreshFriendsCache(false)
+    if friendsCache[name:lower()] then return true end
+    local pl = Players:FindFirstChild(name)
+    if pl then return isPlayerFriend(pl) end
+    return false
 end
 local function isExcluded(player)
     if isPlayerFriend(player) then return true end
     for _, name in ipairs(getgenv().SpammerExcludeList) do if player.Name:lower() == name:lower() or player.DisplayName:lower() == name:lower() then return true end end return false
+end
+-- FIX 1: checar por nombre del modelo de Characters, porque ahi ya no tienes el Player
+local function isExcludedByName(name)
+    if not name or name == "" then return false end
+    -- Lista manual
+    for _, n in ipairs(getgenv().SpammerExcludeList) do if name:lower() == n:lower() then return true end end
+    -- Amigos
+    if getgenv().SpammerExcludeFriends then
+        if isNameFriend(name) then return true end
+        local pl = Players:FindFirstChild(name)
+        if pl and isPlayerFriend(pl) then return true end
+    end
+    return false
 end
 local function isInvisible(player)
     if not getgenv().SpammerSkipInvis then return false end
@@ -118,8 +179,8 @@ local function safeText(o)
 end
 
 -- =========================================================================
--- LECTURA V3.4 / V3.5 - DIRECTA POR TEXTO
--- Interface.Wheel.Ability.Text = nombre
+-- LECTURA - DIRECTA POR TEXTO
+-- Interface.Wheel.Ability.Text = nombre / UNEQUIP
 -- Interface.Wheel.Cooldown.Text = CD
 -- =========================================================================
 local function getWheelNodes()
@@ -171,6 +232,14 @@ local function getAbilityData()
     local rawCD = ""
     if abilityNode then rawName = safeText(abilityNode) end
     if cooldownNode then rawCD = safeText(cooldownNode) end
+    -- FIX 3 UNEQUIP: si el juego dice UNEQUIP, NO mantener la hab anterior, mostrar UNEQUIP y no spamear
+    if rawName == "UNEQUIP" then
+        if cachedSelectedName ~= "UNEQUIP" then
+            lastChangeText = "CAMBIO: UNEQUIP | sin habilidad"
+            cachedSelectedName = "UNEQUIP"
+        end
+        return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
+    end
     if isValidAbilityName(rawName) then
         if rawName ~= cachedSelectedName then
             lastChangeText = "CAMBIO: " .. rawName .. " | CD='" .. rawCD .. "'"
@@ -182,6 +251,10 @@ local function getAbilityData()
     if isValidAbilityName(rawName) then
         selectedName = rawName
         equippedName = rawName
+    end
+    -- Si cached quedo en UNEQUIP pero ya hay una hab valida arriba, ya se actualizo. Si sigue en UNEQUIP y raw esta vacio, seguir mostrando UNEQUIP
+    if cachedSelectedName == "UNEQUIP" and not isValidAbilityName(rawName) then
+        return "UNEQUIP", "UNEQUIP", false, "", lastChangeText
     end
     local cdNum, cdTxt = parseCDText(rawCD)
     if cdNum == 0 and rawCD == "" then
@@ -199,15 +272,10 @@ local function getAbilityData()
         isReady = (cdNum < 0.05)
     else
         isReady = false
-        if rawName == "UNEQUIP" or rawName == "" then
-            selectedName = cachedSelectedName
-            equippedName = cachedSelectedName
-        end
     end
     return selectedName, equippedName, isReady, cdTxt, lastChangeText
 end
 
--- NPCS GLOBAL (igual V3.0)
 local function getNPCs()
     local res = {}
     if workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters") then for _, obj in ipairs(workspace.Game.Characters:GetChildren()) do table.insert(res, obj) end end
@@ -217,11 +285,6 @@ local function getNPCs()
     return res
 end
 
--- =========================================================================
--- FIX V3.5 FIRE - EL SEGUNDO ARGUMENTO SIEMPRE ES workspace.Game.Characters[Nombre]
--- Tu Larp Spy: FireServer("Incendia", workspace.Game.Characters:GetChildren()[2])
--- Antes mandaba CFrame para masivas y player.Character para normales, por eso no se hacia.
--- =========================================================================
 local function getCharactersFolder()
     if workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters") then return workspace.Game.Characters end
     return nil
@@ -233,27 +296,52 @@ local function resolveCharactersModel(charOrName)
         return folder:FindFirstChild(charOrName)
     end
     if typeof(charOrName) == "Instance" then
-        -- Si ya es un modelo de Characters, devolverlo tal cual
         if charOrName.Parent == folder then return charOrName end
-        -- Si es player.Character, buscar el mismo nombre en Characters
         local byName = folder:FindFirstChild(charOrName.Name)
         if byName then return byName end
-        -- Si es un NPC / modelo suelto, buscar por nombre tambien
         if charOrName.Name and folder:FindFirstChild(charOrName.Name) then return folder:FindFirstChild(charOrName.Name) end
         return charOrName
     end
     return nil
 end
 local function fireAbility(targetCharacter, abilityName, targetCFrame)
-    if not abilityName or abilityName == "Ninguna Equipada" or abilityName == "Detectando..." then return end
+    if not abilityName or abilityName == "Ninguna Equipada" or abilityName == "Detectando..." or abilityName == "UNEQUIP" then return end
     if not isValidAbilityName(abilityName) then return end
     local network = ReplicatedStorage:FindFirstChild("Network")
     if not network or not network:FindFirstChild("AbilityTrigger") then return end
-    -- Resolver SIEMPRE a modelo de Characters, como en tu Larp Spy
     local targetModel = resolveCharactersModel(targetCharacter)
     if not targetModel then return end
-    -- Mismo formato que tu Larp Spy: FireServer(Nombre, ModeloDeCharacters)
+    -- FIX 1: ultimo filtro antes de disparar, por si el target cambio a un amigo entre frames
+    if isExcludedByName(targetModel.Name) then return end
     network.AbilityTrigger:FireServer(abilityName, targetModel)
+end
+-- FIX 2 MOUSE: solo si Mouse.Target es de verdad parte de un personaje de Characters
+local function getTargetAtMouseExact()
+    local mouse = LocalPlayer:GetMouse()
+    if not mouse then return nil, nil end
+    local targetPart = mouse.Target
+    if not targetPart then return nil, nil end
+    local charsFolder = getCharactersFolder()
+    if not charsFolder then return nil, nil end
+    -- Buscar el modelo padre en Characters
+    local model = targetPart
+    for _ = 1, 10 do
+        if not model then break end
+        if model.Parent == charsFolder then break end
+        model = model.Parent
+    end
+    if not model or model.Parent ~= charsFolder then return nil, nil end
+    -- No pegarle a tu propio personaje
+    if model.Name == LocalPlayer.Name then return nil, nil end
+    -- FIX AMIGOS + lista: si es amigo / excluido, NO es target
+    if isExcludedByName(model.Name) then return nil, nil end
+    -- Invisibles
+    local pl = Players:FindFirstChild(model.Name)
+    if pl and isInvisible(pl) then return nil, nil end
+    if pl then return pl, model end
+    -- NPC
+    if model:FindFirstChildOfClass("Humanoid") then return {Name = model.Name}, model end
+    return nil, nil
 end
 local function getTargetFromPoint(screenPoint, radius)
     local camera = workspace.CurrentCamera
@@ -265,7 +353,6 @@ local function getTargetFromPoint(screenPoint, radius)
             if not isExcluded(player) and not isInvisible(player) then
                 local screenPos, onScreen = camera:WorldToViewportPoint(player.Character.HumanoidRootPart.Position)
                 if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = player
-                    -- FIX: devolver el modelo de Characters, no el player.Character
                     if charsFolder and charsFolder:FindFirstChild(player.Name) then nearestCharacter = charsFolder:FindFirstChild(player.Name) else nearestCharacter = player.Character end
                 end end
             end
@@ -274,17 +361,20 @@ local function getTargetFromPoint(screenPoint, radius)
     local npcs = getNPCs()
     for _, npc in ipairs(npcs) do
         if npc ~= LocalPlayer.Character and npc:FindFirstChild("HumanoidRootPart") and npc:FindFirstChildOfClass("Humanoid") then
-            local screenPos, onScreen = camera:WorldToViewportPoint(npc.HumanoidRootPart.Position)
-            if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = {Name = npc.Name}
-                -- FIX: si el NPC ya esta en Characters, usar ese; si no, usar el NPC tal cual
-                if charsFolder and charsFolder:FindFirstChild(npc.Name) then nearestCharacter = charsFolder:FindFirstChild(npc.Name) else nearestCharacter = npc end
-            end end
+            -- NPCs tambien respetan lista de excluidos por nombre
+            if not isExcludedByName(npc.Name) then
+                local screenPos, onScreen = camera:WorldToViewportPoint(npc.HumanoidRootPart.Position)
+                if onScreen then local distance = (Vector2.new(screenPos.X, screenPos.Y) - screenPoint).Magnitude if distance < radius and distance < shortestDistance then shortestDistance = distance nearestTarget = {Name = npc.Name}
+                    if charsFolder and charsFolder:FindFirstChild(npc.Name) then nearestCharacter = charsFolder:FindFirstChild(npc.Name) else nearestCharacter = npc end
+                end end
+            end
         end
     end
     return nearestTarget, nearestCharacter
 end
 local function getTargetAtCenter() return getTargetFromPoint(Vector2.new(workspace.CurrentCamera.ViewportSize.X / 2, workspace.CurrentCamera.ViewportSize.Y / 2), 150) end
-local function getTargetAtMouse() local mousePos = UIS:GetMouseLocation() if mousePos.X == 0 and mousePos.Y == 0 and lastMousePos.X ~= 0 then mousePos = lastMousePos else lastMousePos = mousePos end return getTargetFromPoint(mousePos, 150) end
+-- FIX 2: MOUSE ya no usa GetMouseLocation + radio 150 + lastMousePos
+local function getTargetAtMouse() return getTargetAtMouseExact() end
 local function getCurrentTarget() if getgenv().SpammerTargetMode == "MOUSE" then return getTargetAtMouse() else return getTargetAtCenter() end end
 local function getMassiveCFrame(targetChar)
     if targetChar and targetChar:FindFirstChild("HumanoidRootPart") then return CFrame.new(targetChar.HumanoidRootPart.Position.X, 1.23913, targetChar.HumanoidRootPart.Position.Z) end
@@ -295,6 +385,8 @@ local function spamLoop()
     while true do
         task.wait(getgenv().SpammerSpeedDelay)
         if getgenv().SpammerClosed then break end
+        -- Refrescar amigos cada cierto tiempo sin frenar el loop
+        refreshFriendsCache(false)
         local selectedName, equippedName, isReady, cdTxt, changeTxt = getAbilityData()
         currentSelectedName = selectedName
         currentEquippedName = equippedName
@@ -302,35 +394,38 @@ local function spamLoop()
         currentCDText = cdTxt or ""
         if changeTxt and changeTxt ~= "" then getgenv().SpammerLastChange = changeTxt end
         if getgenv().SpammerEnabled then
-            if selectedName == "Ninguna Equipada" then currentTargetName = "Ninguno"
+            -- FIX 3: UNEQUIP / sin hab = no spamear, mostrar Ninguno
+            if selectedName == "Ninguna Equipada" or selectedName == "UNEQUIP" then currentTargetName = "Ninguno"
             elseif selectedName == equippedName then
                 local target, char = getCurrentTarget()
                 if isMassiveAbility(equippedName) then
-                    -- FIX V3.5: masivas TAMBIEN mandan modelo de Characters, NO CFrame.
-                    -- Incendia en tu Larp Spy es FireServer("Incendia", Characters[2]), no FireServer("Incendia", CFrame)
                     if currentAbilityReady or not getgenv().SpammerRespectCD then
                         local myChar = LocalPlayer.Character
+                        -- FIX 2 + FIX 1: masivas TAMBIEN ocupan target real, y si es amigo no disparan. Sin target = NO dispara.
                         if target and char and myChar and myChar:FindFirstChild("HumanoidRootPart") then
-                            -- Rango se chequea con HumanoidRootPart, pero se dispara con el modelo de Characters
-                            local charHRP = char:FindFirstChild("HumanoidRootPart")
-                            local dist = charHRP and (myChar.HumanoidRootPart.Position - charHRP.Position).Magnitude or 999
-                            if dist <= getgenv().SpammerMassiveRange then currentTargetName = target.Name fireAbility(char, equippedName, nil)
-                            else currentTargetName = target.Name .. " (Muy Lejos)" fireAbility(char, equippedName, nil) end
+                            if isExcludedByName(char.Name) then currentTargetName = char.Name .. " (Amigo/Excluido)"
+                            else
+                                local charHRP = char:FindFirstChild("HumanoidRootPart")
+                                local dist = charHRP and (myChar.HumanoidRootPart.Position - charHRP.Position).Magnitude or 999
+                                if dist <= getgenv().SpammerMassiveRange then currentTargetName = target.Name fireAbility(char, equippedName, nil)
+                                else currentTargetName = target.Name .. " (Muy Lejos)" end
+                            end
                         else
-                            -- Sin target: no mandar CFrame. Buscar el Characters mas cercano a tu mouse / centro para Incendia
-                            currentTargetName = "Mouse/Dedo (No target)"
-                            local fallbackTarget, fallbackChar = getCurrentTarget()
-                            if fallbackChar then fireAbility(fallbackChar, equippedName, nil) end
+                            currentTargetName = "Ninguno"
+                            -- ANTES: aqui disparaba a Mouse/Dedo sin target. AHORA: no dispara, para que no le pegue a alguien sin apuntar.
                         end
                     end
                 else
                     if target and char then
-                        currentTargetName = target.Name
-                        local isTargetExcluded = false
-                        for _, name in ipairs(getgenv().SpammerExcludeList) do if target.Name:lower() == name:lower() then isTargetExcluded = true break end end
-                        if not isTargetExcluded and (currentAbilityReady or not getgenv().SpammerRespectCD) then
-                            if getgenv().SpammerRangeCheck then local myChar = LocalPlayer.Character if myChar and myChar:FindFirstChild("HumanoidRootPart") and (myChar.HumanoidRootPart.Position - char.HumanoidRootPart.Position).Magnitude <= 50 then fireAbility(char, equippedName, nil) end
-                            else fireAbility(char, equippedName, nil) end
+                        -- FIX 1: checar amigos + lista por nombre del modelo, no solo por lista manual
+                        if isExcludedByName(char.Name) then
+                            currentTargetName = char.Name .. " (Amigo/Excluido)"
+                        else
+                            currentTargetName = target.Name
+                            if currentAbilityReady or not getgenv().SpammerRespectCD then
+                                if getgenv().SpammerRangeCheck then local myChar = LocalPlayer.Character if myChar and myChar:FindFirstChild("HumanoidRootPart") and (myChar.HumanoidRootPart.Position - char.HumanoidRootPart.Position).Magnitude <= 50 then fireAbility(char, equippedName, nil) end
+                                else fireAbility(char, equippedName, nil) end
+                            end
                         end
                     else currentTargetName = "Ninguno" end
                 end
@@ -339,7 +434,7 @@ local function spamLoop()
     end
 end
 
--- GUI IGUAL V3.0 / V3.2 / V3.3 / V3.4
+-- GUI IGUAL V3.0 / V3.2 / V3.3 / V3.4 / V3.5
 local mainOrbit, accentDot, titleGradEntry, toggleBtn, toggleOrbit, toggleBar, toggleTextGrad, rangeBtn, rangeOrbit, rangeBar, rangeTextGrad, cdBtn, cdOrbit, cdBar, cdTextGrad, invisBtn, invisOrbit, invisBar, invisTextGrad, friendBtn, friendOrbit, friendBar, friendTextGrad, excludeBtn, excludeBar, crosshairBtn, crosshairOrbit, crosshairBar, crosshairTextGrad, modeBtn, modeOrbit, modeBar, modeTextGrad, speedSliderFill, speedSliderKnob, speedLabel
 local tabBtns = {}
 local bodySpammer, bodyAjustes, bodyExcluir
@@ -408,7 +503,7 @@ local function createGui()
     local changeLabel = Instance.new("TextLabel") changeLabel.Size = UDim2.new(1, -10, 0, 18) changeLabel.Position = UDim2.new(0, 5, 0, 56) changeLabel.BackgroundTransparency = 1 changeLabel.Text = "Ultimo cambio: -" changeLabel.Font = Enum.Font.GothamBold changeLabel.TextSize = 9 changeLabel.TextColor3 = Color3.fromRGB(255, 195, 45) changeLabel.TextXAlignment = Enum.TextXAlignment.Left changeLabel.Parent = infoHolder getgenv()._SpammerChangeLabel = changeLabel
     local modeInfoLabel = Instance.new("TextLabel") modeInfoLabel.Size = UDim2.new(1, -10, 0, 18) modeInfoLabel.Position = UDim2.new(0, 5, 0, 74) modeInfoLabel.BackgroundTransparency = 1 modeInfoLabel.Text = "Modo: CENTRO" modeInfoLabel.Font = Enum.Font.GothamBold modeInfoLabel.TextSize = 9 modeInfoLabel.TextColor3 = Color3.fromRGB(150, 150, 170) modeInfoLabel.TextXAlignment = Enum.TextXAlignment.Left modeInfoLabel.Parent = infoHolder getgenv()._SpammerModeInfoLabel = modeInfoLabel
     bodyAjustes = Instance.new("Frame") bodyAjustes.Position = UDim2.new(0, 0, 0, 66) bodyAjustes.Size = UDim2.new(1, 0, 1, -66) bodyAjustes.BackgroundTransparency = 1 bodyAjustes.Visible = (getgenv().SpammerTab == "AJUSTES") bodyAjustes.Parent = innerCard
-    friendBtn = Instance.new("TextButton") friendBtn.Position = UDim2.new(0, 12, 0, 6) friendBtn.Size = UDim2.new(1, -24, 0, 28) friendBtn.BackgroundColor3 = Color3.fromRGB(22, 24, 34) friendBtn.Text = "AMIGOS: EXCLUIDOS" friendBtn.Font = Enum.Font.GothamBold friendBtn.TextSize = 10 friendBtn.AutoButtonColor = false friendBtn.Parent = bodyAjustes Instance.new("UICorner", friendBtn).CornerRadius = UDim.new(0, 6) friendOrbit = attachOrbitLine(friendBtn, THEMES.SEARCH.seq, 1.35, 180) friendTextGrad = attachTextGradient(friendBtn, THEMES.SEARCH.seq, 0.7) friendBar = Instance.new("Frame") friendBar.AnchorPoint = Vector2.new(0.5, 1) friendBar.Position = UDim2.new(0.5, 0, 1, -2) friendBar.Size = UDim2.new(0.65, 0, 0, 2) friendBar.BackgroundColor3 = THEMES.TEST_ON.main friendBar.BorderSizePixel = 0 friendBar.Parent = friendBtn Instance.new("UICorner", friendBar).CornerRadius = UDim.new(1, 0) friendBtn.MouseButton1Click:Connect(function() getgenv().SpammerExcludeFriends = not getgenv().SpammerExcludeFriends refreshVisualState() triggerActionPulse(getgenv().SpammerExcludeFriends and THEMES.TEST_ON.main or THEMES.SEARCH.main) end)
+    friendBtn = Instance.new("TextButton") friendBtn.Position = UDim2.new(0, 12, 0, 6) friendBtn.Size = UDim2.new(1, -24, 0, 28) friendBtn.BackgroundColor3 = Color3.fromRGB(22, 24, 34) friendBtn.Text = "AMIGOS: EXCLUIDOS" friendBtn.Font = Enum.Font.GothamBold friendBtn.TextSize = 10 friendBtn.AutoButtonColor = false friendBtn.Parent = bodyAjustes Instance.new("UICorner", friendBtn).CornerRadius = UDim.new(0, 6) friendOrbit = attachOrbitLine(friendBtn, THEMES.SEARCH.seq, 1.35, 180) friendTextGrad = attachTextGradient(friendBtn, THEMES.SEARCH.seq, 0.7) friendBar = Instance.new("Frame") friendBar.AnchorPoint = Vector2.new(0.5, 1) friendBar.Position = UDim2.new(0.5, 0, 1, -2) friendBar.Size = UDim2.new(0.65, 0, 0, 2) friendBar.BackgroundColor3 = THEMES.TEST_ON.main friendBar.BorderSizePixel = 0 friendBar.Parent = friendBtn Instance.new("UICorner", friendBar).CornerRadius = UDim.new(1, 0) friendBtn.MouseButton1Click:Connect(function() getgenv().SpammerExcludeFriends = not getgenv().SpammerExcludeFriends if getgenv().SpammerExcludeFriends then refreshFriendsCache(true) end refreshVisualState() triggerActionPulse(getgenv().SpammerExcludeFriends and THEMES.TEST_ON.main or THEMES.SEARCH.main) end)
     bodyExcluir = Instance.new("Frame") bodyExcluir.Position = UDim2.new(0, 0, 0, 66) bodyExcluir.Size = UDim2.new(1, 0, 1, -66) bodyExcluir.BackgroundTransparency = 1 bodyExcluir.Visible = (getgenv().SpammerTab == "EXCLUIR") bodyExcluir.Parent = innerCard
     local exclScroll = Instance.new("ScrollingFrame") exclScroll.Position = UDim2.new(0, 12, 0, 6) exclScroll.Size = UDim2.new(1, -24, 1, -50) exclScroll.BackgroundTransparency = 1 exclScroll.BorderSizePixel = 0 exclScroll.ScrollBarThickness = 4 exclScroll.CanvasSize = UDim2.new(0, 0, 0, 0) exclScroll.Parent = bodyExcluir
     local exclLayout = Instance.new("UIListLayout") exclLayout.SortOrder = Enum.SortOrder.LayoutOrder exclLayout.Padding = UDim.new(0, 4) exclLayout.Parent = exclScroll
@@ -434,6 +529,8 @@ local function createCenterCrosshair()
 end
 createGui()
 createCenterCrosshair()
+-- Precargar amigos al inicio para que ya ignore desde el primer segundo
+refreshFriendsCache(true)
 getgenv().SpammerRenderConn = RunService.RenderStepped:Connect(function(dt)
     if getgenv().SpammerClosed then return end
     if pulseBoost > 0 then pulseBoost = math.max(0, pulseBoost - dt * 950) end
@@ -442,7 +539,7 @@ getgenv().SpammerRenderConn = RunService.RenderStepped:Connect(function(dt)
     for _, item in ipairs(shimmerGradients) do if item.grad and item.grad.Parent then local wave = math.sin(now * item.speed * 2 + item.phase) * 0.45 item.grad.Offset = Vector2.new(wave, 0) end end
     if abilityLabel and abilityLabel.Parent then
         abilityLabel.Text = "Habilidad: " .. currentSelectedName
-        if currentSelectedName == "Ninguna Equipada" then cdLabel.Text = "Estado: [SIN HABILIDAD]" cdLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+        if currentSelectedName == "Ninguna Equipada" or currentSelectedName == "UNEQUIP" then cdLabel.Text = "Estado: [SIN HABILIDAD - UNEQUIP]" cdLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
         elseif currentSelectedName ~= currentEquippedName then cdLabel.Text = "Estado: [ESPERANDO...]" cdLabel.TextColor3 = Color3.fromRGB(255, 170, 0)
         elseif not currentAbilityReady then if currentCDText ~= "" then cdLabel.Text = "Estado: [EN CD - " .. currentCDText .. "]" else cdLabel.Text = "Estado: [EN CD]" end cdLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
         else cdLabel.Text = "Estado: [LISTA]" cdLabel.TextColor3 = Color3.fromRGB(0, 255, 170) end
