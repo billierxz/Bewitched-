@@ -481,7 +481,7 @@ local function checkKey()
     if typed == CORRECT_KEY then
         keyAccepted = true
         getgenv().BewitchedKeyPassed = true
-        pcall(function() BewitchedCleanOldESP() end)
+        -- V16: ANTES aqui se llamaba BewitchedCleanOldESP() y DESTRUIA los carteles del ESP de personas que el V66 ya habia creado al cargar, y ese loop nunca los volvia a crear -> el ESP de personas nunca se veia. La limpieza de ejecuciones viejas ya la hace el propio V66 al cargar (clearAllESPVisuals), asi que aqui NO se destruye nada.
         getgenv().BewitchedPausedForKey = false
         pcall(function() local s = getgenv().BewitchedSavedBeforeKey if s then if s.ESPEnabled ~= nil then getgenv().ESPEnabled = s.ESPEnabled end if s.ESPStuffGrimoire ~= nil then getgenv().ESPStuffGrimoire = s.ESPStuffGrimoire end if s.ESPStuffAll ~= nil then getgenv().ESPStuffAll = s.ESPStuffAll end if s.ESPOnlyFriends ~= nil then getgenv().ESPOnlyFriends = s.ESPOnlyFriends end if s.IncColorEnabled ~= nil then getgenv().IncColorEnabled = s.IncColorEnabled end if s.IncColorPresetName then getgenv().IncColorPresetName = s.IncColorPresetName end end end)
         statusLabel.Text = "✅ Key correcta! Bienvenido - by billierxz - Abriendo Bewitched..."
@@ -6509,9 +6509,13 @@ function BewitchedApplyDecorBlend()
         local win = getgenv().BewitchedWindowRef
         if not win or not win.Body then local L = getgenv().BewitchedAirflowLibrary if L and L.Windows and #L.Windows > 0 then win = L.Windows[#L.Windows] end end
         if win and win.Body then
+            -- V16: la deco generica tambien respeta la intensidad
+            local gen = win.Body:FindFirstChild("BewitchedGenericDecor")
+            if gen and gen.Visible ~= false then gen.GroupTransparency = 1 - inten end
             local cont = win.Body:FindFirstChild("BewitchedDecor")
             if cont and cont.Visible then
-                cont.GroupTransparency = 1 - blend * inten
+                -- V16: ANTES era 1 - blend*inten, asi que con MEZCLA en 0 la deco quedaba en transparencia 1 (invisible) aunque INTENSIDAD estuviera en 100. Ahora la deco la manda la INTENSIDAD sola; la MEZCLA solo apaga la foto BG.
+                cont.GroupTransparency = 1 - inten
             end
         end
     end)
@@ -8760,29 +8764,30 @@ function openBewitchedMain()
     if getgenv().ESPEnabled and getgenv().ESPOnlyMode then getgenv().ESPOnlyMode = false end
     if getgenv().ESPOnlyFriends and getgenv().ESPOnlyMode then getgenv().ESPOnlyMode = false end
     local espAllToggle, espOnlyToggle, espFriendsToggle
-    espAllToggle = ESP:CreateToggle({ Name = "ESP ALL", Desc = "ESP de jugadores", Default = getgenv().ESPEnabled == nil and true or getgenv().ESPEnabled, Callback = function(v) getgenv().ESPEnabled = v getgenv().ESPHideGame = v if v then getgenv().ESPOnlyMode = false getgenv().ESPOnlyFriends = false pcall(function() if espOnlyToggle then espOnlyToggle:Set(false, true) end end) pcall(function() if espFriendsToggle then espFriendsToggle:Set(false, true) end end) end end }) -- V9: ESP prendido = overhead del juego escondido (2do ESP: solo nombre, otro color)
-    ESP:CreateToggle({ Name = "SHOW ESP IN CHAR", Desc = "Antes TEST", Default = getgenv().ESPTest or false, Callback = function(v) getgenv().ESPTest = v end })
+    espAllToggle = ESP:CreateToggle({ Name = "ESP ALL", Desc = "ESP de jugadores", Default = getgenv().ESPEnabled == nil and true or getgenv().ESPEnabled, Callback = function(v) getgenv().ESPEnabled = v getgenv().ESPHideGame = v if v then getgenv().ESPOnlyMode = false getgenv().ESPOnlyFriends = false pcall(function() if espOnlyToggle then espOnlyToggle:Set(false) end end) pcall(function() if espFriendsToggle then espFriendsToggle:Set(false) end end) end end }) -- V9: ESP prendido = overhead del juego escondido (2do ESP: solo nombre, otro color)
+    ESP:CreateToggle({ Name = "Testing esp", Desc = "Muestra tu propio ESP", Default = getgenv().ESPTest or false, Callback = function(v) getgenv().ESPTest = v end })
     ESP:CreateToggle({ Name = "TAGS", Desc = "Ocultar tags del juego", Default = getgenv().ESPHideGame or false, Callback = function(v) getgenv().ESPHideGame = v end })
     ESP:CreateToggle({ Name = "DOT", Desc = "Punto en torso", Default = getgenv().ESPDot == nil and true or getgenv().ESPDot, Callback = function(v) getgenv().ESPDot = v end })
     ESP:CreateSection("ESP ONLY - SOLO ESTOS")
-    espOnlyToggle = ESP:CreateToggle({ Name = "ESP ONLY MODE", Desc = "Solo la lista de abajo", Default = getgenv().ESPOnlyMode or false, Callback = function(v) getgenv().ESPOnlyMode = v if v then getgenv().ESPEnabled = false getgenv().ESPOnlyFriends = false pcall(function() if espAllToggle then espAllToggle:Set(false, true) end end) pcall(function() if espFriendsToggle then espFriendsToggle:Set(false, true) end end) end end })
-    espFriendsToggle = ESP:CreateToggle({ Name = "ESP ONLY FRIENDS", Desc = "Quita todos los ESP y solo pone ESP a tus amigos en el servidor", Default = getgenv().ESPOnlyFriends or false, Callback = function(v) getgenv().ESPOnlyFriends = v if v then getgenv().ESPOnlyMode = false getgenv().ESPEnabled = true getgenv().ESPHideGame = true pcall(function() if espOnlyToggle then espOnlyToggle:Set(false, true) end end) pcall(function() if espAllToggle then espAllToggle:Set(true, true) end end) end end })
+    espOnlyToggle = ESP:CreateToggle({ Name = "ESP ONLY MODE", Desc = "Solo la lista de abajo", Default = getgenv().ESPOnlyMode or false, Callback = function(v) getgenv().ESPOnlyMode = v if v then getgenv().ESPEnabled = false getgenv().ESPOnlyFriends = false pcall(function() if espAllToggle then espAllToggle:Set(false) end end) pcall(function() if espFriendsToggle then espFriendsToggle:Set(false) end end) end end })
+    espFriendsToggle = ESP:CreateToggle({ Name = "ESP ONLY FRIENDS", Desc = "Quita todos los ESP y solo pone ESP a tus amigos en el servidor", Default = getgenv().ESPOnlyFriends or false, Callback = function(v) getgenv().ESPOnlyFriends = v if v then getgenv().ESPOnlyMode = false getgenv().ESPEnabled = true getgenv().ESPHideGame = true pcall(function() if espOnlyToggle then espOnlyToggle:Set(false) end end) pcall(function() if espAllToggle then espAllToggle:Set(true) end end) end end })
     ESP:CreateInput({ Name = "ESP ONLY - buscar jugador", Desc = "Buscador arriba de la lista", Placeholder = "Buscar jugador...", Callback = function(t) getgenv().BewitchedESPOnlyInput = t end })
     ESP:CreateButton({ Name = "ANADIR A ESP ONLY", Desc = "Anade a la lista ESP Only", Callback = function() local n = findPlayerByName(getgenv().BewitchedESPOnlyInput) if n then getgenv().ESPOnlyList = getgenv().ESPOnlyList or {} table.insert(getgenv().ESPOnlyList, {user = n}) end end })
     ESP:CreateButton({ Name = "LIMPIAR ESP ONLY", Desc = "Borra la lista ESP Only", Callback = function() getgenv().ESPOnlyList = {} end })
     ESP:CreateSection("ESP STUFF")
-    ESP:CreateToggle({ Name = "ESP STUFF ALL", Desc = "Activa TODOS los de ESP Stuff y se ven como activados", Default = getgenv().ESPStuffAll or false, Callback = function(v) getgenv().ESPStuffAll = v if getgenv().AIOConfig and getgenv().AIOConfig.esp then for k,_ in pairs(getgenv().AIOConfig.esp) do getgenv().AIOConfig.esp[k] = v end end getgenv().ESPStuffGrimoire = v
+    local espStuffAllToggle
+    espStuffAllToggle = ESP:CreateToggle({ Name = "ESP STUFF ALL", Desc = "Activa TODOS los de ESP Stuff y se ven como activados", Default = getgenv().ESPStuffAll or false, Callback = function(v) getgenv().ESPStuffAll = v if getgenv().AIOConfig and getgenv().AIOConfig.esp then for k,_ in pairs(getgenv().AIOConfig.esp) do getgenv().AIOConfig.esp[k] = v end end getgenv().ESPStuffGrimoire = v
         -- V9: los botones individuales TAMBIEN se activan visualmente (antes solo cambiaba el global, los toggles se quedaban apagados)
         pcall(function() BewitchedSyncEspStuffToggles(v) end)
     end })
-    ESP:CreateToggle({ Name = "GRIMOIRE", Desc = "Se ve desde muy lejos, sigue en mano / backpack", Default = getgenv().ESPStuffGrimoire or false, Callback = function(v) getgenv().ESPStuffGrimoire = v end })
-    ESP:CreateToggle({ Name = "TOTEM", Desc = "TOTEM", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Totem = v end end })
-    ESP:CreateToggle({ Name = "ANCESTOR", Desc = "ANCESTOR", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Ancestor = v end end })
-    ESP:CreateToggle({ Name = "BONES", Desc = "BONES", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Bones = v end end })
-    ESP:CreateToggle({ Name = "OAK TREE", Desc = "Oak Tree - WhiteOakTree, blanco, con Tree Status si esta activo", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.OakTree = v end end })
-    ESP:CreateToggle({ Name = "RED OAK", Desc = "RedOak - RedOakTree, rojo", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.RedOak = v end end })
-    ESP:CreateToggle({ Name = "SIGIL", Desc = "SIGIL", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Sigil = v end end })
-    ESP:CreateToggle({ Name = "DAGGER", Desc = "DAGGER", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Dagger = v end end })
+    ESP:CreateToggle({ Name = "GRIMOIRE", Desc = "Se ve desde muy lejos, sigue en mano / backpack", Default = getgenv().ESPStuffGrimoire or false, Callback = function(v) getgenv().ESPStuffGrimoire = v if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "TOTEM", Desc = "TOTEM", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Totem = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "ANCESTOR", Desc = "ANCESTOR", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Ancestor = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "BONES", Desc = "BONES", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Bones = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "OAK TREE", Desc = "Oak Tree - WhiteOakTree, blanco, con Tree Status si esta activo", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.OakTree = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "RED OAK", Desc = "RedOak - RedOakTree, rojo", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.RedOak = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "SIGIL", Desc = "SIGIL", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Sigil = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "DAGGER", Desc = "DAGGER", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Dagger = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
     local CC = Window:CreateTab({ Name = "CUSTOM COLOR", Desc = "Incendia - Presets", Icon = "palette" })
     getgenv().BewitchedCcTabRef = CC
     CC:CreateSection("CUSTOM COLOR - INCENDIA V78.4 - PRESETS")
@@ -11219,8 +11224,8 @@ task.spawn(function()
                 end
             end)
         end
-        for _,cfg in pairs(espConfigs) do
-            if getgenv().AIOConfig.esp[cfg.key] or getgenv().AIOConfig.esp.All or getgenv().ESPStuffAll then
+        for _,cfg in pairs(espConfigs) do             -- V16: ANTES este if solo creaba el ESP, nunca lo destruia al apagar -> seguian viendose aunque el toggle estuviera OFF. Ahora: si esta apagado, se destruye en el mismo tick.
+            if not (getgenv().AIOConfig.esp[cfg.key] or getgenv().AIOConfig.esp.All or getgenv().ESPStuffAll) then pcall(function() destroyESP(cfg.key) end) else
                 local obj = nil
                 if cfg.key=="Totem" then
                     local g = workspace:FindFirstChild("Game")
@@ -11939,6 +11944,8 @@ getgenv().ESPRenderConn=RunService.RenderStepped:Connect(function(dt)
     local now=tick() for _, item in ipairs(shimmerGradients) do if item.grad and item.grad.Parent then local wave=math.sin(now*item.speed*2+item.phase)*0.45 item.grad.Offset=Vector2.new(wave,0) end end
     local myGameChar=getRealChar(LocalPlayer) local myRoot=myGameChar and (myGameChar:FindFirstChild("HumanoidRootPart") or myGameChar.PrimaryPart) local visibleCount=0
     for plr, data in pairs(espObjects) do
+        -- V16 self-heal: si el cartel de este jugador quedo destruido (por un unload viejo o una re-ejecucion), recrearlo en vez de dejar el ESP muerto para siempre
+        if not data.infoGui or not data.infoGui.Parent then pcall(function() setupPlayerESP(plr) end) data = espObjects[plr] or data if not data.infoGui or not data.infoGui.Parent then continue end end
         local gameChar=getRealChar(plr) local root=gameChar and (gameChar:FindFirstChild("HumanoidRootPart") or gameChar.PrimaryPart) local torso=gameChar and (gameChar:FindFirstChild("UpperTorso") or gameChar:FindFirstChild("Torso") or gameChar:FindFirstChild("HumanoidRootPart")) local hum=gameChar and gameChar:FindFirstChildOfClass("Humanoid")
         local showESP = (getgenv().ESPEnabled or getgenv().ESPOnlyMode) and gameChar and root and torso and hum and isPlayerTargeted(plr) and shouldShowSelf(plr) and not isInLobby(plr, gameChar) and data.cachedChar~="?" and data.cachedChar~=""
         if showESP then
@@ -11989,7 +11996,7 @@ getgenv().ESPRenderConn=RunService.RenderStepped:Connect(function(dt)
     end
     if statusLbl1 and statusLbl1.Parent then
         local mode = getgenv().ESPOnlyMode and "SOLO LISTA ("..#getgenv().ESPOnlyList..")" or (getgenv().ESPEnabled and "Todos" or "Apagado")
-        local tt=getgenv().ESPTest and " [SHOW CHAR]" or "" local dt=getgenv().ESPDot and "" or " [SIN PUNTO]"
+        local tt=getgenv().ESPTest and " [TESTING ESP]" or "" local dt=getgenv().ESPDot and "" or " [SIN PUNTO]"
         local ss = (getgenv().ESPEnabled or getgenv().ESPOnlyMode) and string.format("ACTIVO (%d)%s%s • %s",visibleCount,tt,dt,mode) or "DESACTIVADO • Prende ESP ALL o ESP ONLY"
         if lastStatus1~=ss then statusLbl1.Text=ss statusLbl1.TextColor3=(getgenv().ESPEnabled or getgenv().ESPOnlyMode) and THEMES.ON.main or THEMES.OFF.main lastStatus1=ss end
     end
