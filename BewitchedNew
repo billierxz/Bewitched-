@@ -21,7 +21,7 @@ local function BewitchedCleanOldESP()
         local cs = game:GetService("CollectionService")
         for _, v in ipairs(cs:GetTagged("ESP34_Totem")) do pcall(function() v:Destroy() end) end
         for _, v in ipairs(cs:GetTagged("ESP34_Ancestor")) do pcall(function() v:Destroy() end) end
-        for _, v in ipairs(cs:GetTagged("ESP34_OldWitchHouse")) do pcall(function() v:Destroy() end) end
+        for _, v in ipairs(cs:GetTagged("ESzP34_OldWitchHouse")) do pcall(function() v:Destroy() end) end
         for _, v in ipairs(cs:GetTagged("ESP34_WhiteTree")) do pcall(function() v:Destroy() end) end
         for _, v in ipairs(cs:GetTagged("ESP34_OakTree")) do pcall(function() v:Destroy() end) end
         for _, v in ipairs(cs:GetTagged("ESP34_RedOak")) do pcall(function() v:Destroy() end) end
@@ -85,7 +85,7 @@ end
 
 -- ============================================================
 -- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
--- V1.2 - by billierxz
+-- V1.2 - by billierx
 -- Flujo: 1) Sale GUI de Key -> 2) Pones NUBPAYEZSCRIPT -> 3) Se destruye y abre Bewitched
 -- ============================================================
 local TweenService = game:GetService("TweenService")
@@ -5479,16 +5479,39 @@ function BewitchedApplyTheme(name, transition)
         old.Stroke = Color3.fromRGB(40,32,41) old.StrokeHover = Color3.fromRGB(88,70,90) old.Accent = Color3.fromRGB(235,199,246) old.AccentDark = Color3.fromRGB(24,18,26)
         old.Text = Color3.fromRGB(233,229,234) old.Muted = Color3.fromRGB(125,115,126)
     end
-    local function closeTo(a, b) if not a or not b then return false end return math.abs(a.R-b.R) < 0.01 and math.abs(a.G-b.G) < 0.01 and math.abs(a.B-b.B) < 0.01 end
+    -- MAPEO MEZCLADO A AIRFLOW: antes solo cambiaba colores que coincidian EXACTO con el tema viejo.
+    -- Airflow usa muchos blancos, negros y grises que NO son del tema, por eso Winter se veia igual.
+    -- Ahora: 1) exacto, 2) cercano por distancia, 3) blanco->Text, negro->Background, gris->Muted/Surface.
+    local function dist(a, b) return math.sqrt((a.R-b.R)^2 + (a.G-b.G)^2 + (a.B-b.B)^2) end
     local mapList = {
-        {old.Background, newBg}, {old.Surface, newSurf}, {old.Surface2, newSurf2}, {old.Surface3, newSurf3},
-        {old.Stroke, newStroke}, {old.StrokeHover, newStrokeHover}, {old.Accent, newAccent}, {old.AccentDark, newBg},
-        {old.Text, newText}, {old.Muted, newMuted},
+        {old.Background, newBg, "Background"}, {old.Surface, newSurf, "Surface"}, {old.Surface2, newSurf2, "Surface2"}, {old.Surface3, newSurf3, "Surface3"},
+        {old.Stroke, newStroke, "Stroke"}, {old.StrokeHover, newStrokeHover, "StrokeHover"}, {old.Accent, newAccent, "Accent"}, {old.AccentDark, newBg, "AccentDark"},
+        {old.Text, newText, "Text"}, {old.Muted, newMuted, "Muted"},
     }
     local function mapColor(c)
-        for _, pair in ipairs(mapList) do if closeTo(c, pair[1]) then return pair[2] end end
+        if not c then return nil end
+        -- Blanco puro / casi blanco (titulos, iconos) -> Text del tema nuevo
+        if c.R > 0.85 and c.G > 0.85 and c.B > 0.85 then return newText end
+        -- Negro puro / casi negro (fondos, sombras) -> Background del tema nuevo
+        if c.R < 0.12 and c.G < 0.12 and c.B < 0.12 then return newBg end
+        local best, bestD = nil, 999
+        local secondD = 999
+        for _, pair in ipairs(mapList) do
+            local d = dist(c, pair[1])
+            if d < bestD then secondD = bestD bestD = d best = pair[2] end
+        end
+        -- Cercano: si esta a menos de 0.20 del color viejo, es de ese rol
+        if bestD < 0.20 and (secondD - bestD) > 0.02 then return best end
+        -- Gris neutro (R~G~B) -> Muted si es medio, Surface si es oscuro
+        if math.abs(c.R-c.G) < 0.05 and math.abs(c.G-c.B) < 0.05 then
+            local lum = (c.R + c.G + c.B) / 3
+            if lum > 0.55 then return newMuted end
+            if lum > 0.30 then return newSurf end
+            return newBg
+        end
         return nil
     end
+    local function closeTo(a, b) if not a or not b then return false end return dist(a, b) < 0.01 end
     -- 1) Actualizar Library.Theme EN SU LUGAR: asi todo lo nuevo que cree Airflow ya sale con el tema nuevo
     pcall(function()
         if getgenv().BewitchedAirflowLibrary and getgenv().BewitchedAirflowLibrary.Theme then
@@ -5682,7 +5705,7 @@ function BewitchedBuildBgGalleryInAirflow()
         for idx, b in ipairs(list2) do
             local card = Instance.new("TextButton")
             card.Text = "" card.BackgroundColor3 = Color3.fromRGB(35,35,45) card.BorderSizePixel = 0 card.AutoButtonColor = true
-            card.Parent = scroll
+            card.ClipsDescendants = false card.Parent = scroll
             local cc2 = Instance.new("UICorner") cc2.CornerRadius = UDim.new(0, 6) cc2.Parent = card
             local img = Instance.new("ImageLabel")
             img.Size = UDim2.new(1, 0, 1, -14) img.BackgroundTransparency = 1 img.Image = BewitchedGetImage(b.url) img.ScaleType = Enum.ScaleType.Crop
@@ -5694,11 +5717,11 @@ function BewitchedBuildBgGalleryInAirflow()
             lbl.Parent = card
             -- X arriba a la derecha: borrar
             local xBtn = Instance.new("TextButton")
-            xBtn.Size = UDim2.new(0, 16, 0, 16) xBtn.Position = UDim2.new(1, -18, 0, 2) xBtn.BackgroundColor3 = Color3.fromRGB(200,40,60) xBtn.Text = "X" xBtn.Font = Enum.Font.GothamBold xBtn.TextSize = 10 xBtn.TextColor3 = Color3.fromRGB(255,255,255) xBtn.ZIndex = 3 xBtn.Parent = card
+            xBtn.Size = UDim2.new(0, 20, 0, 20) xBtn.Position = UDim2.new(1, -18, 0, 2) xBtn.BackgroundColor3 = Color3.fromRGB(200,40,60) xBtn.Text = "X" xBtn.Font = Enum.Font.GothamBold xBtn.TextSize = 12 xBtn.TextColor3 = Color3.fromRGB(255,255,255) xBtn.ZIndex = 10 xBtn.Parent = card
             local xc = Instance.new("UICorner") xc.CornerRadius = UDim.new(1, 0) xc.Parent = xBtn
             -- Lapiz arriba a la izquierda: editar nombre y link
             local editBtn = Instance.new("TextButton")
-            editBtn.Size = UDim2.new(0, 16, 0, 16) editBtn.Position = UDim2.new(0, 2, 0, 2) editBtn.BackgroundColor3 = Color3.fromRGB(45,125,245) editBtn.Text = "✎" editBtn.Font = Enum.Font.GothamBold editBtn.TextSize = 10 editBtn.TextColor3 = Color3.fromRGB(255,255,255) editBtn.ZIndex = 3 editBtn.Parent = card
+            editBtn.Size = UDim2.new(0, 20, 0, 20) editBtn.Position = UDim2.new(0, 2, 0, 2) editBtn.BackgroundColor3 = Color3.fromRGB(45,125,245) editBtn.Text = "E" editBtn.Font = Enum.Font.GothamBold editBtn.TextSize = 12 editBtn.TextColor3 = Color3.fromRGB(255,255,255) editBtn.ZIndex = 10 editBtn.Parent = card
             local ec2 = Instance.new("UICorner") ec2.CornerRadius = UDim.new(1, 0) ec2.Parent = editBtn
             local _b = b local _idx = idx
             card.MouseButton1Click:Connect(function()
@@ -5767,7 +5790,7 @@ function BewitchedBuildWheelGalleryInAirflow()
         for idx, b in ipairs(list2) do
             local card = Instance.new("TextButton")
             card.Text = "" card.BackgroundColor3 = Color3.fromRGB(35,35,45) card.BorderSizePixel = 0 card.AutoButtonColor = true
-            card.Parent = scroll
+            card.ClipsDescendants = false card.Parent = scroll
             local cc2 = Instance.new("UICorner") cc2.CornerRadius = UDim.new(0, 6) cc2.Parent = card
             local img = Instance.new("ImageLabel")
             img.Size = UDim2.new(1, 0, 1, -14) img.BackgroundTransparency = 1 img.Image = BewitchedGetImage(b.url) img.ScaleType = Enum.ScaleType.Crop
@@ -5778,10 +5801,10 @@ function BewitchedBuildWheelGalleryInAirflow()
             lbl.Font = Enum.Font.GothamBold lbl.TextSize = 9 lbl.TextColor3 = Color3.fromRGB(255,255,255) lbl.TextTruncate = Enum.TextTruncate.AtEnd
             lbl.Parent = card
             local xBtn = Instance.new("TextButton")
-            xBtn.Size = UDim2.new(0, 16, 0, 16) xBtn.Position = UDim2.new(1, -18, 0, 2) xBtn.BackgroundColor3 = Color3.fromRGB(200,40,60) xBtn.Text = "X" xBtn.Font = Enum.Font.GothamBold xBtn.TextSize = 10 xBtn.TextColor3 = Color3.fromRGB(255,255,255) xBtn.ZIndex = 3 xBtn.Parent = card
+            xBtn.Size = UDim2.new(0, 20, 0, 20) xBtn.Position = UDim2.new(1, -18, 0, 2) xBtn.BackgroundColor3 = Color3.fromRGB(200,40,60) xBtn.Text = "X" xBtn.Font = Enum.Font.GothamBold xBtn.TextSize = 12 xBtn.TextColor3 = Color3.fromRGB(255,255,255) xBtn.ZIndex = 10 xBtn.Parent = card
             local xc = Instance.new("UICorner") xc.CornerRadius = UDim.new(1, 0) xc.Parent = xBtn
             local editBtn = Instance.new("TextButton")
-            editBtn.Size = UDim2.new(0, 16, 0, 16) editBtn.Position = UDim2.new(0, 2, 0, 2) editBtn.BackgroundColor3 = Color3.fromRGB(45,125,245) editBtn.Text = "✎" editBtn.Font = Enum.Font.GothamBold editBtn.TextSize = 10 editBtn.TextColor3 = Color3.fromRGB(255,255,255) editBtn.ZIndex = 3 editBtn.Parent = card
+            editBtn.Size = UDim2.new(0, 20, 0, 20) editBtn.Position = UDim2.new(0, 2, 0, 2) editBtn.BackgroundColor3 = Color3.fromRGB(45,125,245) editBtn.Text = "E" editBtn.Font = Enum.Font.GothamBold editBtn.TextSize = 12 editBtn.TextColor3 = Color3.fromRGB(255,255,255) editBtn.ZIndex = 10 editBtn.Parent = card
             local ec2 = Instance.new("UICorner") ec2.CornerRadius = UDim.new(1, 0) ec2.Parent = editBtn
             local _b = b local _idx = idx
             card.MouseButton1Click:Connect(function()
@@ -5812,6 +5835,53 @@ end
 -- Compat: si algo llama a la vieja funcion, ahora construye la galeria dentro de Airflow
 function BewitchedOpenBgGallery() BewitchedBuildBgGalleryInAirflow() end
 
+
+-- ================= PALETAS: SISTEMA DE DESLIZADO (drag) COMO SEPTUS =================
+-- Antes las paletas solo usaban MouseButton1Click (un salto), por eso se sentian bug.
+-- Ahora: InputBegan empieza arrastre, InputChanged (MouseMovement/Touch) desliza el punto,
+-- InputEnded lo suelta. Funciona para: barra hue, area 2D, barra gradient, sliders.
+local function BewitchedMakeDraggable(bar, dot, onDrag)
+    local dragging = false
+    local UIS = game:GetService("UserInputService")
+    local function updateFromInput(pos)
+        local absPos = bar.AbsolutePosition
+        local absSize = bar.AbsoluteSize
+        if absSize.X == 0 or absSize.Y == 0 then return end
+        local rx = math.clamp((pos.X - absPos.X) / absSize.X, 0, 1)
+        local ry = math.clamp((pos.Y - absPos.Y) / absSize.Y, 0, 1)
+        if dot then
+            dot.Position = UDim2.new(rx, -dot.AbsoluteSize.X/2, ry, -dot.AbsoluteSize.Y/2)
+            -- Para barras horizontales (hue), el punto solo se mueve en X, Y centrado
+            if absSize.Y < 24 then dot.Position = UDim2.new(rx, -dot.AbsoluteSize.X/2, 0.5, -dot.AbsoluteSize.Y/2) end
+        end
+        if onDrag then onDrag(rx, ry) end
+    end
+    bar.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            updateFromInput(inp.Position)
+        end
+    end)
+    bar.InputEnded:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+    UIS.InputChanged:Connect(function(inp)
+        if not dragging then return end
+        if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+            updateFromInput(inp.Position)
+        end
+    end)
+    -- Click simple tambien funciona (por si no arrastran)
+    if bar:IsA("TextButton") or bar:IsA("ImageButton") then
+        bar.MouseButton1Click:Connect(function()
+            local ms = game:GetService("Players").LocalPlayer:GetMouse()
+            updateFromInput(Vector2.new(ms.X, ms.Y))
+        end)
+    end
+    return updateFromInput
+end
 -- ================= TIME OF DAY (como en la foto) =================
 getgenv().BewitchedTimeOfDayEnabled = getgenv().BewitchedTimeOfDayEnabled or false
 function BewitchedApplyTimeOfDayNow()
@@ -5879,17 +5949,30 @@ function BewitchedBuildNewThemeEditor()
         local previewTitle = Instance.new("TextLabel") previewTitle.Size = UDim2.new(0.4,0,0,16) previewTitle.Position = UDim2.new(0.58,0,0,32) previewTitle.BackgroundTransparency = 1 previewTitle.Text = "PREVIEW" previewTitle.Font = Enum.Font.GothamBold previewTitle.TextSize = 11 previewTitle.TextColor3 = Color3.fromRGB(170,170,170) previewTitle.TextXAlignment = Enum.TextXAlignment.Left previewTitle.Parent = frame
         local previewGui = Instance.new("Frame") previewGui.Name = "NewThemePreviewGui" previewGui.Size = UDim2.new(0.4,0,0,200) previewGui.Position = UDim2.new(0.58,0,0,52) previewGui.BackgroundColor3 = Color3.fromRGB(40,41,41) previewGui.BorderSizePixel = 0 previewGui.Parent = frame
         local pgc = Instance.new("UICorner") pgc.CornerRadius = UDim.new(0, 8) pgc.Parent = previewGui
-        local previewSidebar = Instance.new("Frame") previewSidebar.Size = UDim2.new(0, 50, 1, 0) previewSidebar.BackgroundTransparency = 1 previewSidebar.Parent = previewGui
-        local previewHome = Instance.new("TextLabel") previewHome.Size = UDim2.new(1,0,0,16) previewHome.Position = UDim2.new(0,6,0,8) previewHome.BackgroundTransparency = 1 previewHome.Text = "Home" previewHome.Font = Enum.Font.GothamBold previewHome.TextSize = 10 previewHome.TextColor3 = Color3.fromRGB(255,255,255) previewHome.TextXAlignment = Enum.TextXAlignment.Left previewHome.Parent = previewSidebar
-        local previewTab = Instance.new("Frame") previewTab.Size = UDim2.new(1,-8,0,16) previewTab.Position = UDim2.new(0,4,0,30) previewTab.BackgroundColor3 = Color3.fromRGB(51,51,51) previewTab.BorderSizePixel = 0 previewTab.Parent = previewSidebar
+        -- PREVIEW = LA GUI DE AIRFLOW REAL, no una random: mismos tabs, mismo titulo, mismos controles
+        local previewSidebar = Instance.new("Frame") previewSidebar.Size = UDim2.new(0, 52, 1, 0) previewSidebar.BackgroundTransparency = 1 previewSidebar.Parent = previewGui
+        local previewTitleLbl = Instance.new("TextLabel") previewTitleLbl.Size = UDim2.new(1,0,0,12) previewTitleLbl.Position = UDim2.new(0,4,0,4) previewTitleLbl.BackgroundTransparency = 1 previewTitleLbl.Text = "Bewitched" previewTitleLbl.Font = Enum.Font.GothamBold previewTitleLbl.TextSize = 9 previewTitleLbl.TextColor3 = Color3.fromRGB(255,255,255) previewTitleLbl.TextXAlignment = Enum.TextXAlignment.Left previewTitleLbl.Parent = previewSidebar
+        local previewHome = Instance.new("TextLabel") previewHome.Size = UDim2.new(1,0,0,12) previewHome.Position = UDim2.new(0,4,0,18) previewHome.BackgroundTransparency = 1 previewHome.Text = "HOME" previewHome.Font = Enum.Font.GothamBold previewHome.TextSize = 8 previewHome.TextColor3 = Color3.fromRGB(255,255,255) previewHome.TextXAlignment = Enum.TextXAlignment.Left previewHome.Parent = previewSidebar
+        local previewTabNames = {"MAIN", "ESP", "AUTO STUFF", "CUSTOM COLOR", "THEMES"}
+        local previewTabFrames = {}
+        for i, tn in ipairs(previewTabNames) do
+            local tf = Instance.new("Frame") tf.Size = UDim2.new(1,-8,0,12) tf.Position = UDim2.new(0,4,0,32 + (i-1)*14) tf.BackgroundColor3 = Color3.fromRGB(51,51,51) tf.BorderSizePixel = 0 tf.Parent = previewSidebar
+            local tc = Instance.new("UICorner") tc.CornerRadius = UDim.new(0, 3) tc.Parent = tf
+            local tl = Instance.new("TextLabel") tl.Size = UDim2.new(1,-4,0,12) tl.Position = UDim2.new(0,2,0,0) tl.BackgroundTransparency = 1 tl.Text = tn tl.Font = Enum.Font.Gotham tl.TextSize = 7 tl.TextColor3 = Color3.fromRGB(200,200,200) tl.TextXAlignment = Enum.TextXAlignment.Left tl.Parent = tf
+            table.insert(previewTabFrames, {frame=tf, label=tl})
+        end
+        local previewTab = previewTabFrames[1].frame
         local ptc = Instance.new("UICorner") ptc.CornerRadius = UDim.new(0, 4) ptc.Parent = previewTab
-        local previewWelcome = Instance.new("TextLabel") previewWelcome.Size = UDim2.new(1,-60,0,16) previewWelcome.Position = UDim2.new(0,56,0,8) previewWelcome.BackgroundTransparency = 1 previewWelcome.Text = "Welcome back" previewWelcome.Font = Enum.Font.GothamBold previewWelcome.TextSize = 10 previewWelcome.TextColor3 = Color3.fromRGB(255,255,255) previewWelcome.TextXAlignment = Enum.TextXAlignment.Left previewWelcome.Parent = previewGui
-        local previewCard1 = Instance.new("Frame") previewCard1.Size = UDim2.new(0.28,0,0,40) previewCard1.Position = UDim2.new(0.32,0,0,36) previewCard1.BackgroundColor3 = Color3.fromRGB(51,51,51) previewCard1.BorderSizePixel = 0 previewCard1.Parent = previewGui
+        local previewWelcome = Instance.new("TextLabel") previewWelcome.Size = UDim2.new(1,-60,0,12) previewWelcome.Position = UDim2.new(0,56,0,6) previewWelcome.BackgroundTransparency = 1 previewWelcome.Text = "Bewitched by billierxz" previewWelcome.Font = Enum.Font.GothamBold previewWelcome.TextSize = 9 previewWelcome.TextColor3 = Color3.fromRGB(255,255,255) previewWelcome.TextXAlignment = Enum.TextXAlignment.Left previewWelcome.Parent = previewGui
+        local previewCard1 = Instance.new("Frame") previewCard1.Size = UDim2.new(0.28,0,0,32) previewCard1.Position = UDim2.new(0.32,0,0,28) previewCard1.BackgroundColor3 = Color3.fromRGB(51,51,51) previewCard1.BorderSizePixel = 0 previewCard1.Parent = previewGui
         local pc1c = Instance.new("UICorner") pc1c.CornerRadius = UDim.new(0, 6) pc1c.Parent = previewCard1
-        local previewCard2 = Instance.new("Frame") previewCard2.Size = UDim2.new(0.28,0,0,40) previewCard2.Position = UDim2.new(0.62,0,0,36) previewCard2.BackgroundColor3 = Color3.fromRGB(51,51,51) previewCard2.BorderSizePixel = 0 previewCard2.Parent = previewGui
+        local previewCard1Lbl = Instance.new("TextLabel") previewCard1Lbl.Size = UDim2.new(1,0,0,10) previewCard1Lbl.Position = UDim2.new(0,0,0,4) previewCard1Lbl.BackgroundTransparency = 1 previewCard1Lbl.Text = "Stomp Team" previewCard1Lbl.Font = Enum.Font.GothamBold previewCard1Lbl.TextSize = 7 previewCard1Lbl.TextColor3 = Color3.fromRGB(255,255,255) previewCard1Lbl.Parent = previewCard1
+        local previewCard2 = Instance.new("Frame") previewCard2.Size = UDim2.new(0.28,0,0,32) previewCard2.Position = UDim2.new(0.62,0,0,28) previewCard2.BackgroundColor3 = Color3.fromRGB(51,51,51) previewCard2.BorderSizePixel = 0 previewCard2.Parent = previewGui
         local pc2c = Instance.new("UICorner") pc2c.CornerRadius = UDim.new(0, 6) pc2c.Parent = previewCard2
-        local previewAccentBar = Instance.new("Frame") previewAccentBar.Size = UDim2.new(1,-120,0,10) previewAccentBar.Position = UDim2.new(0,56,0,86) previewAccentBar.BackgroundColor3 = Color3.fromRGB(212,212,216) previewAccentBar.BorderSizePixel = 0 previewAccentBar.Parent = previewGui
+        local previewCard2Lbl = Instance.new("TextLabel") previewCard2Lbl.Size = UDim2.new(1,0,0,10) previewCard2Lbl.Position = UDim2.new(0,0,0,4) previewCard2Lbl.BackgroundTransparency = 1 previewCard2Lbl.Text = "Skill Auto" previewCard2Lbl.Font = Enum.Font.GothamBold previewCard2Lbl.TextSize = 7 previewCard2Lbl.TextColor3 = Color3.fromRGB(255,255,255) previewCard2Lbl.Parent = previewCard2
+        local previewAccentBar = Instance.new("Frame") previewAccentBar.Size = UDim2.new(1,-120,0,10) previewAccentBar.Position = UDim2.new(0,56,0,70) previewAccentBar.BackgroundColor3 = Color3.fromRGB(212,212,216) previewAccentBar.BorderSizePixel = 0 previewAccentBar.Parent = previewGui
         local pabc = Instance.new("UICorner") pabc.CornerRadius = UDim.new(0, 5) pabc.Parent = previewAccentBar
+        local previewMinBtn = Instance.new("TextLabel") previewMinBtn.Size = UDim2.new(0, 14, 0, 14) previewMinBtn.Position = UDim2.new(1, -18, 0, 4) previewMinBtn.BackgroundTransparency = 1 previewMinBtn.Text = "X" previewMinBtn.Font = Enum.Font.GothamBold previewMinBtn.TextSize = 9 previewMinBtn.TextColor3 = Color3.fromRGB(255,255,255) previewMinBtn.Parent = previewGui
         local previewHint = Instance.new("TextLabel") previewHint.Size = UDim2.new(0.4,0,0,40) previewHint.Position = UDim2.new(0.58,0,0,260) previewHint.BackgroundTransparency = 1 previewHint.Text = "Corner radius, transparency, background and font come from your current Appearance settings." previewHint.Font = Enum.Font.Gotham previewHint.TextSize = 10 previewHint.TextColor3 = Color3.fromRGB(150,150,150) previewHint.TextWrapped = true previewHint.TextXAlignment = Enum.TextXAlignment.Left previewHint.Parent = frame
         local function refreshPreview()
             local d = getgenv().BewitchedNewThemeDraft
@@ -5903,7 +5986,12 @@ function BewitchedBuildNewThemeEditor()
             previewCard2.BackgroundColor3 = surf
             previewHome.TextColor3 = txt
             previewWelcome.TextColor3 = txt
-            previewAccentBar.BackgroundColor3 = acc
+            previewTitleLbl.TextColor3 = txt
+            previewMinBtn.TextColor3 = txt
+            previewCard1Lbl.TextColor3 = txt
+            previewCard2Lbl.TextColor3 = txt
+            for _, tf in ipairs(previewTabFrames) do tf.frame.BackgroundColor3 = surf tf.label.TextColor3 = txt end
+            previewTab.BackgroundColor3 = acc
             previewGui.BackgroundTransparency = getgenv().BewitchedWindowTransparency / 100
             for _, ch in ipairs(previewGui:GetChildren()) do if ch:IsA("UICorner") then ch.CornerRadius = UDim.new(0, getgenv().BewitchedCornerRadius) end end
         end
@@ -5959,23 +6047,17 @@ function BewitchedBuildNewThemeEditor()
                 rBox.FocusLost:Connect(function() applyRGB(rBox.Text, gBox.Text, bBox.Text) end)
                 gBox.FocusLost:Connect(function() applyRGB(rBox.Text, gBox.Text, bBox.Text) end)
                 bBox.FocusLost:Connect(function() applyRGB(rBox.Text, gBox.Text, bBox.Text) end)
-                hueBar.MouseButton1Click:Connect(function()
-                    local ms = game:GetService("Players").LocalPlayer:GetMouse()
-                    local rel = math.clamp((ms.X - hueBar.AbsolutePosition.X) / hueBar.AbsoluteSize.X, 0, 1)
-                    local _, ss, vv = Color3.fromRGB(cur[1], cur[2], cur[3]):ToHSV()
+                -- Hue con DESLIZADO (drag), no solo click: se mueve el punto al arrastrar
+                BewitchedMakeDraggable(hueBar, hueDot, function(rel, _ry)
+                    local _, ss, vv = Color3.fromRGB(getgenv().BewitchedNewThemeDraft[key][1], getgenv().BewitchedNewThemeDraft[key][2], getgenv().BewitchedNewThemeDraft[key][3]):ToHSV()
                     local newCol = Color3.fromHSV(rel, ss, vv)
                     applyRGB(math.floor(newCol.R*255), math.floor(newCol.G*255), math.floor(newCol.B*255))
-                    hueDot.Position = UDim2.new(rel, -7, 0.5, -7)
                 end)
-                area.InputBegan:Connect(function(inp)
-                    if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-                        local relX = math.clamp((inp.Position.X - area.AbsolutePosition.X) / area.AbsoluteSize.X, 0, 1)
-                        local relY = math.clamp((inp.Position.Y - area.AbsolutePosition.Y) / area.AbsoluteSize.Y, 0, 1)
-                        local hh, _, _ = Color3.fromRGB(cur[1], cur[2], cur[3]):ToHSV()
-                        local newCol = Color3.fromHSV(hh, relX, 1 - relY)
-                        applyRGB(math.floor(newCol.R*255), math.floor(newCol.G*255), math.floor(newCol.B*255))
-                        dot.Position = UDim2.new(relX, -7, relY, -7)
-                    end
+                -- Area 2D con DESLIZADO: arrastras el punto y cambia saturacion / brillo en vivo
+                BewitchedMakeDraggable(area, dot, function(relX, relY)
+                    local hh, _, _ = Color3.fromRGB(getgenv().BewitchedNewThemeDraft[key][1], getgenv().BewitchedNewThemeDraft[key][2], getgenv().BewitchedNewThemeDraft[key][3]):ToHSV()
+                    local newCol = Color3.fromHSV(hh, relX, 1 - relY)
+                    applyRGB(math.floor(newCol.R*255), math.floor(newCol.G*255), math.floor(newCol.B*255))
                 end)
             end)
             return {lbl=lbl, swatch=swatch, hexBox=hexBox}
@@ -6028,6 +6110,113 @@ function BewitchedBuildNewThemeEditor()
 end
 
 -- ================= FIRE COLOR EDITOR (en CUSTOM COLOR, como la foto Gradient) =================
+
+-- ================= NEW PRESET (en CUSTOM COLOR, como New Theme pero para fuego) =================
+-- Al picarle a NEW PRESET se abre ESTE editor dentro del mismo tab de Airflow (no otra GUI):
+-- caja para nombre, 2-3 pickers con deslizad, preview del fuego, Save / Cancel.
+-- Al guardar, se crea un preset nuevo que combina los colores que pusiste, se agrega a INCENDIA_PRESETS
+-- y se crea su boton PRESET: <nombre> en CUSTOM COLOR para usarlo cuando quieras.
+getgenv().BewitchedNewPresetDraft = getgenv().BewitchedNewPresetDraft or {Name="Mi Preset 1", Colors={{255,45,85},{45,125,245}}}
+function BewitchedBuildNewPresetEditor()
+    pcall(function()
+        local ccTab = getgenv().BewitchedCcTabRef
+        if not ccTab or not ccTab.List then return end
+        local list = ccTab.List
+        local old = list:FindFirstChild("BewitchedNewPresetEditor")
+        if old then old:Destroy() end
+        local frame = Instance.new("Frame")
+        frame.Name = "BewitchedNewPresetEditor"
+        frame.Size = UDim2.new(1, -8, 0, 300)
+        frame.BackgroundColor3 = Color3.fromRGB(22,22,28)
+        frame.BorderSizePixel = 0
+        frame.Parent = list
+        local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 12) fc.Parent = frame
+        local title = Instance.new("TextLabel") title.Size = UDim2.new(1,-16,0,20) title.Position = UDim2.new(0,8,0,6) title.BackgroundTransparency = 1 title.Text = "New Preset - fuego: ponle nombre y los colores que quieres combinar" title.Font = Enum.Font.GothamBold title.TextSize = 13 title.TextColor3 = Color3.fromRGB(255,255,255) title.TextXAlignment = Enum.TextXAlignment.Left title.Parent = frame
+        local nameLbl = Instance.new("TextLabel") nameLbl.Size = UDim2.new(0,60,0,18) nameLbl.Position = UDim2.new(0,8,0,32) nameLbl.BackgroundTransparency = 1 nameLbl.Text = "NAME" nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 11 nameLbl.TextColor3 = Color3.fromRGB(170,170,170) nameLbl.TextXAlignment = Enum.TextXAlignment.Left nameLbl.Parent = frame
+        local nameBox = Instance.new("TextBox") nameBox.Size = UDim2.new(0.55,-16,0,26) nameBox.Position = UDim2.new(0,8,0,52) nameBox.BackgroundColor3 = Color3.fromRGB(35,35,42) nameBox.Text = getgenv().BewitchedNewPresetDraft.Name nameBox.Font = Enum.Font.Gotham nameBox.TextSize = 13 nameBox.TextColor3 = Color3.fromRGB(255,255,255) nameBox.Parent = frame
+        local nbc = Instance.new("UICorner") nbc.CornerRadius = UDim.new(0, 8) nbc.Parent = nameBox
+        nameBox.FocusLost:Connect(function() getgenv().BewitchedNewPresetDraft.Name = nameBox.Text if nameBox.Text == "" then getgenv().BewitchedNewPresetDraft.Name = "Mi Preset 1" end end)
+        -- Preview del fuego (a la derecha)
+        local previewTitle = Instance.new("TextLabel") previewTitle.Size = UDim2.new(0.4,0,0,16) previewTitle.Position = UDim2.new(0.58,0,0,32) previewTitle.BackgroundTransparency = 1 previewTitle.Text = "PREVIEW - FUEGO" previewTitle.Font = Enum.Font.GothamBold previewTitle.TextSize = 11 previewTitle.TextColor3 = Color3.fromRGB(170,170,170) previewTitle.TextXAlignment = Enum.TextXAlignment.Left previewTitle.Parent = frame
+        local firePreview = Instance.new("Frame") firePreview.Size = UDim2.new(0.4,0,0,180) firePreview.Position = UDim2.new(0.58,0,0,52) firePreview.BackgroundColor3 = Color3.fromRGB(10,10,14) firePreview.BorderSizePixel = 0 firePreview.Parent = frame
+        local fpc = Instance.new("UICorner") fpc.CornerRadius = UDim.new(0, 8) fpc.Parent = firePreview
+        local fireGrad = Instance.new("Frame") fireGrad.Size = UDim2.new(1,-16,0,50) fireGrad.Position = UDim2.new(0,8,0,16) fireGrad.BackgroundColor3 = Color3.new(1,1,1) fireGrad.BorderSizePixel = 0 fireGrad.Parent = firePreview
+        local fgc = Instance.new("UICorner") fgc.CornerRadius = UDim.new(0, 8) fgc.Parent = fireGrad
+        local fireUIGrad = Instance.new("UIGradient") fireUIGrad.Parent = fireGrad
+        local fireLabel = Instance.new("TextLabel") fireLabel.Size = UDim2.new(1,-16,0,20) fireLabel.Position = UDim2.new(0,8,0,76) fireLabel.BackgroundTransparency = 1 fireLabel.Text = "Incendia" fireLabel.Font = Enum.Font.GothamBold fireLabel.TextSize = 14 fireLabel.TextColor3 = Color3.fromRGB(255,255,255) fireLabel.Parent = firePreview
+        local fireHint = Instance.new("TextLabel") fireHint.Size = UDim2.new(1,-16,0,40) fireHint.Position = UDim2.new(0,8,0,104) fireHint.BackgroundTransparency = 1 fireHint.Text = "Asi van a quedar combinados tus colores en el fuego." fireHint.Font = Enum.Font.Gotham fireHint.TextSize = 10 fireHint.TextColor3 = Color3.fromRGB(170,170,170) fireHint.TextWrapped = true fireHint.TextXAlignment = Enum.TextXAlignment.Left fireHint.Parent = firePreview
+        local function refreshPresetPreview()
+            local cols = getgenv().BewitchedNewPresetDraft.Colors
+            if #cols == 0 then return end
+            if #cols == 1 then
+                local c = cols[1] fireUIGrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(c[1], c[2], c[3])), ColorSequenceKeypoint.new(1, Color3.fromRGB(c[1], c[2], c[3]))})
+            else
+                local keys = {}
+                for i, c in ipairs(cols) do table.insert(keys, ColorSequenceKeypoint.new((i-1)/(#cols-1), Color3.fromRGB(c[1], c[2], c[3]))) end
+                fireUIGrad.Color = ColorSequence.new(keys)
+            end
+        end
+        -- 3 pickers: Color 1, Color 2, Color 3 (el 3 es opcional, si lo dejas en negro no se usa)
+        local function makePresetColorRow(idx, y)
+            local cols = getgenv().BewitchedNewPresetDraft.Colors
+            if not cols[idx] then cols[idx] = {45,125,245} end
+            local lbl = Instance.new("TextLabel") lbl.Size = UDim2.new(0, 80, 0, 18) lbl.Position = UDim2.new(0, 8, 0, y) lbl.BackgroundTransparency = 1 lbl.Text = "Color " .. idx lbl.Font = Enum.Font.GothamBold lbl.TextSize = 12 lbl.TextColor3 = Color3.fromRGB(255,255,255) lbl.TextXAlignment = Enum.TextXAlignment.Left lbl.Parent = frame
+            local swatch = Instance.new("TextButton") swatch.Size = UDim2.new(0, 36, 0, 18) swatch.Position = UDim2.new(0, 92, 0, y) swatch.Text = "" swatch.BackgroundColor3 = Color3.fromRGB(cols[idx][1], cols[idx][2], cols[idx][3]) swatch.Parent = frame
+            local swc = Instance.new("UICorner") swc.CornerRadius = UDim.new(0, 6) swc.Parent = swatch
+            local hexBox = Instance.new("TextBox") hexBox.Size = UDim2.new(0, 80, 0, 18) hexBox.Position = UDim2.new(0, 134, 0, y) hexBox.BackgroundColor3 = Color3.fromRGB(35,35,42) hexBox.Text = string.format("#%02x%02x%02x", cols[idx][1], cols[idx][2], cols[idx][3]) hexBox.Font = Enum.Font.Gotham hexBox.TextSize = 11 hexBox.TextColor3 = Color3.fromRGB(255,255,255) hexBox.Parent = frame
+            local hxc = Instance.new("UICorner") hxc.CornerRadius = UDim.new(0, 6) hxc.Parent = hexBox
+            -- Barra hue con DESLIZADO para este color
+            local hueBar = Instance.new("TextButton") hueBar.Size = UDim2.new(0.55,-16,0,12) hueBar.Position = UDim2.new(0, 8, 0, y+20) hueBar.Text = "" hueBar.BackgroundColor3 = Color3.new(1,1,1) hueBar.Parent = frame
+            local hbc = Instance.new("UICorner") hbc.CornerRadius = UDim.new(1, 0) hbc.Parent = hueBar
+            local hueGrad = Instance.new("UIGradient") hueGrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromHSV(0,1,1)), ColorSequenceKeypoint.new(0.2, Color3.fromHSV(0.2,1,1)), ColorSequenceKeypoint.new(0.4, Color3.fromHSV(0.4,1,1)), ColorSequenceKeypoint.new(0.6, Color3.fromHSV(0.6,1,1)), ColorSequenceKeypoint.new(0.8, Color3.fromHSV(0.8,1,1)), ColorSequenceKeypoint.new(1, Color3.fromHSV(1,1,1))}) hueGrad.Parent = hueBar
+            local hueDot = Instance.new("Frame") hueDot.Size = UDim2.new(0, 12, 0, 12) hueDot.Position = UDim2.new(0.5, -6, 0.5, -6) hueDot.BackgroundColor3 = Color3.new(1,1,1) hueDot.BorderSizePixel = 2 hueDot.Parent = hueBar
+            local hdc = Instance.new("UICorner") hdc.CornerRadius = UDim.new(1, 0) hdc.Parent = hueDot
+            local function setColor(r, g, b)
+                getgenv().BewitchedNewPresetDraft.Colors[idx] = {math.clamp(math.floor(r),0,255), math.clamp(math.floor(g),0,255), math.clamp(math.floor(b),0,255)}
+                local c = getgenv().BewitchedNewPresetDraft.Colors[idx]
+                swatch.BackgroundColor3 = Color3.fromRGB(c[1], c[2], c[3])
+                hexBox.Text = string.format("#%02x%02x%02x", c[1], c[2], c[3])
+                refreshPresetPreview()
+            end
+            BewitchedMakeDraggable(hueBar, hueDot, function(rel, _ry)
+                local cur = getgenv().BewitchedNewPresetDraft.Colors[idx]
+                local _, ss, vv = Color3.fromRGB(cur[1], cur[2], cur[3]):ToHSV()
+                local nc = Color3.fromHSV(rel, ss, vv)
+                setColor(nc.R*255, nc.G*255, nc.B*255)
+            end)
+            hexBox.FocusLost:Connect(function()
+                local r, g, b = hexBox.Text:match("#?(%x%x)(%x%x)(%x%x)")
+                if r then setColor(tonumber(r,16), tonumber(g,16), tonumber(b,16)) end
+            end)
+        end
+        makePresetColorRow(1, 84)
+        makePresetColorRow(2, 124)
+        makePresetColorRow(3, 164)
+        local cancelBtn = Instance.new("TextButton") cancelBtn.Size = UDim2.new(0.27,0,0,28) cancelBtn.Position = UDim2.new(0,8,0,252) cancelBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) cancelBtn.Text = "Cancel" cancelBtn.Font = Enum.Font.GothamBold cancelBtn.TextSize = 12 cancelBtn.TextColor3 = Color3.fromRGB(255,255,255) cancelBtn.Parent = frame
+        local cbc = Instance.new("UICorner") cbc.CornerRadius = UDim.new(1, 0) cbc.Parent = cancelBtn
+        local addBtn = Instance.new("TextButton") addBtn.Size = UDim2.new(0.27,0,0,28) addBtn.Position = UDim2.new(0.29,0,0,252) addBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) addBtn.Text = "Add" addBtn.Font = Enum.Font.GothamBold addBtn.TextSize = 12 addBtn.TextColor3 = Color3.fromRGB(20,20,20) addBtn.Parent = frame
+        local abc2 = Instance.new("UICorner") abc2.CornerRadius = UDim.new(1, 0) abc2.Parent = addBtn
+        cancelBtn.MouseButton1Click:Connect(function() frame:Destroy() end)
+        addBtn.MouseButton1Click:Connect(function()
+            local d = getgenv().BewitchedNewPresetDraft
+            local nm = d.Name if nm == "" then nm = "Mi Preset 1" end
+            -- Si el color 3 es negro puro (0,0,0) y no lo tocaste, no lo uses
+            local cols = {}
+            for i, c in ipairs(d.Colors) do
+                if not (i == 3 and c[1] == 0 and c[2] == 0 and c[3] == 0) then table.insert(cols, {c[1], c[2], c[3]}) end
+            end
+            if #cols == 0 then cols = {{255,45,85}} end
+            local newPreset = {name = nm, mode = "pride", colors = cols}
+            table.insert(INCENDIA_PRESETS, newPreset)
+            -- Boton para este preset nuevo en CUSTOM COLOR
+            local ccTab2 = getgenv().BewitchedCcTabRef
+            if ccTab2 then ccTab2:CreateButton({ Name = "PRESET: " .. nm, Desc = "Aplica tu preset " .. nm, Callback = function() applyIncendiaPreset(newPreset) end }) end
+            applyIncendiaPreset(newPreset)
+            frame:Destroy()
+        end)
+        refreshPresetPreview()
+    end)
+end
 function BewitchedBuildFireColorEditor()
     pcall(function()
         local ccTab = getgenv().BewitchedCcTabRef
@@ -6100,24 +6289,21 @@ function BewitchedBuildFireColorEditor()
                 barGrad.Color = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.new(0.9,0.9,0.9)), ColorSequenceKeypoint.new(1, c)})
                 refreshFirePreview()
             end
-            hueBar.MouseButton1Click:Connect(function()
-                local ms = game:GetService("Players").LocalPlayer:GetMouse()
-                local rel = math.clamp((ms.X - hueBar.AbsolutePosition.X) / hueBar.AbsoluteSize.X, 0, 1)
+            -- Hue con DESLIZADO: arrastras y el color cambia en vivo, punto sigue al dedo/mouse
+            BewitchedMakeDraggable(hueBar, hueDot, function(rel, _ry)
                 local cur = getgenv()[key]
                 local _, ss, vv = Color3.fromRGB(cur[1], cur[2], cur[3]):ToHSV()
                 local nc = Color3.fromHSV(rel, ss, vv)
                 setColor(nc.R*255, nc.G*255, nc.B*255)
-                hueDot.Position = UDim2.new(rel, -6, 0.5, -6)
             end)
-            bar.InputBegan:Connect(function(inp)
-                if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-                    local relX = math.clamp((inp.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
-                    local relY = math.clamp((inp.Position.Y - bar.AbsolutePosition.Y) / bar.AbsoluteSize.Y, 0, 1)
-                    local cur = getgenv()[key]
-                    local hh, _, _ = Color3.fromRGB(cur[1], cur[2], cur[3]):ToHSV()
-                    local nc = Color3.fromHSV(hh, relX, 1 - relY * 0.5)
-                    setColor(nc.R*255, nc.G*255, nc.B*255)
-                end
+            -- Barra Gradient con DESLIZADO: arrastras el punto y cambia saturacion / brillo en vivo
+            local barDot = Instance.new("Frame") barDot.Size = UDim2.new(0, 14, 0, 14) barDot.Position = UDim2.new(0.5, -7, 0.5, -7) barDot.BackgroundColor3 = Color3.new(1,1,1) barDot.BackgroundTransparency = 0.2 barDot.BorderSizePixel = 2 barDot.Parent = bar
+            local bdc = Instance.new("UICorner") bdc.CornerRadius = UDim.new(1, 0) bdc.Parent = barDot
+            BewitchedMakeDraggable(bar, barDot, function(relX, relY)
+                local cur = getgenv()[key]
+                local hh, _, _ = Color3.fromRGB(cur[1], cur[2], cur[3]):ToHSV()
+                local nc = Color3.fromHSV(hh, relX, 1 - relY * 0.5)
+                setColor(nc.R*255, nc.G*255, nc.B*255)
             end)
             return setColor
         end
@@ -6134,6 +6320,9 @@ function BewitchedBuildFireColorEditor()
         local cancelBtn = Instance.new("TextButton") cancelBtn.Size = UDim2.new(0.55,-16,0,24) cancelBtn.Position = UDim2.new(0,8,0,264) cancelBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) cancelBtn.Text = "Cancel" cancelBtn.Font = Enum.Font.GothamBold cancelBtn.TextSize = 12 cancelBtn.TextColor3 = Color3.fromRGB(255,255,255) cancelBtn.Parent = frame
         local cbc = Instance.new("UICorner") cbc.CornerRadius = UDim.new(0, 8) cbc.Parent = cancelBtn
         cancelBtn.MouseButton1Click:Connect(function() refreshFirePreview() end)
+        local newPresetBtn = Instance.new("TextButton") newPresetBtn.Size = UDim2.new(0.55,-16,0,28) newPresetBtn.Position = UDim2.new(0,8,0,292) newPresetBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) newPresetBtn.Text = "NEW PRESET" newPresetBtn.Font = Enum.Font.GothamBold newPresetBtn.TextSize = 12 newPresetBtn.TextColor3 = Color3.fromRGB(20,20,20) newPresetBtn.Parent = frame
+        local npc = Instance.new("UICorner") npc.CornerRadius = UDim.new(0, 8) npc.Parent = newPresetBtn
+        newPresetBtn.MouseButton1Click:Connect(function() BewitchedBuildNewPresetEditor() end)
         refreshFirePreview()
         getgenv().BewitchedFireColorEditorFrame = frame
     end)
@@ -6256,6 +6445,7 @@ function openBewitchedMain()
     CC:CreateButton({ Name = "APLICAR MULTI A FUEGO", Desc = "El fuego usa todos los colores de la paleta multi", Callback = function() if #getgenv().BewitchedMultiPalette == 0 then return end getgenv().IncColorPrideColors = getgenv().BewitchedMultiPalette getgenv().IncColorPresetMode = "pride" getgenv().IncColorPresetName = "Multi" getgenv().IncColorEnabled = true if getgenv().IncColorApply then getgenv().IncColorApply() end end })
     CC:CreateButton({ Name = "APLICAR COLOR A FUEGO", Desc = "Pinta fuego con ese color", Callback = function() if getgenv().IncColorApply then getgenv().IncColorApply() end end })
     CC:CreateSection("PRESETS - LOS QUE TENIA INCENDIA")
+    CC:CreateButton({ Name = "NEW PRESET", Desc = "Abre el editor New Preset: nombre + colores del fuego que quieres combinar", Callback = function() BewitchedBuildNewPresetEditor() end })
     CC:CreateLabel({ Text = "Preset en uso: Ninguno", Update = function() return "PRESET SELECCIONADO: " .. (getgenv().IncColorPresetName or "Ninguno") .. (getgenv().IncColorEnabled and " - ACTIVADO" or " - APAGADO") end, UpdateRate = 1 })
     for _, p in ipairs(INCENDIA_PRESETS) do local _p = p CC:CreateButton({ Name = "PRESET: " .. _p.name, Desc = "Aplica este preset", Callback = function() applyIncendiaPreset(_p) end }) end
     local AS = Window:CreateTab({ Name = "AUTO STUFF", Desc = "Auto Draw / Spam / Grimoire", Icon = "zap" })
