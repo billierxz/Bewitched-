@@ -7432,18 +7432,43 @@ function BewitchedBuildWheelGalleryInAirflow()
         title.BackgroundTransparency = 1 title.Text = "WHEEL - GALERIA (selecciona una foto y dale a APLICAR)"
         title.Font = Enum.Font.GothamBold title.TextSize = 12 title.TextColor3 = Color3.fromRGB(255,255,255) title.TextXAlignment = Enum.TextXAlignment.Left
         title.Parent = frame
-        local preview = Instance.new("ImageLabel")
+        -- V19: el preview ES el preview del editor de abajo: circulo redondo con la imagen
+        -- y SU RECORTE aplicado (pos/zoom/rotacion). Asi ves en la galeria exactamente lo que
+        -- vas a ver en el Wheel.
+        local preview = Instance.new("Frame")
         preview.Name = "BewitchedWheelPreview"
-        preview.Size = UDim2.new(0, 120, 0, 70) preview.Position = UDim2.new(1, -128, 0, 30)
-        preview.BackgroundColor3 = Color3.fromRGB(15,15,22) preview.BorderSizePixel = 0 preview.ScaleType = Enum.ScaleType.Crop
-        preview.Image = ""
+        preview.Size = UDim2.new(0, 120, 0, 120) preview.Position = UDim2.new(1, -128, 0, 30)
+        preview.BackgroundColor3 = Color3.fromRGB(15, 15, 22) preview.BorderSizePixel = 0 preview.ClipsDescendants = true
         preview.Parent = frame
-        local pc = Instance.new("UICorner") pc.CornerRadius = UDim.new(0, 8) pc.Parent = preview
+        local pc = Instance.new("UICorner") pc.CornerRadius = UDim.new(0.5, 0) pc.Parent = preview
+        local previewImg = Instance.new("ImageLabel")
+        previewImg.Name = "BewitchedWheelPreviewImg"
+        previewImg.Size = UDim2.new(1, 0, 1, 0) previewImg.Position = UDim2.new(0, 0, 0, 0)
+        previewImg.BackgroundTransparency = 1 previewImg.Image = "" previewImg.ScaleType = Enum.ScaleType.Crop
+        previewImg.Parent = preview
         local previewLbl = Instance.new("TextLabel")
         previewLbl.Name = "BewitchedWheelPreviewLabel"
-        previewLbl.Size = UDim2.new(0, 120, 0, 16) previewLbl.Position = UDim2.new(1, -128, 0, 102)
-        previewLbl.BackgroundTransparency = 1 previewLbl.Text = "Preview" previewLbl.Font = Enum.Font.Gotham previewLbl.TextSize = 10 previewLbl.TextColor3 = Color3.fromRGB(180,180,190)
+        previewLbl.Size = UDim2.new(0, 120, 0, 16) previewLbl.Position = UDim2.new(1, -128, 0, 152)
+        previewLbl.BackgroundTransparency = 1 previewLbl.Text = "Preview" previewLbl.Font = Enum.Font.Gotham previewLbl.TextSize = 10 previewLbl.TextColor3 = Color3.fromRGB(180, 180, 190)
         previewLbl.Parent = frame
+        local function setWheelPreview(item)
+            if not item then return end
+            previewLbl.Text = item.name
+            previewImg.Image = BewitchedGetImage(item.url)
+            local c = item.crop
+            if c and type(c) == "table" then
+                local z = tonumber(c.zoom) or 1
+                local ox = tonumber(c.ox) or 0
+                local oy = tonumber(c.oy) or 0
+                previewImg.Size = UDim2.new(z, 0, z, 0)
+                previewImg.Position = UDim2.new(0.5 + ox - z / 2, 0, 0.5 + oy - z / 2, 0)
+                previewImg.Rotation = tonumber(c.rot) or 0
+            else
+                previewImg.Size = UDim2.new(1, 0, 1, 0)
+                previewImg.Position = UDim2.new(0, 0, 0, 0)
+                previewImg.Rotation = 0
+            end
+        end
         local scroll = Instance.new("ScrollingFrame")
         scroll.Size = UDim2.new(1, -140, 0, 110) scroll.Position = UDim2.new(0, 8, 0, 30)
         scroll.BackgroundTransparency = 1 scroll.BorderSizePixel = 0 scroll.ScrollBarThickness = 3 scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y scroll.CanvasSize = UDim2.new(0,0,0,0)
@@ -7464,6 +7489,8 @@ function BewitchedBuildWheelGalleryInAirflow()
             if applyWheelByName then applyWheelByName(list2, sel) end
             pcall(function() saveWheelList(list2) end)
             getgenv().BewitchedWheelSelected = sel
+            getgenv().BewitchedWheelCropSelected = sel
+            getgenv().BewitchedWheelCropState = nil
             BewitchedBuildWheelGalleryInAirflow()
         end)
         local addBtn = Instance.new("TextButton")
@@ -7510,11 +7537,14 @@ function BewitchedBuildWheelGalleryInAirflow()
             card.MouseButton1Click:Connect(function()
                 -- V17: tocar solo SELECCIONA (borde verde + ✓). El que aplica y guarda es el boton ✔ APLICAR.
                 getgenv().BewitchedWheelGallerySelected = _b.name
-                preview.Image = BewitchedGetImage(_b.url)
-                previewLbl.Text = _b.name
+                setWheelPreview(_b)
                 refreshWheelSel()
+                -- V19: galeria y editor van juntos: al tocar una foto, el editor de abajo carga SUS ajustes.
+                getgenv().BewitchedWheelCropSelected = _b.name
+                getgenv().BewitchedWheelCropState = nil
+                pcall(function() BewitchedBuildWheelCropEditorInAirflow() end)
             end)
-            card.MouseEnter:Connect(function() preview.Image = BewitchedGetImage(_b.url) previewLbl.Text = _b.name end)
+            card.MouseEnter:Connect(function() setWheelPreview(_b) end)
             xBtn.MouseButton1Click:Connect(function()
                 if _b.name == "Default Wheel" then return end
                 table.remove(list2, _idx)
@@ -7525,6 +7555,7 @@ function BewitchedBuildWheelGalleryInAirflow()
                 BewitchedOpenInlineEditor(frame, list2, _b, true, function() BewitchedBuildWheelGalleryInAirflow() end)
             end)
         end
+        pcall(function() local _pv = findWheelItem(list2, getgenv().BewitchedWheelGallerySelected) if _pv then setWheelPreview(_pv) end end)
         local hint = Instance.new("TextLabel")
         hint.Size = UDim2.new(1, -16, 0, 28) hint.Position = UDim2.new(0, 8, 0, 212) -- V10: bajado porque el boton BG ON/OFF quedo en 148
         hint.BackgroundTransparency = 1 refreshWheelSel()
@@ -8184,6 +8215,7 @@ end
 local WHEEL_CONFIG_FILE = "bewitched_wheel_config.json"
 local wheelConfig = {size=80, posX=0, posY=0, round=100}
 pcall(function() if isfile and isfile(WHEEL_CONFIG_FILE) then local d = game:GetService("HttpService"):JSONDecode(readfile(WHEEL_CONFIG_FILE)) if type(d) == "table" then for k, v in pairs(d) do wheelConfig[k] = v end end end end)
+pcall(function() if type(getgenv().BewitchedSavedWheelConfig) == "table" then for k, v in pairs(getgenv().BewitchedSavedWheelConfig) do wheelConfig[k] = v end end end)
 local function saveWheelConfig() pcall(function() if writefile then writefile(WHEEL_CONFIG_FILE, game:GetService("HttpService"):JSONEncode(wheelConfig)) end end) end
 -- ================= V17: EDITOR CIRCULAR DE IMAGEN PARA EL WHEEL (como el del video, pero circulo) =================
 -- Capa oscura afuera / circulo claro adentro, mover la imagen con el dedo, zoom 100-300%, rotar con slider,
@@ -8195,266 +8227,167 @@ local function saveWheelConfig() pcall(function() if writefile then writefile(WH
 -- mover con el dedo, zoom 100-300%, rotar, ✔ aplica al Wheel.
 -- El fondo del Wheel SIGUE REDONDO: solo se mueve la imagen de adentro, el Wheel no se mueve ni cambia de forma.
 function BewitchedBuildWheelCropEditorInAirflow()
-    pcall(function()
-        local exTab = getgenv().BewitchedWheelTabRef or getgenv().BewitchedExTabRef
-        if not exTab or not exTab.List then return end
-        local list = exTab.List
-        local old = list:FindFirstChild("BewitchedWheelCropEditorInAirflow")
-        if old then old:Destroy() end
-        local list2 = getgenv().BewitchedWheelListRef or {}
-        if #list2 == 0 then return end
-        local UIS = game:GetService("UserInputService")
-        local TS = game:GetService("TweenService")
-        local E = 260
-        local selName = getgenv().BewitchedWheelCropSelected
-        local entry = findWheelItem(list2, selName)
-        if not entry then entry = list2[1] selName = entry.name getgenv().BewitchedWheelCropSelected = selName end
-        local st = getgenv().BewitchedWheelCropState
-        if not st or st.name ~= selName then
-            local c = entry.crop or {}
-            st = {name = selName, dia = 0.8, zoom = 1.35, rot = 0, offX = 0, offY = 0, mode = "zoom"}
-            if c.dia and tonumber(c.dia) then st.dia = math.clamp(tonumber(c.dia), 0.35, 1) end
-            if c.zoom and c.dia and tonumber(c.dia) and tonumber(c.dia) > 0 then st.zoom = tonumber(c.zoom) * tonumber(c.dia) end
-            if c.rot then st.rot = tonumber(c.rot) or 0 end
-            if c.ox and c.dia then st.offX = (tonumber(c.ox) or 0) * E * tonumber(c.dia) end
-            if c.oy and c.dia then st.offY = (tonumber(c.oy) or 0) * E * tonumber(c.dia) end
-            getgenv().BewitchedWheelCropState = st
-        end
-        local asset = BewitchedGetImage(entry.url)
-        local frame = Instance.new("Frame")
-        frame.Name = "BewitchedWheelCropEditorInAirflow"
-        frame.Size = UDim2.new(1, -8, 0, 430)
-        frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
-        frame.BorderSizePixel = 0
-        frame.Parent = list
-        BewitchedNoDrag(frame)
-        local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 10) fc.Parent = frame
-        local title = Instance.new("TextLabel")
-        title.Size = UDim2.new(1, -16, 0, 20) title.Position = UDim2.new(0, 8, 0, 6)
-        title.BackgroundTransparency = 1 title.Text = "EDITAR IMAGEN DEL WHEEL (CIRCULO)" title.Font = Enum.Font.GothamBold title.TextSize = 12 title.TextColor3 = Color3.fromRGB(255, 255, 255) title.TextXAlignment = Enum.TextXAlignment.Left
-        title.Parent = frame
-        -- Selector: < nombre >
-        local prevBtn = Instance.new("TextButton")
-        prevBtn.Size = UDim2.new(0, 30, 0, 24) prevBtn.Position = UDim2.new(0, 8, 0, 30)
-        prevBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) prevBtn.Text = "<" prevBtn.Font = Enum.Font.GothamBold prevBtn.TextSize = 16 prevBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        prevBtn.Parent = frame
-        local pbc = Instance.new("UICorner") pbc.CornerRadius = UDim.new(0, 6) pbc.Parent = prevBtn
-        local nameLbl = Instance.new("TextLabel")
-        nameLbl.Size = UDim2.new(1, -76, 0, 24) nameLbl.Position = UDim2.new(0, 38, 0, 30)
-        nameLbl.BackgroundTransparency = 1 nameLbl.Text = entry.name nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 12 nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-        nameLbl.Parent = frame
-        local nextBtn = Instance.new("TextButton")
-        nextBtn.Size = UDim2.new(0, 30, 0, 24) nextBtn.Position = UDim2.new(1, -38, 0, 30)
-        nextBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) nextBtn.Text = ">" nextBtn.Font = Enum.Font.GothamBold nextBtn.TextSize = 16 nextBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        nextBtn.Parent = frame
-        local nbc = Instance.new("UICorner") nbc.CornerRadius = UDim.new(0, 6) nbc.Parent = nextBtn
-        local function cycleEditor(dir)
-            local idx = 1
-            for k, w in ipairs(list2) do if w.name == entry.name then idx = k break end end
-            idx = idx + dir
-            if idx < 1 then idx = #list2 end
-            if idx > #list2 then idx = 1 end
-            getgenv().BewitchedWheelCropSelected = list2[idx].name
-            getgenv().BewitchedWheelCropState = nil
-            BewitchedBuildWheelCropEditorInAirflow()
-        end
-        prevBtn.MouseButton1Click:Connect(function() cycleEditor(-1) end)
-        nextBtn.MouseButton1Click:Connect(function() cycleEditor(1) end)
-        -- Area del editor (cuadrada, E x E)
-        local area = Instance.new("Frame")
-        area.Size = UDim2.new(0, E, 0, E) area.Position = UDim2.new(0.5, -E / 2, 0, 62)
-        area.BackgroundTransparency = 1 area.ClipsDescendants = true
-        area.Parent = frame
-        -- Afuera del circulo: la misma imagen oscura + velo negro
-        local dimImg = Instance.new("ImageLabel")
-        dimImg.Size = UDim2.new(1, 0, 1, 0) dimImg.BackgroundTransparency = 1 dimImg.Image = asset dimImg.ScaleType = Enum.ScaleType.Crop dimImg.ImageTransparency = 0.55
-        dimImg.Parent = area
-        local veil = Instance.new("Frame")
-        veil.Size = UDim2.new(1, 0, 1, 0) veil.BackgroundColor3 = Color3.fromRGB(0, 0, 0) veil.BackgroundTransparency = 0.45 veil.BorderSizePixel = 0
-        veil.Parent = area
-        -- El circulo
-        local circle = Instance.new("Frame")
-        circle.BackgroundTransparency = 1 circle.ClipsDescendants = true circle.ZIndex = 2
-        circle.Parent = area
-        local corner = Instance.new("UICorner") corner.CornerRadius = UDim.new(0.5, 0) corner.Parent = circle
-        local stroke = Instance.new("UIStroke") stroke.Color = Color3.fromRGB(255, 255, 255) stroke.Thickness = 2.5 stroke.Parent = circle
-        local holder = Instance.new("Frame")
-        holder.BackgroundTransparency = 1 holder.ZIndex = 1
-        holder.Parent = circle
-        local img = Instance.new("ImageLabel")
-        img.Size = UDim2.new(1, 0, 1, 0) img.BackgroundTransparency = 1 img.Image = asset img.ScaleType = Enum.ScaleType.Crop
-        img.Parent = holder
-        for _, t in ipairs({1/3, 2/3}) do
-            local gv = Instance.new("Frame") gv.Size = UDim2.new(0, 1, 1, 0) gv.Position = UDim2.new(t, 0, 0, 0) gv.BackgroundColor3 = Color3.fromRGB(255, 255, 255) gv.BackgroundTransparency = 0.55 gv.BorderSizePixel = 0 gv.ZIndex = 3 gv.Parent = circle
-            local gh = Instance.new("Frame") gh.Size = UDim2.new(1, 0, 0, 1) gh.Position = UDim2.new(0, 0, t, 0) gh.BackgroundColor3 = Color3.fromRGB(255, 255, 255) gh.BackgroundTransparency = 0.55 gh.BorderSizePixel = 0 gh.ZIndex = 3 gh.Parent = circle
-        end
-        local dragBtn = Instance.new("TextButton")
-        dragBtn.Size = UDim2.new(1, 0, 1, 0) dragBtn.BackgroundTransparency = 1 dragBtn.Text = "" dragBtn.ZIndex = 4
-        dragBtn.Parent = circle
-        local handle = Instance.new("TextButton")
-        handle.Size = UDim2.new(0, 24, 0, 24) handle.BackgroundColor3 = Color3.fromRGB(255, 255, 255) handle.Text = "" handle.ZIndex = 6
-        handle.Parent = circle
-        local hc = Instance.new("UICorner") hc.CornerRadius = UDim.new(0.5, 0) hc.Parent = handle
-        -- Controles: valor + slider + Rotar / Escalar
-        local valueLbl = Instance.new("TextLabel")
-        valueLbl.Size = UDim2.new(1, -16, 0, 18) valueLbl.Position = UDim2.new(0, 8, 0, 326)
-        valueLbl.BackgroundTransparency = 1 valueLbl.Text = "135%" valueLbl.Font = Enum.Font.GothamBold valueLbl.TextSize = 13 valueLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-        valueLbl.Parent = frame
-        local bar = Instance.new("Frame")
-        bar.Size = UDim2.new(1, -48, 0, 10) bar.Position = UDim2.new(0, 24, 0, 348)
-        bar.BackgroundColor3 = Color3.fromRGB(60, 60, 70) bar.BorderSizePixel = 0
-        bar.Parent = frame
-        local barC = Instance.new("UICorner") barC.CornerRadius = UDim.new(1, 0) barC.Parent = bar
-        local fill = Instance.new("Frame")
-        fill.Size = UDim2.new(0.17, 0, 1, 0) fill.BackgroundColor3 = Color3.fromRGB(255, 255, 255) fill.BorderSizePixel = 0
-        fill.Parent = bar
-        local fillC = Instance.new("UICorner") fillC.CornerRadius = UDim.new(1, 0) fillC.Parent = fill
-        local knob = Instance.new("Frame")
-        knob.Size = UDim2.new(0, 16, 0, 16) knob.Position = UDim2.new(0.17, -8, 0.5, -8) knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255) knob.BorderSizePixel = 0
-        knob.Parent = bar
-        local knobC = Instance.new("UICorner") knobC.CornerRadius = UDim.new(1, 0) knobC.Parent = knob
-        local barHit = Instance.new("TextButton")
-        barHit.Size = UDim2.new(1, 0, 1, 0) barHit.BackgroundTransparency = 1 barHit.Text = "" barHit.ZIndex = 2
-        barHit.Parent = bar
-        local rotBtn = Instance.new("TextButton")
-        rotBtn.Size = UDim2.new(0, 100, 0, 26) rotBtn.Position = UDim2.new(0, 8, 0, 364)
-        rotBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) rotBtn.Text = "Rotar" rotBtn.Font = Enum.Font.GothamBold rotBtn.TextSize = 12 rotBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        rotBtn.Parent = frame
-        local rotC = Instance.new("UICorner") rotC.CornerRadius = UDim.new(0, 8) rotC.Parent = rotBtn
-        local escBtn = Instance.new("TextButton")
-        escBtn.Size = UDim2.new(0, 100, 0, 26) escBtn.Position = UDim2.new(1, -108, 0, 364)
-        escBtn.BackgroundColor3 = Color3.fromRGB(46, 213, 115) escBtn.Text = "Escalar" escBtn.Font = Enum.Font.GothamBold escBtn.TextSize = 12 escBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        escBtn.Parent = frame
-        local escC = Instance.new("UICorner") escC.CornerRadius = UDim.new(0, 8) escC.Parent = escBtn
-        -- Botones APLICAR / RESTABLECER
-        local applyBtn = Instance.new("TextButton")
-        applyBtn.Size = UDim2.new(0.5, -12, 0, 26) applyBtn.Position = UDim2.new(0, 8, 0, 396)
-        applyBtn.BackgroundColor3 = Color3.fromRGB(46, 213, 115) applyBtn.Text = "✔ APLICAR AL WHEEL" applyBtn.Font = Enum.Font.GothamBold applyBtn.TextSize = 12 applyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        applyBtn.Parent = frame
-        local apC = Instance.new("UICorner") apC.CornerRadius = UDim.new(0, 8) apC.Parent = applyBtn
-        pcall(function() BewitchedPressAnim(applyBtn) end)
-        local resetBtn = Instance.new("TextButton")
-        resetBtn.Size = UDim2.new(0.5, -12, 0, 26) resetBtn.Position = UDim2.new(0.5, 4, 0, 396)
-        resetBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) resetBtn.Text = "RESTABLECER" resetBtn.Font = Enum.Font.GothamBold resetBtn.TextSize = 12 resetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        resetBtn.Parent = frame
-        local rsC = Instance.new("UICorner") rsC.CornerRadius = UDim.new(0, 8) rsC.Parent = resetBtn
-        -- ============ MATEMATICAS DEL CIRCULO (igual que antes) ============
-        -- La imagen es un cuadrado de lado E*zoom, rotado. Para que el circulo (radio D/2) quede SIEMPRE lleno,
-        -- el desplazamiento maximo es: cobertura - radio, donde cobertura = E*zoom*(|cos|+|sin|)/2.
-        -- Si te pasas, se recorta y regresa sola (sin huecos negros).
-        local dragging, resizing, sliding = false, false, false
-        local lastPos = Vector2.new(0, 0)
-        local conns = {}
-        local function maxOffset()
-            local D = E * st.dia
-            local rad = math.rad(st.rot)
-            local cover = E * st.zoom * (math.abs(math.cos(rad)) + math.abs(math.sin(rad))) / 2
-            return math.max(0, cover - D / 2)
-        end
-        local function clampOffset()
-            local m = maxOffset()
-            local d = math.sqrt(st.offX * st.offX + st.offY * st.offY)
-            if d > m then
-                if d > 0 then st.offX = st.offX * m / d st.offY = st.offY * m / d end
-                return true
-            end
-            return false
-        end
-        local function refresh(animate)
-            local D = E * st.dia
-            circle.Size = UDim2.new(0, D, 0, D)
-            circle.Position = UDim2.new(0.5, -D / 2, 0.5, -D / 2)
-            local s = E * st.zoom
-            local targetPos = UDim2.new(0, D / 2 + st.offX - s / 2, 0, D / 2 + st.offY - s / 2)
-            holder.Size = UDim2.new(0, s, 0, s)
-            holder.Rotation = st.rot
-            if animate then
-                TS:Create(holder, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = targetPos}):Play()
-            else
-                holder.Position = targetPos
-            end
-            handle.Position = UDim2.new(0.5 + 0.3535, -12, 0.5 + 0.3535, -12)
-            local t = 0
-            if st.mode == "zoom" then t = (st.zoom - 1) / 2 valueLbl.Text = tostring(math.floor(st.zoom * 100 + 0.5)) .. "%"
-            else t = (st.rot + 180) / 360 valueLbl.Text = tostring(math.floor(st.rot + 0.5)) .. "°" end
-            fill.Size = UDim2.new(math.clamp(t, 0, 1), 0, 1, 0)
-            knob.Position = UDim2.new(math.clamp(t, 0, 1), -8, 0.5, -8)
-            rotBtn.BackgroundColor3 = (st.mode == "rot") and Color3.fromRGB(46, 213, 115) or Color3.fromRGB(60, 60, 70)
-            escBtn.BackgroundColor3 = (st.mode == "zoom") and Color3.fromRGB(46, 213, 115) or Color3.fromRGB(60, 60, 70)
-        end
-        local function setFromSliderX(x)
-            local t = math.clamp((x - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X), 0, 1)
-            if st.mode == "zoom" then st.zoom = 1 + t * 2 else st.rot = -180 + t * 360 end
-            clampOffset()
-            refresh(false)
-        end
-        table.insert(conns, dragBtn.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-                dragging = true lastPos = Vector2.new(input.Position.X, input.Position.Y)
-            end
-        end))
-        table.insert(conns, handle.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-                resizing = true lastPos = Vector2.new(input.Position.X, input.Position.Y)
-            end
-        end))
-        table.insert(conns, barHit.InputBegan:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-                sliding = true setFromSliderX(input.Position.X)
-            end
-        end))
-        table.insert(conns, UIS.InputChanged:Connect(function(input)
-            if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-            local p = Vector2.new(input.Position.X, input.Position.Y)
-            if dragging then
-                st.offX = st.offX + (p.X - lastPos.X) st.offY = st.offY + (p.Y - lastPos.Y) lastPos = p
-                refresh(false)
-            elseif resizing then
-                local c = area.AbsolutePosition + area.AbsoluteSize / 2
-                local dist = (p - c).Magnitude
-                st.dia = math.clamp((dist * 2) / math.max(1, E), 0.35, 1)
-                clampOffset()
-                refresh(false)
-            elseif sliding then
-                setFromSliderX(p.X)
-            end
-        end))
-        table.insert(conns, UIS.InputEnded:Connect(function(input)
-            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton2 then
-                if dragging or resizing then
-                    if clampOffset() then refresh(true) else refresh(false) end
-                end
-                dragging = false resizing = false sliding = false
-            end
-        end))
-        rotBtn.MouseButton1Click:Connect(function() st.mode = "rot" refresh(false) end)
-        escBtn.MouseButton1Click:Connect(function() st.mode = "zoom" refresh(false) end)
-        applyBtn.MouseButton1Click:Connect(function()
-            -- Guardar pos/zoom/rotacion normalizados al circulo: asi como lo acomodaste, asi se ve en el Wheel.
-            local D = E * st.dia
-            entry.crop = {ox = st.offX / D, oy = st.offY / D, zoom = st.zoom * E / D, rot = st.rot, dia = st.dia}
-            pcall(function() saveWheelList(list2) end)
-            pcall(function() applyWheelByName(list2, entry.name) end)
-            pcall(function() BewitchedBuildWheelGalleryInAirflow() end)
-        end)
-        resetBtn.MouseButton1Click:Connect(function()
-            entry.crop = nil
-            getgenv().BewitchedWheelCropState = nil
-            pcall(function() saveWheelList(list2) end)
-            pcall(function() applyWheelByName(list2, entry.name) end)
-            pcall(function() BewitchedBuildWheelGalleryInAirflow() end)
-        end)
+    local ok, exTab = pcall(function() return getgenv().BewitchedExTabRef end)
+    if not ok or not exTab or not exTab.List then return end
+    local list = exTab.List
+    local old = list:FindFirstChild("BewitchedWheelCropEditorInAirflow")
+    if old then old:Destroy() end
+    local list2 = getgenv().BewitchedWheelListRef or {}
+    if #list2 == 0 then return end
+    local entry = findWheelItem(list2, getgenv().BewitchedWheelCropSelected)
+    if not entry then entry = list2[1] getgenv().BewitchedWheelCropSelected = entry.name end
+    local frame = Instance.new("Frame")
+    frame.Name = "BewitchedWheelCropEditorInAirflow"
+    frame.Size = UDim2.new(1, -8, 0, 430)
+    frame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+    frame.BorderSizePixel = 0
+    frame.Parent = list
+    BewitchedNoDrag(frame)
+    local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 10) fc.Parent = frame
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -16, 0, 20) title.Position = UDim2.new(0, 8, 0, 6)
+    title.BackgroundTransparency = 1 title.Text = "EDITAR IMAGEN DEL WHEEL (CIRCULO)"
+    title.Font = Enum.Font.GothamBold title.TextSize = 12 title.TextColor3 = Color3.fromRGB(255, 255, 255) title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = frame
+    local prevBtn = Instance.new("TextButton")
+    prevBtn.Size = UDim2.new(0, 30, 0, 24) prevBtn.Position = UDim2.new(0, 8, 0, 30)
+    prevBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) prevBtn.Text = "<" prevBtn.Font = Enum.Font.GothamBold prevBtn.TextSize = 16 prevBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    prevBtn.Parent = frame
+    local pc2 = Instance.new("UICorner") pc2.CornerRadius = UDim.new(0, 6) pc2.Parent = prevBtn
+    local nameLbl = Instance.new("TextLabel")
+    nameLbl.Size = UDim2.new(1, -76, 0, 24) nameLbl.Position = UDim2.new(0, 40, 0, 30)
+    nameLbl.BackgroundTransparency = 1 nameLbl.Text = entry.name nameLbl.Font = Enum.Font.GothamBold nameLbl.TextSize = 12 nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    nameLbl.Parent = frame
+    local nextBtn = Instance.new("TextButton")
+    nextBtn.Size = UDim2.new(0, 30, 0, 24) nextBtn.Position = UDim2.new(1, -38, 0, 30)
+    nextBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) nextBtn.Text = ">" nextBtn.Font = Enum.Font.GothamBold nextBtn.TextSize = 16 nextBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    nextBtn.Parent = frame
+    local nc2 = Instance.new("UICorner") nc2.CornerRadius = UDim.new(0, 6) nc2.Parent = nextBtn
+    local function cycleEditor(dir)
+        local idx = 1
+        for i2, it in ipairs(list2) do if it.name == entry.name then idx = i2 break end end
+        local ni = ((idx - 1 + dir) % #list2) + 1
+        getgenv().BewitchedWheelCropSelected = list2[ni].name
+        getgenv().BewitchedWheelCropState = nil
+        BewitchedBuildWheelCropEditorInAirflow()
+    end
+    prevBtn.MouseButton1Click:Connect(function() cycleEditor(-1) end)
+    nextBtn.MouseButton1Click:Connect(function() cycleEditor(1) end)
+    -- V19: el editor ES el circulo (como el Wheel del juego). Nada de cuadrado afuera:
+    -- el area entera es redonda y la imagen se acomoda adentro de ese circulo.
+    local E = 260
+    local area = Instance.new("Frame")
+    area.Size = UDim2.new(0, E, 0, E) area.Position = UDim2.new(0.5, -E / 2, 0, 62)
+    area.BackgroundColor3 = Color3.fromRGB(0, 0, 0) area.BorderSizePixel = 0 area.ClipsDescendants = true
+    area.Parent = frame
+    local areaC = Instance.new("UICorner") areaC.CornerRadius = UDim.new(0.5, 0) areaC.Parent = area
+    local holder = Instance.new("Frame")
+    holder.BackgroundTransparency = 1 holder.ClipsDescendants = false
+    holder.Parent = area
+    local img = Instance.new("ImageLabel")
+    img.Size = UDim2.new(1, 0, 1, 0) img.BackgroundTransparency = 1 img.Image = BewitchedGetImage(entry.url) img.ScaleType = Enum.ScaleType.Crop
+    img.Parent = holder
+    local gv = Instance.new("Frame") gv.Size = UDim2.new(0, 1, 1, 0) gv.Position = UDim2.new(0.5, 0, 0, 0) gv.BackgroundColor3 = Color3.fromRGB(255, 255, 255) gv.BackgroundTransparency = 0.85 gv.BorderSizePixel = 0 gv.ZIndex = 3 gv.Parent = area
+    local gh = Instance.new("Frame") gh.Size = UDim2.new(1, 0, 0, 1) gh.Position = UDim2.new(0, 0, 0.5, 0) gh.BackgroundColor3 = Color3.fromRGB(255, 255, 255) gh.BackgroundTransparency = 0.85 gh.BorderSizePixel = 0 gh.ZIndex = 3 gh.Parent = area
+    local valueLbl = Instance.new("TextLabel")
+    valueLbl.Size = UDim2.new(1, -16, 0, 18) valueLbl.Position = UDim2.new(0, 8, 0, 326)
+    valueLbl.BackgroundTransparency = 1 valueLbl.Text = "" valueLbl.Font = Enum.Font.Gotham valueLbl.TextSize = 11 valueLbl.TextColor3 = Color3.fromRGB(200, 200, 210) valueLbl.TextXAlignment = Enum.TextXAlignment.Center
+    valueLbl.Parent = frame
+    -- Estado: offX/offY en pixeles del area (E), zoom 1..3, rot. El circulo ES el area, asi que dia = 1 siempre.
+    local st = {offX = 0, offY = 0, zoom = 1.35, rot = 0}
+    if getgenv().BewitchedWheelCropState and getgenv().BewitchedWheelCropState.name == entry.name then
+        local s2 = getgenv().BewitchedWheelCropState
+        st.offX = s2.offX or 0 st.offY = s2.offY or 0 st.zoom = s2.zoom or 1.35 st.rot = s2.rot or 0
+    elseif entry.crop and type(entry.crop) == "table" then
+        st.zoom = tonumber(entry.crop.zoom) or 1.35
+        st.offX = (tonumber(entry.crop.ox) or 0) * E
+        st.offY = (tonumber(entry.crop.oy) or 0) * E
+        st.rot = tonumber(entry.crop.rot) or 0
+    end
+    local function clampOffset()
+        local cover = E * st.zoom * (math.abs(math.cos(math.rad(st.rot))) + math.abs(math.sin(math.rad(st.rot)))) / 2
+        local max = math.max(0, cover - E / 2)
+        st.offX = math.clamp(st.offX, -max, max)
+        st.offY = math.clamp(st.offY, -max, max)
+    end
+    local function refresh(saveLive)
         clampOffset()
-        refresh(false)
-        getgenv().BewitchedWheelCropEditorFrame = frame
+        local s = E * st.zoom
+        holder.Size = UDim2.new(0, s, 0, s)
+        holder.Position = UDim2.new(0, E / 2 + st.offX - s / 2, 0, E / 2 + st.offY - s / 2)
+        holder.Rotation = st.rot
+        valueLbl.Text = "Zoom " .. math.floor(st.zoom * 100 + 0.5) .. "%   Rot " .. math.floor(st.rot + 0.5) .. "°"
+        if saveLive then getgenv().BewitchedWheelCropState = {name = entry.name, offX = st.offX, offY = st.offY, zoom = st.zoom, rot = st.rot} end
+    end
+    -- Arrastrar con el dedo: si te sales del circulo, te regresa (clampOffset).
+    local dragBtn = Instance.new("TextButton")
+    dragBtn.Size = UDim2.new(1, 0, 1, 0) dragBtn.BackgroundTransparency = 1 dragBtn.Text = "" dragBtn.ZIndex = 4 dragBtn.Parent = area
+    local dragging = false local lx, ly = 0, 0
+    dragBtn.InputBegan:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true lx, ly = io.Position.X, io.Position.Y end end)
+    dragBtn.InputChanged:Connect(function(io) if dragging and (io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseMovement) then local dx, dy = io.Position.X - lx, io.Position.Y - ly lx, ly = io.Position.X, io.Position.Y st.offX = st.offX + dx st.offY = st.offY + dy refresh(true) end end)
+    dragBtn.InputEnded:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
+    -- Barra de zoom
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(1, -16, 0, 16) bar.Position = UDim2.new(0, 8, 0, 348)
+    bar.BackgroundColor3 = Color3.fromRGB(45, 45, 58) bar.BorderSizePixel = 0 bar.Parent = frame
+    local barC = Instance.new("UICorner") barC.CornerRadius = UDim.new(1, 0) barC.Parent = bar
+    local barFill = Instance.new("Frame")
+    barFill.Size = UDim2.new((st.zoom - 1) / 2, 0, 1, 0) barFill.BackgroundColor3 = Color3.fromRGB(46, 213, 115) barFill.BorderSizePixel = 0 barFill.Parent = bar
+    local barFillC = Instance.new("UICorner") barFillC.CornerRadius = UDim.new(1, 0) barFillC.Parent = barFill
+    local function setZoomFromX(x)
+        local pr = math.clamp((x - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X), 0, 1)
+        st.zoom = 1 + pr * 2
+        barFill.Size = UDim2.new(pr, 0, 1, 0)
+        refresh(true)
+    end
+    bar.InputBegan:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then setZoomFromX(io.Position.X) end end)
+    bar.InputChanged:Connect(function(io) if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseMovement then setZoomFromX(io.Position.X) end end)
+    -- Rotar / Escalar
+    local rotBtn = Instance.new("TextButton")
+    rotBtn.Size = UDim2.new(0, 100, 0, 26) rotBtn.Position = UDim2.new(0, 8, 0, 364)
+    rotBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) rotBtn.Text = "Rotar" rotBtn.Font = Enum.Font.GothamBold rotBtn.TextSize = 12 rotBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    rotBtn.Parent = frame
+    local rotC = Instance.new("UICorner") rotC.CornerRadius = UDim.new(0, 8) rotC.Parent = rotBtn
+    local escBtn = Instance.new("TextButton")
+    escBtn.Size = UDim2.new(0, 100, 0, 26) escBtn.Position = UDim2.new(1, -108, 0, 364)
+    escBtn.BackgroundColor3 = Color3.fromRGB(46, 213, 115) escBtn.Text = "Escalar" escBtn.Font = Enum.Font.GothamBold escBtn.TextSize = 12 escBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    escBtn.Parent = frame
+    local escC = Instance.new("UICorner") escC.CornerRadius = UDim.new(0, 8) escC.Parent = escBtn
+    rotBtn.MouseButton1Click:Connect(function() st.rot = (st.rot + 15) % 360 refresh(true) end)
+    escBtn.MouseButton1Click:Connect(function() end)
+    -- Botones APLICAR / RESTABLECER
+    local applyBtn = Instance.new("TextButton")
+    applyBtn.Size = UDim2.new(0.5, -12, 0, 26) applyBtn.Position = UDim2.new(0, 8, 0, 396)
+    applyBtn.BackgroundColor3 = Color3.fromRGB(46, 213, 115) applyBtn.Text = "✔ APLICAR AL WHEEL" applyBtn.Font = Enum.Font.GothamBold applyBtn.TextSize = 12 applyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    applyBtn.Parent = frame
+    local apC = Instance.new("UICorner") apC.CornerRadius = UDim.new(0, 8) apC.Parent = applyBtn
+    pcall(function() BewitchedPressAnim(applyBtn) end)
+    local resetBtn = Instance.new("TextButton")
+    resetBtn.Size = UDim2.new(0.5, -12, 0, 26) resetBtn.Position = UDim2.new(0.5, 4, 0, 396)
+    resetBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) resetBtn.Text = "RESTABLECER" resetBtn.Font = Enum.Font.GothamBold resetBtn.TextSize = 12 resetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    resetBtn.Parent = frame
+    local rsC = Instance.new("UICorner") rsC.CornerRadius = UDim.new(0, 8) rsC.Parent = resetBtn
+    applyBtn.MouseButton1Click:Connect(function()
+        -- Guardar pos/zoom/rotacion normalizados al circulo: asi como lo acomodaste, asi se ve en el Wheel.
+        entry.crop = {ox = st.offX / E, oy = st.offY / E, zoom = st.zoom, rot = st.rot, dia = 1}
+        pcall(function() saveWheelList(list2) end)
+        getgenv().BewitchedWheelCropState = nil
+        getgenv().BewitchedWheelSelected = entry.name
+        getgenv().BewitchedWheelGallerySelected = entry.name
+        if applyWheelByName then applyWheelByName(list2, entry.name) end
+        -- V19: el preview de la galeria es ESTE preview (con el recorte). Al aplicar, la galeria se reconstruye y su preview ya muestra el recorte nuevo.
+        BewitchedBuildWheelGalleryInAirflow()
     end)
+    resetBtn.MouseButton1Click:Connect(function()
+        entry.crop = nil
+        getgenv().BewitchedWheelCropState = nil
+        pcall(function() saveWheelList(list2) end)
+        st.offX = 0 st.offY = 0 st.zoom = 1.35 st.rot = 0
+        if applyWheelByName then applyWheelByName(list2, entry.name) end
+        BewitchedBuildWheelGalleryInAirflow()
+    end)
+    refresh(false)
 end
--- Compat: el boton CROP de la galeria y el boton EDITAR de la pestaña ahora bajan al editor embebido de abajo
-function BewitchedOpenWheelCropEditor(entry)
-    if entry and entry.name then getgenv().BewitchedWheelCropSelected = entry.name getgenv().BewitchedWheelCropState = nil end
-    pcall(function() BewitchedBuildWheelGalleryInAirflow() end)
-end
-
 local function applyWheelByName(list, name)
     local item = findWheelItem(list, name) if not item then return end
     getgenv().BewitchedWheelSelected = item.name
@@ -9201,7 +9134,7 @@ function openBewitchedMain()
     EX:CreateLabel({ Text = "made by billierxz" })
     EX:CreateSection("SISTEMA")
     EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
-    EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda config de Airflow", Callback = function() Window:SaveConfig("default") end })
+    EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda TODO: opciones activas, ESP, Wheel, tema y BG. Al volver a ejecutar, todo queda como lo dejaste.", Callback = function() Window:SaveConfig("default") pcall(function() BewitchedSaveAllConfig() end) end })
     EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra TODO: GUI, ESP, spammer, crosshair y loops", Callback = function() BewitchedUnloadAll() end })
     -- V9: TRACKERS en su propia pestana (antes estaban en THEMES/BG)
     local TRACKERS = Window:CreateTab({ Name = "TRACKERS", Desc = "Regent + Tree", Icon = "bell" })
@@ -9215,7 +9148,6 @@ function openBewitchedMain()
     getgenv().BewitchedWheelTabRef = WHEELTAB
     WHEELTAB:CreateSection("WHEEL")
     WHEELTAB:CreateDropdown({ Name = "SELECCIONAR WHEEL", Desc = "Elige un Wheel guardado y se aplica detras del Wheel del juego", Options = wheelNames(wheelList), Default = wheelList[1] and wheelList[1].name or "Default Wheel", Callback = function(v) getgenv().BewitchedWheelSelected = v applyWheelByName(wheelList, v) end })
-    WHEELTAB:CreateButton({ Name = "EDITAR IMAGEN DEL WHEEL (CIRCULO)", Desc = "Abre el editor circular: mueve, zoom 100-300%, rota, y al dar ✔ se aplica al Wheel", Callback = function() local sel = getgenv().BewitchedWheelSelected local it = findWheelItem(wheelList, sel) if it then BewitchedOpenWheelCropEditor(it) end end })
     WHEELTAB:CreateLabel({ Text = "Para agregar, renombrar o borrar un Wheel usa la galeria de abajo (X, lapiz, + AGREGAR, CROP). Los cambios se guardan solos." })
     WHEELTAB:CreateSlider({ Name = "OPACIDAD WHEEL", Desc = "0 = invisible, 100 = solido", Min = 0, Max = 100, Default = 100 - ((getgenv().AIOConfig and getgenv().AIOConfig.wheelOpacity or 0) * 100), Callback = function(v) local o = 1 - (v / 100) if getgenv().AIOConfig then getgenv().AIOConfig.wheelOpacity = o end applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end })
     WHEELTAB:CreateLabel({ Text = "made by billierxz" })
@@ -9300,6 +9232,75 @@ local Debris = game:GetService("Debris")
 local LP = Players.LocalPlayer
 local PlayerGui = LP:WaitForChild("PlayerGui")
 
+-- ================= V19: CONFIGS - GUARDAR guarda TODO =================
+-- El boton CONFIGS - GUARDAR de Airflow solo guardaba lo de Airflow. Ahora tambien guarda
+-- TODO lo de Bewitched (opciones activas, ESP, Wheel, tema/BG) en BewitchedAllConfig.json,
+-- y al volver a ejecutar se cargan solas.
+local BEWITCHED_ALL_CONFIG_FILE = "BewitchedAllConfig.json"
+local function BewitchedSanitizeConfig(v, depth)
+    depth = depth or 0
+    if depth > 6 then return nil end
+    local t = type(v)
+    if t == "number" or t == "string" or t == "boolean" then return v end
+    if t == "table" then
+        local out = {}
+        for k, val in pairs(v) do
+            if type(k) == "string" or type(k) == "number" then
+                local sv = BewitchedSanitizeConfig(val, depth + 1)
+                if sv ~= nil then out[k] = sv end
+            end
+        end
+        return out
+    end
+    return nil
+end
+function BewitchedSaveAllConfig()
+    pcall(function()
+        if not writefile then return end
+        local snap = {
+            AIOConfig = BewitchedSanitizeConfig(getgenv().AIOConfig, 0),
+            ESPStuffAll = getgenv().ESPStuffAll,
+            ESPOnlyFriends = getgenv().ESPOnlyFriends,
+            ESPStuffGrimoire = getgenv().ESPStuffGrimoire,
+            IncColorEnabled = getgenv().IncColorEnabled,
+            IncColorPresetName = getgenv().IncColorPresetName,
+            BewitchedWheelSelected = getgenv().BewitchedWheelSelected,
+            BewitchedWheelGallerySelected = getgenv().BewitchedWheelGallerySelected,
+            BewitchedWheelCropSelected = getgenv().BewitchedWheelCropSelected,
+        }
+        pcall(function()
+            if isfile and isfile("bewitched_wheel_config.json") then
+                local d = game:GetService("HttpService"):JSONDecode(readfile("bewitched_wheel_config.json"))
+                if type(d) == "table" then snap.wheelConfig = d end
+            end
+        end)
+        writefile(BEWITCHED_ALL_CONFIG_FILE, game:GetService("HttpService"):JSONEncode(snap))
+    end)
+end
+function BewitchedLoadAllConfig()
+    pcall(function()
+        if not (isfile and isfile(BEWITCHED_ALL_CONFIG_FILE)) then return end
+        local d = game:GetService("HttpService"):JSONDecode(readfile(BEWITCHED_ALL_CONFIG_FILE))
+        if type(d) ~= "table" then return end
+        if type(d.AIOConfig) == "table" and type(getgenv().AIOConfig) == "table" then
+            local function deepMerge(dst, src)
+                for k, v in pairs(src) do
+                    if type(v) == "table" and type(dst[k]) == "table" then deepMerge(dst[k], v) else dst[k] = v end
+                end
+            end
+            deepMerge(getgenv().AIOConfig, d.AIOConfig)
+        end
+        if d.ESPStuffAll ~= nil then getgenv().ESPStuffAll = d.ESPStuffAll end
+        if d.ESPOnlyFriends ~= nil then getgenv().ESPOnlyFriends = d.ESPOnlyFriends end
+        if d.ESPStuffGrimoire ~= nil then getgenv().ESPStuffGrimoire = d.ESPStuffGrimoire end
+        if d.IncColorEnabled ~= nil then getgenv().IncColorEnabled = d.IncColorEnabled end
+        if d.IncColorPresetName ~= nil then getgenv().IncColorPresetName = d.IncColorPresetName end
+        if type(d.BewitchedWheelSelected) == "string" and d.BewitchedWheelSelected ~= "" then getgenv().BewitchedWheelSelected = d.BewitchedWheelSelected end
+        if type(d.BewitchedWheelGallerySelected) == "string" and d.BewitchedWheelGallerySelected ~= "" then getgenv().BewitchedWheelGallerySelected = d.BewitchedWheelGallerySelected end
+        if type(d.BewitchedWheelCropSelected) == "string" and d.BewitchedWheelCropSelected ~= "" then getgenv().BewitchedWheelCropSelected = d.BewitchedWheelCropSelected end
+        if type(d.wheelConfig) == "table" then getgenv().BewitchedSavedWheelConfig = d.wheelConfig end
+    end)
+end
 getgenv().AIOConfig = getgenv().AIOConfig or {
     lang = "es",
     regentNotify = false,
@@ -9317,6 +9318,9 @@ getgenv().AIOConfig = getgenv().AIOConfig or {
     bgOpacity = 0.15,
     wheelOpacity = 0,
 }
+
+-- V19: cargar lo guardado con CONFIGS - GUARDAR (opciones activas, ESP, Wheel)
+pcall(function() BewitchedLoadAllConfig() end)
 
 -- ── SONIDO CLICK ───────────────────────────────────────────────────────
 local function playClick()
@@ -10127,6 +10131,10 @@ pcall(function()
         end
     end
 end)
+        pcall(function() if type(getgenv().BewitchedSavedWheelConfig) == "table" then for k, v in pairs(getgenv().BewitchedSavedWheelConfig) do configW[k] = v end end end)
+        end
+    end
+end)
 local function saveWheelConfig()
     pcall(function() if writefile then writefile(WHEEL_CONFIG_FILE, HttpService:JSONEncode(configW)) end end)
 end
@@ -10150,21 +10158,72 @@ local function putWheelBehind(asset)
     local Wheel = findWheel()
     if not Wheel then saveWheelCurrent(asset) return end
     if createdBack and createdBack.Parent then createdBack:Destroy() end
-    local b = Instance.new("ImageLabel")
-    b.Name = "MyCustomBack"
-    b.Size = UDim2.new(configW.size/100, 0, configW.size/100, 0)
-    b.Position = UDim2.new((1-configW.size/100)/2 + configW.posX/500, 0, (1-configW.size/100)/2 + configW.posY/500, 0)
-    b.BackgroundTransparency = 1
-    b.Image = asset
-    b.ScaleType = Enum.ScaleType.Crop
-    b.ZIndex = 0
-    b.ImageTransparency = getgenv().AIOConfig.wheelOpacity
-    b.ClipsDescendants = true
-    Instance.new("UICorner", b).CornerRadius = UDim.new(configW.round/100, 0)
-    b.Parent = Wheel
-    createdBack = b
+    -- V19: usar la imagen actual + SU RECORTE del Wheel nuevo. Antes ponia la imagen entera
+    -- sin recorte y pisaba lo que aplicabas desde la galeria/editor.
+    local useAsset = asset
+    local useName = nil
+    local useCrop = nil
+    pcall(function()
+        if isfile and isfile("bewitched_wheel_current.txt") then
+            local cur = readfile("bewitched_wheel_current.txt")
+            local a2, n2 = cur:match("^(.-)||(.+)$")
+            if a2 and a2 ~= "" then useAsset = a2 useName = n2 end
+        end
+    end)
+    local cfg = configW
+    pcall(function()
+        if isfile and isfile("bewitched_wheel_config.json") then
+            local d = game:GetService("HttpService"):JSONDecode(readfile("bewitched_wheel_config.json"))
+            if type(d) == "table" then cfg = d end
+        end
+    end)
+    if useName then
+        pcall(function()
+            if isfile and isfile("bewitched_wheel_list.json") then
+                local lst = game:GetService("HttpService"):JSONDecode(readfile("bewitched_wheel_list.json"))
+                if type(lst) == "table" then for _, it in ipairs(lst) do if it.name == useName then useCrop = it.crop break end end end
+            end
+        end)
+    end
+    local size = tonumber(cfg.size) or 80
+    local posX = tonumber(cfg.posX) or 0
+    local posY = tonumber(cfg.posY) or 0
+    local round = tonumber(cfg.round) or 100
+    local s = size / 100
+    local bb = Instance.new("ImageLabel")
+    bb.Name = "MyCustomBack"
+    bb.Size = UDim2.new(s, 0, s, 0)
+    bb.Position = UDim2.new((1 - s) / 2 + posX / 500, 0, (1 - s) / 2 + posY / 500, 0)
+    bb.BackgroundTransparency = 1
+    bb.Image = ""
+    bb.ZIndex = 0
+    bb.ImageTransparency = getgenv().AIOConfig.wheelOpacity
+    bb.ClipsDescendants = true
+    local inner = Instance.new("ImageLabel")
+    inner.Name = "MyCustomBackImg"
+    inner.BackgroundTransparency = 1
+    inner.Image = useAsset
+    inner.ScaleType = Enum.ScaleType.Crop
+    inner.ZIndex = 0
+    inner.ImageTransparency = getgenv().AIOConfig.wheelOpacity
+    if useCrop and type(useCrop) == "table" then
+        local z = tonumber(useCrop.zoom) or 1
+        local ox = tonumber(useCrop.ox) or 0
+        local oy = tonumber(useCrop.oy) or 0
+        inner.Size = UDim2.new(z, 0, z, 0)
+        inner.Position = UDim2.new(0.5 + ox - z / 2, 0, 0.5 + oy - z / 2, 0)
+        inner.Rotation = tonumber(useCrop.rot) or 0
+    else
+        inner.Size = UDim2.new(1, 0, 1, 0)
+        inner.Position = UDim2.new(0, 0, 0, 0)
+    end
+    inner.Parent = bb
+    local _ic = Instance.new("UICorner") _ic.CornerRadius = UDim.new(0.5, 0) _ic.Parent = inner
+    Instance.new("UICorner", bb).CornerRadius = UDim.new(round / 100, 0)
+    bb.Parent = Wheel
+    createdBack = bb
     for _, ch in ipairs(Wheel:GetChildren()) do
-        if ch:IsA("ImageLabel") and ch ~= b then ch.ZIndex = 2 end
+        if ch:IsA("ImageLabel") and ch ~= bb then ch.ZIndex = 2 end
         if ch:IsA("Frame") then ch.ZIndex = 3 end
     end
     saveWheelCurrent(asset)
@@ -10710,7 +10769,8 @@ pcall(function()
                 while true do
                     task.wait(1)
                     local w = findWheel()
-                    if w and (not createdBack or not createdBack.Parent) then
+                    -- V19: si YA hay un fondo puesto (el nuevo, con recorte), no lo pises. Solo reponer si no hay ninguno.
+                    if w and not w:FindFirstChild("MyCustomBack") then
                         putWheelBehind(a)
                     end
                 end
