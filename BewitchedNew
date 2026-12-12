@@ -10132,9 +10132,6 @@ pcall(function()
     end
 end)
         pcall(function() if type(getgenv().BewitchedSavedWheelConfig) == "table" then for k, v in pairs(getgenv().BewitchedSavedWheelConfig) do configW[k] = v end end end)
-        end
-    end
-end)
 local function saveWheelConfig()
     pcall(function() if writefile then writefile(WHEEL_CONFIG_FILE, HttpService:JSONEncode(configW)) end end)
 end
