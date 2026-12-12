@@ -7411,6 +7411,7 @@ function BewitchedBuildBgGalleryInAirflow()
     end)
 end
 -- GALERIA WHEEL igual que BG, pero para Wheel, dentro del mismo tab de Airflow
+local applyWheelByName -- V21: declarada antes, para que APLICAR de galeria y editor si la vean
 function BewitchedBuildWheelGalleryInAirflow()
     pcall(function()
         local exTab = getgenv().BewitchedWheelTabRef or getgenv().BewitchedExTabRef
@@ -8244,11 +8245,6 @@ function BewitchedBuildWheelCropEditorInAirflow()
     frame.Parent = list
     BewitchedNoDrag(frame)
     local fc = Instance.new("UICorner") fc.CornerRadius = UDim.new(0, 10) fc.Parent = frame
-    local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1, -16, 0, 20) title.Position = UDim2.new(0, 8, 0, 6)
-    title.BackgroundTransparency = 1 title.Text = "EDITAR IMAGEN DEL WHEEL (CIRCULO)"
-    title.Font = Enum.Font.GothamBold title.TextSize = 12 title.TextColor3 = Color3.fromRGB(255, 255, 255) title.TextXAlignment = Enum.TextXAlignment.Left
-    title.Parent = frame
     local prevBtn = Instance.new("TextButton")
     prevBtn.Size = UDim2.new(0, 30, 0, 24) prevBtn.Position = UDim2.new(0, 8, 0, 30)
     prevBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) prevBtn.Text = "<" prevBtn.Font = Enum.Font.GothamBold prevBtn.TextSize = 16 prevBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -8348,13 +8344,7 @@ function BewitchedBuildWheelCropEditorInAirflow()
     rotBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 70) rotBtn.Text = "Rotar" rotBtn.Font = Enum.Font.GothamBold rotBtn.TextSize = 12 rotBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
     rotBtn.Parent = frame
     local rotC = Instance.new("UICorner") rotC.CornerRadius = UDim.new(0, 8) rotC.Parent = rotBtn
-    local escBtn = Instance.new("TextButton")
-    escBtn.Size = UDim2.new(0, 100, 0, 26) escBtn.Position = UDim2.new(1, -108, 0, 364)
-    escBtn.BackgroundColor3 = Color3.fromRGB(46, 213, 115) escBtn.Text = "Escalar" escBtn.Font = Enum.Font.GothamBold escBtn.TextSize = 12 escBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    escBtn.Parent = frame
-    local escC = Instance.new("UICorner") escC.CornerRadius = UDim.new(0, 8) escC.Parent = escBtn
     rotBtn.MouseButton1Click:Connect(function() st.rot = (st.rot + 15) % 360 refresh(true) end)
-    escBtn.MouseButton1Click:Connect(function() end)
     -- Botones APLICAR / RESTABLECER
     local applyBtn = Instance.new("TextButton")
     applyBtn.Size = UDim2.new(0.5, -12, 0, 26) applyBtn.Position = UDim2.new(0, 8, 0, 396)
@@ -8388,7 +8378,7 @@ function BewitchedBuildWheelCropEditorInAirflow()
     end)
     refresh(false)
 end
-local function applyWheelByName(list, name)
+applyWheelByName = function(list, name)
     local item = findWheelItem(list, name) if not item then return end
     getgenv().BewitchedWheelSelected = item.name
     local asset = BewitchedGetImage(item.url)
@@ -9074,13 +9064,13 @@ function openBewitchedMain()
         pcall(function() BewitchedSyncEspStuffToggles(v) end)
     end })
     ESP:CreateToggle({ Name = "GRIMOIRE", Desc = "Se ve desde muy lejos, sigue en mano / backpack", Default = getgenv().ESPStuffGrimoire or false, Callback = function(v) getgenv().ESPStuffGrimoire = v if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
-    ESP:CreateToggle({ Name = "TOTEM", Desc = "TOTEM", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Totem = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
-    ESP:CreateToggle({ Name = "ANCESTOR", Desc = "ANCESTOR", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Ancestor = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
-    ESP:CreateToggle({ Name = "BONES", Desc = "BONES", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Bones = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
-    ESP:CreateToggle({ Name = "OAK TREE", Desc = "Oak Tree - WhiteOakTree, blanco, con Tree Status si esta activo", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.OakTree = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
-    ESP:CreateToggle({ Name = "RED OAK", Desc = "RedOak - RedOakTree, rojo", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.RedOak = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
-    ESP:CreateToggle({ Name = "SIGIL", Desc = "SIGIL", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Sigil = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
-    ESP:CreateToggle({ Name = "DAGGER", Desc = "DAGGER", Default = false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Dagger = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "TOTEM", Desc = "TOTEM", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.Totem or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Totem = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "ANCESTOR", Desc = "ANCESTOR", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.Ancestor or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Ancestor = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "BONES", Desc = "BONES", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.Bones or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Bones = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "OAK TREE", Desc = "Oak Tree - WhiteOakTree, blanco, con Tree Status si esta activo", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.OakTree or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.OakTree = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "RED OAK", Desc = "RedOak - RedOakTree, rojo", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.RedOak or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.RedOak = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "SIGIL", Desc = "SIGIL", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.Sigil or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Sigil = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    ESP:CreateToggle({ Name = "DAGGER", Desc = "DAGGER", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.Dagger or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Dagger = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
     local CC = Window:CreateTab({ Name = "CUSTOM COLOR", Desc = "Incendia - Presets", Icon = "palette" })
     getgenv().BewitchedCcTabRef = CC
     CC:CreateSection("CUSTOM COLOR - INCENDIA V78.4 - PRESETS")
@@ -9209,6 +9199,7 @@ local _body = Window.Body or Window.Root
     hookAirflowClickSound(Window)
     pcall(function() BewitchedAddCornerHandles() end) -- V10: agarres por esquinas para mover la GUI
     Window:LoadConfig()
+    pcall(function() BewitchedLoadAllConfig() end) -- V21: lo guardado manda sobre lo que Airflow haya cargado
     autoDrawLoop()
     autoSpamLoop()
 end
@@ -9267,6 +9258,38 @@ function BewitchedSaveAllConfig()
             BewitchedWheelSelected = getgenv().BewitchedWheelSelected,
             BewitchedWheelGallerySelected = getgenv().BewitchedWheelGallerySelected,
             BewitchedWheelCropSelected = getgenv().BewitchedWheelCropSelected,
+            -- V21: todo lo demas que antes se perdia al volver a ejecutar
+            ESPEnabled = getgenv().ESPEnabled,
+            ESPOnlyMode = getgenv().ESPOnlyMode,
+            ESPTest = getgenv().ESPTest,
+            ESPHideGame = getgenv().ESPHideGame,
+            ESPDot = getgenv().ESPDot,
+            ESPOnlyList = BewitchedSanitizeConfig(getgenv().ESPOnlyList, 0),
+            SpammerEnabled = getgenv().SpammerEnabled,
+            SpammerRangeCheck = getgenv().SpammerRangeCheck,
+            SpammerRespectCD = getgenv().SpammerRespectCD,
+            SpammerSkipInvis = getgenv().SpammerSkipInvis,
+            SpammerExcludeFriends = getgenv().SpammerExcludeFriends,
+            SpammerShowCrosshair = getgenv().SpammerShowCrosshair,
+            SpammerTargetMode = getgenv().SpammerTargetMode,
+            SpammerSpeed = getgenv().SpammerSpeed,
+            SpammerSpeedDelay = getgenv().SpammerSpeedDelay,
+            SpammerMassiveRange = getgenv().SpammerMassiveRange,
+            SpammerExcludeList = BewitchedSanitizeConfig(getgenv().SpammerExcludeList, 0),
+            BewitchedAutoDraw = getgenv().BewitchedAutoDraw,
+            BewitchedAutoSpam = getgenv().BewitchedAutoSpam,
+            BewitchedSpamDelay = getgenv().BewitchedSpamDelay,
+            BewitchedThemeTransition = getgenv().BewitchedThemeTransition,
+            BewitchedAdventKind = getgenv().BewitchedAdventKind,
+            BewitchedDecorIntensity = getgenv().BewitchedDecorIntensity,
+            BewitchedDecorBlend = getgenv().BewitchedDecorBlend,
+            BewitchedCornerRadius = getgenv().BewitchedCornerRadius,
+            BewitchedWindowTransparency = getgenv().BewitchedWindowTransparency,
+            BewitchedPanelTransparency = getgenv().BewitchedPanelTransparency,
+            BewitchedTimeOfDayEnabled = getgenv().BewitchedTimeOfDayEnabled,
+            BewitchedGradientA = BewitchedSanitizeConfig(getgenv().BewitchedGradientA, 0),
+            BewitchedGradientB = BewitchedSanitizeConfig(getgenv().BewitchedGradientB, 0),
+            BewitchedMultiPalette = BewitchedSanitizeConfig(getgenv().BewitchedMultiPalette, 0),
         }
         pcall(function()
             if isfile and isfile("bewitched_wheel_config.json") then
@@ -9299,6 +9322,38 @@ function BewitchedLoadAllConfig()
         if type(d.BewitchedWheelGallerySelected) == "string" and d.BewitchedWheelGallerySelected ~= "" then getgenv().BewitchedWheelGallerySelected = d.BewitchedWheelGallerySelected end
         if type(d.BewitchedWheelCropSelected) == "string" and d.BewitchedWheelCropSelected ~= "" then getgenv().BewitchedWheelCropSelected = d.BewitchedWheelCropSelected end
         if type(d.wheelConfig) == "table" then getgenv().BewitchedSavedWheelConfig = d.wheelConfig end
+        -- V21: restaurar todo lo demas
+        if d.ESPEnabled ~= nil then getgenv().ESPEnabled = d.ESPEnabled end
+        if d.ESPOnlyMode ~= nil then getgenv().ESPOnlyMode = d.ESPOnlyMode end
+        if d.ESPTest ~= nil then getgenv().ESPTest = d.ESPTest end
+        if d.ESPHideGame ~= nil then getgenv().ESPHideGame = d.ESPHideGame end
+        if d.ESPDot ~= nil then getgenv().ESPDot = d.ESPDot end
+        if type(d.ESPOnlyList) == "table" then getgenv().ESPOnlyList = d.ESPOnlyList end
+        if d.SpammerEnabled ~= nil then getgenv().SpammerEnabled = d.SpammerEnabled end
+        if d.SpammerRangeCheck ~= nil then getgenv().SpammerRangeCheck = d.SpammerRangeCheck end
+        if d.SpammerRespectCD ~= nil then getgenv().SpammerRespectCD = d.SpammerRespectCD end
+        if d.SpammerSkipInvis ~= nil then getgenv().SpammerSkipInvis = d.SpammerSkipInvis end
+        if d.SpammerExcludeFriends ~= nil then getgenv().SpammerExcludeFriends = d.SpammerExcludeFriends end
+        if d.SpammerShowCrosshair ~= nil then getgenv().SpammerShowCrosshair = d.SpammerShowCrosshair end
+        if type(d.SpammerTargetMode) == "string" then getgenv().SpammerTargetMode = d.SpammerTargetMode end
+        if type(d.SpammerSpeed) == "number" then getgenv().SpammerSpeed = d.SpammerSpeed end
+        if type(d.SpammerSpeedDelay) == "number" then getgenv().SpammerSpeedDelay = d.SpammerSpeedDelay end
+        if type(d.SpammerMassiveRange) == "number" then getgenv().SpammerMassiveRange = d.SpammerMassiveRange end
+        if type(d.SpammerExcludeList) == "table" then getgenv().SpammerExcludeList = d.SpammerExcludeList end
+        if d.BewitchedAutoDraw ~= nil then getgenv().BewitchedAutoDraw = d.BewitchedAutoDraw end
+        if d.BewitchedAutoSpam ~= nil then getgenv().BewitchedAutoSpam = d.BewitchedAutoSpam end
+        if type(d.BewitchedSpamDelay) == "number" then getgenv().BewitchedSpamDelay = d.BewitchedSpamDelay end
+        if type(d.BewitchedThemeTransition) == "string" then getgenv().BewitchedThemeTransition = d.BewitchedThemeTransition end
+        if type(d.BewitchedAdventKind) == "string" then getgenv().BewitchedAdventKind = d.BewitchedAdventKind end
+        if type(d.BewitchedDecorIntensity) == "number" then getgenv().BewitchedDecorIntensity = d.BewitchedDecorIntensity end
+        if type(d.BewitchedDecorBlend) == "number" then getgenv().BewitchedDecorBlend = d.BewitchedDecorBlend end
+        if type(d.BewitchedCornerRadius) == "number" then getgenv().BewitchedCornerRadius = d.BewitchedCornerRadius end
+        if type(d.BewitchedWindowTransparency) == "number" then getgenv().BewitchedWindowTransparency = d.BewitchedWindowTransparency end
+        if type(d.BewitchedPanelTransparency) == "number" then getgenv().BewitchedPanelTransparency = d.BewitchedPanelTransparency end
+        if d.BewitchedTimeOfDayEnabled ~= nil then getgenv().BewitchedTimeOfDayEnabled = d.BewitchedTimeOfDayEnabled end
+        if type(d.BewitchedGradientA) == "table" then getgenv().BewitchedGradientA = d.BewitchedGradientA end
+        if type(d.BewitchedGradientB) == "table" then getgenv().BewitchedGradientB = d.BewitchedGradientB end
+        if type(d.BewitchedMultiPalette) == "table" then getgenv().BewitchedMultiPalette = d.BewitchedMultiPalette end
     end)
 end
 getgenv().AIOConfig = getgenv().AIOConfig or {
