@@ -1,23 +1,80 @@
 -- ============================================
--- AUTO SPAWN + AUTO STEAL + OTHER SIDE
--- V3.5 FINAL - by billierxz
--- Spawn EXACTO del Larp Spy, forma 2
+-- AUTO SPAWN + AUTO STEAL + OTHER SIDE + SKINS + SLIDERS + OUTFIT CHECK + VOICELINES
+-- V4.1 - by billierxz
+-- Sliders de velocidad + para si sale "You do not own this outfit!"
+-- Voiceline outfit solo 1 vez por mensaje con cooldown 3s
 -- ============================================
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CollectionService = game:GetService("CollectionService")
 local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
 local lp = Players.LocalPlayer
 local PlayerGui = lp:WaitForChild("PlayerGui")
 
-local CharactersLib = require(ReplicatedStorage:WaitForChild("Libraries"):WaitForChild("Characters"))
+local CharactersLib = require(ReplicatedStorage.Libraries.Characters)
 local NetworkFolder = ReplicatedStorage:WaitForChild("Network")
-local ManagerRemote = NetworkFolder:WaitForChild("Manager")
-local GetPositionsRemote = NetworkFolder:WaitForChild("GetPositions")
-local CharacterSelectionRemote = NetworkFolder:WaitForChild("CharacterSelection")
-local CharacterModels = ReplicatedStorage:WaitForChild("ClientAssets"):WaitForChild("CharacterModels")
+local CharacterModels = ReplicatedStorage.ClientAssets.CharacterModels
+local ReplicaClient = require(ReplicatedStorage.Libraries.ReplicaClient)
+local ClientEvent = NetworkFolder:WaitForChild("ClientEvent")
 
-local ReplicaClient = require(ReplicatedStorage:WaitForChild("Libraries"):WaitForChild("ReplicaClient"))
+local STEAL_VOICELINE_URL = "https://raw.githubusercontent.com/billierxz/Bewitched-/57bc72bc10b92744337bfad4a9c4b14733adfbc7/shh%20aca%20estoy.mp3"
+local OUTFIT_VOICELINE_URL = "https://raw.githubusercontent.com/billierxz/Bewitched-/0bf97564c6954ad222ac0ec9ba57bf46d114826c/pos%20ya%20que.mp3"
+local httpRequest = http_request or request or (syn and syn.request)
+local getCustomAsset = getcustomasset or get_custom_asset
+
+-- ===== VOICELINE STEAL EXITOSO =====
+local function playVoiceline()
+	task.spawn(function()
+		pcall(function()
+			local sound = Instance.new("Sound")
+			sound.Parent = CoreGui
+			sound.Volume = 5
+			if getCustomAsset and httpRequest then
+				local res = httpRequest({Url = STEAL_VOICELINE_URL, Method = "GET"})
+				local body = res.Body or res.body
+				if body then
+					writefile("shh_aca_estoy_billierxz.mp3", body)
+					sound.SoundId = getCustomAsset("shh_aca_estoy_billierxz.mp3")
+				else sound:Destroy() return end
+			else
+				sound.SoundId = STEAL_VOICELINE_URL
+			end
+			sound:Play()
+			sound.Ended:Wait()
+			sound:Destroy()
+		end)
+	end)
+end
+
+-- ===== VOICELINE OUTFIT - SOLO 1 VEZ CON COOLDOWN 3s =====
+local lastOutfitSound = 0
+local OUTFIT_COOLDOWN = 3
+local function playOutfitVoiceline()
+	if tick() - lastOutfitSound < OUTFIT_COOLDOWN then return end
+	lastOutfitSound = tick()
+	task.spawn(function()
+		pcall(function()
+			local sound = Instance.new("Sound")
+			sound.Parent = CoreGui
+			sound.Volume = 5
+			if getCustomAsset and httpRequest then
+				local res = httpRequest({Url = OUTFIT_VOICELINE_URL, Method = "GET"})
+				local body = res.Body or res.body
+				if body then
+					writefile("pos_ya_que_billierxz.mp3", body)
+					sound.SoundId = getCustomAsset("pos_ya_que_billierxz.mp3")
+				else sound:Destroy() return end
+			else
+				sound.SoundId = OUTFIT_VOICELINE_URL
+			end
+			sound:Play()
+			sound.Ended:Wait()
+			sound:Destroy()
+		end)
+	end)
+end
+
 local ownedChars = {}
 ReplicaClient.OnNew("PlayerData", function(replica)
 	if replica.Tags.Player == lp then
@@ -29,468 +86,474 @@ ReplicaClient.OnNew("PlayerData", function(replica)
 end)
 
 local function isInMenu(name, data)
-	if data.Custom then
-		if not table.find(data.Custom, lp.UserId) then return false end
-	end
-	local catFolder = CharacterModels:FindFirstChild(data.Category)
-	if not catFolder then return false end
-	if not catFolder:FindFirstChild(name) then return false end
+	if data.Custom and not table.find(data.Custom, lp.UserId) then return false end
+	local cf = CharacterModels:FindFirstChild(data.Category)
+	if not cf or not cf:FindFirstChild(name) then return false end
 	return true
+end
+
+local function getSkinsFor(charInfo)
+	local skins = {"Default"}
+	if not charInfo or not charInfo.Data then return skins end
+	local d = charInfo.Data
+	local sources = {d.Outfits, d.Skins, d.Costumes, d.Variants, d.SkinList}
+	for _, src in ipairs(sources) do
+		if type(src) == "table" then
+			for k, v in pairs(src) do
+				local name = nil
+				if type(k) == "string" then name = k elseif type(v) == "string" then name = v elseif type(v) == "table" and v.Name then name = v.Name end
+				if name and name ~= "Default" and not table.find(skins, name) then table.insert(skins, name) end
+			end
+		end
+	end
+	return skins
 end
 
 local allChars = {}
 for name, data in pairs(CharactersLib) do
-	if type(data) == "table" and data.Category then
-		if isInMenu(name, data) then
-			table.insert(allChars, {Name = name, Category = data.Category, Data = data})
-		end
+	if type(data) == "table" and data.Category and isInMenu(name, data) then
+		table.insert(allChars, {Name = name, Category = data.Category, Data = data})
 	end
 end
 table.sort(allChars, function(a,b) return a.Name < b.Name end)
 
-local selected = nil
-local autoSteal = false
-local autoSpawn = false
-local lastChar = nil
-local isStealing = false
-local dropdownOpen = false
+-- ===== SLIDERS DE VELOCIDAD =====
+local stealDelay = 0.15
+local spawnDelay = 0.15
+local stopSpam = false
 
-local function isOwned(charInfo)
-	if not charInfo.Data.Currency and not charInfo.Data.Gamepass and not charInfo.Data.Story then return true end
-	if charInfo.Name == "Josie" then return true end
-	if ownedChars[charInfo.Name] then return true end
-	return false
+local selected, selectedSkin, autoSteal, autoSpawn, lastChar, lastSkin, isStealing, dropdownOpen, skinDropdownOpen, userClosed = nil, "Default", false, false, nil, "Default", false, false, false, false
+
+local function isOwned(c)
+	if not c.Data.Currency and not c.Data.Gamepass and not c.Data.Story then return true end
+	if c.Name == "Josie" then return true end
+	return ownedChars[c.Name] ~= nil
 end
 
-local function getMyCharacterName()
-	local char = lp.Character
-	if char then
-		local vals = char:FindFirstChild("CharacterValues")
-		local cn = vals and vals:FindFirstChild("CharacterName")
-		if cn then return cn.Value end
-	end
-	local gc = workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters")
-	if gc then
-		local m = gc:FindFirstChild(lp.Name)
-		if m then
-			local vals = m:FindFirstChild("CharacterValues")
-			local cn = vals and vals:FindFirstChild("CharacterName")
-			if cn then return cn.Value end
-		end
-	end
+local function getCharNameFromModel(m)
+	if not m then return nil end
+	local v = m:FindFirstChild("CharacterValues")
+	local cn = v and v:FindFirstChild("CharacterName")
+	if cn then return cn.Value end
 	return nil
 end
 
-local function isTaken(charInfo)
+local function getMyName()
+	return getCharNameFromModel(lp.Character) or getCharNameFromModel(workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters") and workspace.Game.Characters:FindFirstChild(lp.Name))
+end
+
+local function isTaken(c)
 	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= lp then
-			local char = plr.Character
-			if char then
-				local vals = char:FindFirstChild("CharacterValues")
-				if vals then
-					local cn = vals:FindFirstChild("CharacterName")
-					if cn and cn.Value == charInfo.Name then return true, plr.Name end
-					local soul = char:FindFirstChild("SoulTransferral")
-					if soul and soul.Value == charInfo.Name then return true, plr.Name end
-				end
-			end
-		end
-	end
-	local gameChars = workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters")
-	if gameChars then
-		for _, m in ipairs(gameChars:GetChildren()) do
-			if m.Name ~= lp.Name and m:IsA("Model") then
-				local vals = m:FindFirstChild("CharacterValues")
-				local cn = vals and vals:FindFirstChild("CharacterName")
-				if cn and cn.Value == charInfo.Name then return true, m.Name end
+		if plr ~= lp and plr.Character then
+			local v = plr.Character:FindFirstChild("CharacterValues")
+			if v then
+				local cn = v:FindFirstChild("CharacterName")
+				if cn and cn.Value == c.Name then return true, plr.Name end
 			end
 		end
 	end
 	return false, nil
 end
 
-local function getState(charInfo)
-	if not isOwned(charInfo) then return "NOT_OWNED" end
-	if isTaken(charInfo) then return "TAKEN" end
+local function getState(c)
+	if not isOwned(c) then return "NOT_OWNED" end
+	if isTaken(c) then return "TAKEN" end
 	return "FREE"
 end
 
 local function isInLobby()
 	local cs = PlayerGui:FindFirstChild("CharacterSelection")
 	if cs and cs.Enabled then return true end
-	if getMyCharacterName() == nil then return true end
-	return false
+	return getMyName() == nil
 end
 
--- ===== GUI =====
-local gui = nil
-local Main, Body, Status, DropBtn, DropFrame, SearchBox, ListScroll, StealBtn, SpawnBtn, SpawnSingleBtn, OtherScroll
-
+local gui, Main, Body, Status, DropBtn, DropFrame, SearchBox, ListScroll, SkinBtn, SkinFrame, SkinList, SkinBox, StealBtn, SpawnBtn, SpawnSingleBtn, OtherScroll
 local function getGuiParent()
 	local ok, hui = pcall(function() return gethui and gethui() or CoreGui end)
 	if ok and hui then return hui end
 	return CoreGui
 end
+local function setStatus(t, col)
+	if Status then Status.Text = "Status: "..t Status.TextColor3 = col or Color3.fromRGB(255,255,255) end
+end
 
-local function setStatus(t,c)
-	if Status then Status.Text = "Status: "..t Status.TextColor3 = c or Color3.fromRGB(255,255,255) end
+-- ===== ESCUCHA EL "You do not own this outfit!" DEL SERVER =====
+ClientEvent.OnClientEvent:Connect(function(typeArg, msg, timeArg)
+	if typeArg == "Notification" and msg == "You do not own this outfit!" then
+		playOutfitVoiceline()
+		stopSpam = true
+		autoSteal = false
+		autoSpawn = false
+		if StealBtn then StealBtn.Text = "AUTO STEAL : OFF" StealBtn.BackgroundColor3 = Color3.fromRGB(45,45,50) end
+		if SpawnBtn then SpawnBtn.Text = "AUTO SPAWN (al morir) : OFF" SpawnBtn.BackgroundColor3 = Color3.fromRGB(45,45,50) end
+		setStatus("No tienes ese outfit! Spam parado", Color3.fromRGB(255,100,100))
+	end
+end)
+
+local function renderSkinList()
+	if not SkinList then return end
+	for _, x in ipairs(SkinList:GetChildren()) do if x:IsA("TextButton") then x:Destroy() end end
+	if not selected then return end
+	local skins = getSkinsFor(selected)
+	for _, s in ipairs(skins) do
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1,-6,0,26) b.Text = "  "..s..(s == selectedSkin and " ✓" or "")
+		b.TextColor3 = Color3.fromRGB(255,255,255)
+		b.BackgroundColor3 = (s == selectedSkin) and Color3.fromRGB(80,140,80) or Color3.fromRGB(50,50,58)
+		b.Font = Enum.Font.Gotham b.TextSize = 12 b.TextXAlignment = Enum.TextXAlignment.Left b.ZIndex = 20
+		b.Parent = SkinList
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0,7)
+		b.MouseButton1Click:Connect(function()
+			selectedSkin = s SkinBtn.Text = "🎨 Skin: "..s SkinFrame.Visible = false skinDropdownOpen = false
+			stopSpam = false
+			setStatus("Skin: "..s.." para "..selected.Name, Color3.fromRGB(120,255,120))
+		end)
+	end
+	SkinList.CanvasSize = UDim2.new(0,0,0, #skins * 30)
 end
 
 local function renderList(filter)
 	if not ListScroll then return end
-	for _, c in ipairs(ListScroll:GetChildren()) do
-		if c:IsA("TextButton") then c:Destroy() end
-	end
+	for _, x in ipairs(ListScroll:GetChildren()) do if x:IsA("TextButton") then x:Destroy() end end
 	filter = string.lower(filter or "")
+	local count = 0
 	for _, ch in ipairs(allChars) do
 		if filter == "" or string.find(string.lower(ch.Name), filter, 1, true) or string.find(string.lower(ch.Category), filter, 1, true) then
+			count = count + 1
 			local st = getState(ch)
 			local b = Instance.new("TextButton")
-			b.Size = UDim2.new(1,-6,0,26)
-			b.Text = "  "..ch.Name.."  ["..ch.Category.."]  "..(st=="NOT_OWNED" and "🔒 GRIS - No lo tienes" or st=="TAKEN" and "🔴 ROJO - Taken" or "🟢 Libre")
+			b.Size = UDim2.new(1,-6,0,28)
+			b.Text = "  "..ch.Name.." ["..ch.Category.."] "..(st=="NOT_OWNED" and "🔒 GRIS" or st=="TAKEN" and "🔴 TAKEN" or "🟢 Libre")
 			b.TextColor3 = Color3.fromRGB(255,255,255)
 			b.BackgroundColor3 = (selected and selected.Name == ch.Name) and Color3.fromRGB(80,140,80) or Color3.fromRGB(50,50,58)
-			b.Font = Enum.Font.Gotham
-			b.TextSize = 11
-			b.TextXAlignment = Enum.TextXAlignment.Left
+			b.Font = Enum.Font.Gotham b.TextSize = 12 b.TextXAlignment = Enum.TextXAlignment.Left b.ZIndex = 20
 			b.Parent = ListScroll
 			Instance.new("UICorner", b).CornerRadius = UDim.new(0,7)
 			b.MouseButton1Click:Connect(function()
-				selected = ch
+				selected = ch selectedSkin = "Default" stopSpam = false
 				DropBtn.Text = "▼  "..ch.Name.." ["..ch.Category.."]"
-				DropFrame.Visible = false
-				dropdownOpen = false
-				setStatus("Seleccionado: "..ch.Name.." - "..st, Color3.fromRGB(120,255,120))
-				renderList(SearchBox.Text)
+				SkinBtn.Text = "🎨 Skin: Default"
+				DropFrame.Visible = false dropdownOpen = false
+				setStatus("Seleccionado: "..ch.Name.." - Skin Default", Color3.fromRGB(120,255,120))
+				renderSkinList()
 			end)
 		end
 	end
+	if count == 0 then
+		local l = Instance.new("TextLabel")
+		l.Size = UDim2.new(1,-6,0,26) l.BackgroundTransparency = 1
+		l.Text = "  No hay resultados..." l.TextColor3 = Color3.fromRGB(180,180,180)
+		l.TextSize = 12 l.Font = Enum.Font.Gotham l.TextXAlignment = Enum.TextXAlignment.Left l.Parent = ListScroll
+	end
+	ListScroll.CanvasSize = UDim2.new(0,0,0, math.max(count,1) * 32)
+end
+
+-- ===== CREAR SLIDER =====
+local function makeSlider(parent, y, titleText, defaultDelay, onChange)
+	local holder = Instance.new("Frame")
+	holder.Size = UDim2.new(1,-20,0,38) holder.Position = UDim2.new(0,10,0,y) holder.BackgroundTransparency = 1 holder.Parent = parent
+	local lab = Instance.new("TextLabel")
+	lab.Size = UDim2.new(1,0,0,16) lab.BackgroundTransparency = 1
+	lab.Text = titleText.." : "..string.format("%.2f", defaultDelay).."s" lab.TextColor3 = Color3.fromRGB(200,200,200)
+	lab.TextSize = 11 lab.Font = Enum.Font.Gotham lab.TextXAlignment = Enum.TextXAlignment.Left lab.Parent = holder
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.new(1,0,0,8) bar.Position = UDim2.new(0,0,0,22) bar.BackgroundColor3 = Color3.fromRGB(45,45,52) bar.Parent = holder
+	Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.new(0,0,1,0) fill.BackgroundColor3 = Color3.fromRGB(80,180,80) fill.Parent = bar
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(1,0)
+	local knob = Instance.new("TextButton")
+	knob.Size = UDim2.new(0,16,0,16) knob.Position = UDim2.new(0,-8,0,-4) knob.Text = "" knob.BackgroundColor3 = Color3.fromRGB(255,255,255) knob.Parent = bar
+	Instance.new("UICorner", knob).CornerRadius = UDim.new(1,0)
+	local function setFromPercent(p)
+		p = math.clamp(p, 0, 1)
+		fill.Size = UDim2.new(p,0,1,0)
+		knob.Position = UDim2.new(p, -8, 0, -4)
+		local delay = 0.05 + (p * 0.95)
+		lab.Text = titleText.." : "..string.format("%.2f", delay).."s"
+		onChange(delay)
+	end
+	local startP = (defaultDelay - 0.05) / 0.95
+	setFromPercent(startP)
+	local dragging = false
+	knob.MouseButton1Down:Connect(function() dragging = true end)
+	bar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			local rel = (inp.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X
+			setFromPercent(rel)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(inp)
+		if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			local rel = (inp.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X
+			setFromPercent(rel)
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then dragging = false end
+	end)
+	return holder
 end
 
 local function buildGui()
 	if gui then gui:Destroy() end
 	gui = Instance.new("ScreenGui")
-	gui.Name = "AutoSteal_by_billierxz"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = true
-	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Name = "AutoSteal_by_billierxz" gui.ResetOnSpawn = false gui.IgnoreGuiInset = true gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = getGuiParent()
-
 	Main = Instance.new("Frame")
-	Main.Size = UDim2.new(0, 350, 0, 520)
-	Main.Position = UDim2.new(0.5, -175, 0.5, -260)
-	Main.BackgroundColor3 = Color3.fromRGB(18,18,22)
-	Main.BorderSizePixel = 0
-	Main.Active = true
-	Main.Draggable = true
+	Main.Size = UDim2.new(0,350,0,640) Main.Position = UDim2.new(0.5,-175,0.5,-320)
+	Main.BackgroundColor3 = Color3.fromRGB(18,18,22) Main.BorderSizePixel = 0 Main.Active = true Main.Draggable = true Main.ClipsDescendants = false
 	Main.Parent = gui
 	Instance.new("UICorner", Main).CornerRadius = UDim.new(0,14)
-
 	local Title = Instance.new("TextLabel")
-	Title.Size = UDim2.new(1,-70,0,38)
-	Title.Position = UDim2.new(0,10,0,0)
-	Title.BackgroundTransparency = 1
-	Title.Text = "AUTO SPAWN / STEAL • V3.5 - by billierxz"
-	Title.TextColor3 = Color3.fromRGB(255,255,255)
-	Title.TextSize = 12
-	Title.Font = Enum.Font.GothamBold
-	Title.TextXAlignment = Enum.TextXAlignment.Left
+	Title.Size = UDim2.new(1,-70,0,38) Title.Position = UDim2.new(0,10,0,0) Title.BackgroundTransparency = 1
+	Title.Text = "AUTO SPAWN / STEAL • V4.1 - by billierxz" Title.TextColor3 = Color3.fromRGB(255,255,255)
+	Title.TextSize = 12 Title.Font = Enum.Font.GothamBold Title.TextXAlignment = Enum.TextXAlignment.Left
 	Title.Parent = Main
-
 	local MinBtn = Instance.new("TextButton")
-	MinBtn.Size = UDim2.new(0,28,0,28)
-	MinBtn.Position = UDim2.new(1,-62,0,5)
-	MinBtn.Text = "-"
-	MinBtn.BackgroundColor3 = Color3.fromRGB(45,45,50)
-	MinBtn.TextColor3 = Color3.fromRGB(255,255,255)
-	MinBtn.Font = Enum.Font.GothamBold
-	MinBtn.TextSize = 16
-	MinBtn.Parent = Main
+	MinBtn.Size = UDim2.new(0,28,0,28) MinBtn.Position = UDim2.new(1,-62,0,5) MinBtn.Text = "-"
+	MinBtn.BackgroundColor3 = Color3.fromRGB(45,45,50) MinBtn.TextColor3 = Color3.fromRGB(255,255,255)
+	MinBtn.Font = Enum.Font.GothamBold MinBtn.TextSize = 16 MinBtn.Parent = Main
 	Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0,8)
-
 	local CloseBtn = Instance.new("TextButton")
-	CloseBtn.Size = UDim2.new(0,28,0,28)
-	CloseBtn.Position = UDim2.new(1,-33,0,5)
-	CloseBtn.Text = "X"
-	CloseBtn.BackgroundColor3 = Color3.fromRGB(180,40,40)
-	CloseBtn.TextColor3 = Color3.fromRGB(255,255,255)
-	CloseBtn.Font = Enum.Font.GothamBold
-	CloseBtn.TextSize = 13
-	CloseBtn.Parent = Main
+	CloseBtn.Size = UDim2.new(0,28,0,28) CloseBtn.Position = UDim2.new(1,-33,0,5) CloseBtn.Text = "X"
+	CloseBtn.BackgroundColor3 = Color3.fromRGB(180,40,40) CloseBtn.TextColor3 = Color3.fromRGB(255,255,255)
+	CloseBtn.Font = Enum.Font.GothamBold CloseBtn.TextSize = 13 CloseBtn.Parent = Main
 	Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(0,8)
-
 	Body = Instance.new("Frame")
-	Body.Size = UDim2.new(1,0,1,-38)
-	Body.Position = UDim2.new(0,0,0,38)
-	Body.BackgroundTransparency = 1
-	Body.Parent = Main
-
-	local function label(txt, y, h, col)
+	Body.Size = UDim2.new(1,0,1,-38) Body.Position = UDim2.new(0,0,0,38) Body.BackgroundTransparency = 1 Body.ClipsDescendants = false Body.Parent = Main
+	local function label(txt, y)
 		local l = Instance.new("TextLabel")
-		l.Size = UDim2.new(1,-20,0,h or 20)
-		l.Position = UDim2.new(0,10,0,y)
-		l.BackgroundTransparency = 1
-		l.Text = txt
-		l.TextColor3 = col or Color3.fromRGB(200,200,200)
-		l.TextSize = 12
-		l.Font = Enum.Font.Gotham
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		l.TextWrapped = true
-		l.Parent = Body
-		return l
+		l.Size = UDim2.new(1,-20,0,20) l.Position = UDim2.new(0,10,0,y) l.BackgroundTransparency = 1
+		l.Text = txt l.TextColor3 = Color3.fromRGB(200,200,200) l.TextSize = 12 l.Font = Enum.Font.Gotham
+		l.TextXAlignment = Enum.TextXAlignment.Left l.Parent = Body return l
 	end
-
-	Status = label("Status: Esperando...", 2, 26, Color3.fromRGB(255,255,255))
-	label("Personaje:", 30, 18)
-
+	Status = label("Status: Esperando...", 2)
+	label("Personaje:", 30)
 	DropBtn = Instance.new("TextButton")
-	DropBtn.Size = UDim2.new(1,-20,0,34)
-	DropBtn.Position = UDim2.new(0,10,0,50)
-	DropBtn.Text = selected and ("▼  "..selected.Name.." ["..selected.Category.."]") or "▼  Selecciona personaje..."
-	DropBtn.TextColor3 = Color3.fromRGB(255,255,255)
-	DropBtn.BackgroundColor3 = Color3.fromRGB(35,35,42)
-	DropBtn.Font = Enum.Font.GothamBold
-	DropBtn.TextSize = 12
-	DropBtn.TextXAlignment = Enum.TextXAlignment.Left
+	DropBtn.Size = UDim2.new(1,-20,0,34) DropBtn.Position = UDim2.new(0,10,0,50)
+	DropBtn.Text = selected and ("▼  "..selected.Name) or "▼  Selecciona personaje..."
+	DropBtn.TextColor3 = Color3.fromRGB(255,255,255) DropBtn.BackgroundColor3 = Color3.fromRGB(35,35,42)
+	DropBtn.Font = Enum.Font.GothamBold DropBtn.TextSize = 12 DropBtn.TextXAlignment = Enum.TextXAlignment.Left DropBtn.ZIndex = 5
 	DropBtn.Parent = Body
 	Instance.new("UICorner", DropBtn).CornerRadius = UDim.new(0,9)
-
 	DropFrame = Instance.new("Frame")
-	DropFrame.Size = UDim2.new(1,-20,0,200)
-	DropFrame.Position = UDim2.new(0,10,0,88)
-	DropFrame.BackgroundColor3 = Color3.fromRGB(28,28,34)
-	DropFrame.BorderSizePixel = 0
-	DropFrame.Visible = false
-	DropFrame.ZIndex = 5
-	DropFrame.Parent = Body
+	DropFrame.Size = UDim2.new(0,330,0,210) DropFrame.Position = UDim2.new(0,10,0,88)
+	DropFrame.BackgroundColor3 = Color3.fromRGB(28,28,34) DropFrame.BorderSizePixel = 0 DropFrame.Visible = false
+	DropFrame.ZIndex = 10 DropFrame.ClipsDescendants = false DropFrame.Parent = Main
 	Instance.new("UICorner", DropFrame).CornerRadius = UDim.new(0,10)
-
+	local st1 = Instance.new("UIStroke", DropFrame) st1.Color = Color3.fromRGB(80,80,90) st1.Thickness = 1
 	SearchBox = Instance.new("TextBox")
-	SearchBox.Size = UDim2.new(1,-16,0,30)
-	SearchBox.Position = UDim2.new(0,8,0,8)
-	SearchBox.PlaceholderText = "🔍 Buscar personaje..."
-	SearchBox.Text = ""
-	SearchBox.TextColor3 = Color3.fromRGB(255,255,255)
-	SearchBox.PlaceholderColor3 = Color3.fromRGB(150,150,150)
-	SearchBox.BackgroundColor3 = Color3.fromRGB(45,45,52)
-	SearchBox.Font = Enum.Font.Gotham
-	SearchBox.TextSize = 12
-	SearchBox.TextXAlignment = Enum.TextXAlignment.Left
-	SearchBox.ClearTextOnFocus = false
-	SearchBox.Parent = DropFrame
+	SearchBox.Size = UDim2.new(1,-16,0,30) SearchBox.Position = UDim2.new(0,8,0,8)
+	SearchBox.PlaceholderText = "🔍 Buscar..." SearchBox.Text = "" SearchBox.TextColor3 = Color3.fromRGB(255,255,255)
+	SearchBox.PlaceholderColor3 = Color3.fromRGB(150,150,150) SearchBox.BackgroundColor3 = Color3.fromRGB(45,45,52)
+	SearchBox.Font = Enum.Font.Gotham SearchBox.TextSize = 12 SearchBox.TextXAlignment = Enum.TextXAlignment.Left
+	SearchBox.ClearTextOnFocus = false SearchBox.ZIndex = 20 SearchBox.Parent = DropFrame
 	Instance.new("UICorner", SearchBox).CornerRadius = UDim.new(0,8)
-
 	ListScroll = Instance.new("ScrollingFrame")
-	ListScroll.Size = UDim2.new(1,-16,0,154)
-	ListScroll.Position = UDim2.new(0,8,0,44)
-	ListScroll.BackgroundTransparency = 1
-	ListScroll.BorderSizePixel = 0
-	ListScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	ListScroll.CanvasSize = UDim2.new(0,0,0,0)
-	ListScroll.ScrollBarThickness = 4
+	ListScroll.Size = UDim2.new(1,-16,0,164) ListScroll.Position = UDim2.new(0,8,0,44)
+	ListScroll.BackgroundTransparency = 1 ListScroll.BorderSizePixel = 0
+	ListScroll.CanvasSize = UDim2.new(0,0,0,0) ListScroll.ScrollBarThickness = 4 ListScroll.ZIndex = 20
 	ListScroll.Parent = DropFrame
-	local ll = Instance.new("UIListLayout", ListScroll)
-	ll.Padding = UDim.new(0,4)
+	local ll = Instance.new("UIListLayout", ListScroll) ll.Padding = UDim.new(0,4)
+	label("Skin / Outfit:", 88)
+	SkinBtn = Instance.new("TextButton")
+	SkinBtn.Size = UDim2.new(1,-20,0,32) SkinBtn.Position = UDim2.new(0,10,0,108)
+	SkinBtn.Text = "🎨 Skin: "..selectedSkin SkinBtn.TextColor3 = Color3.fromRGB(255,255,255) SkinBtn.BackgroundColor3 = Color3.fromRGB(35,35,42)
+	SkinBtn.Font = Enum.Font.GothamBold SkinBtn.TextSize = 12 SkinBtn.TextXAlignment = Enum.TextXAlignment.Left SkinBtn.ZIndex = 5
+	SkinBtn.Parent = Body
+	Instance.new("UICorner", SkinBtn).CornerRadius = UDim.new(0,9)
+	SkinFrame = Instance.new("Frame")
+	SkinFrame.Size = UDim2.new(0,330,0,140) SkinFrame.Position = UDim2.new(0,10,0,144)
+	SkinFrame.BackgroundColor3 = Color3.fromRGB(28,28,34) SkinFrame.BorderSizePixel = 0 SkinFrame.Visible = false
+	SkinFrame.ZIndex = 10 SkinFrame.ClipsDescendants = false SkinFrame.Parent = Main
+	Instance.new("UICorner", SkinFrame).CornerRadius = UDim.new(0,10)
+	local st2 = Instance.new("UIStroke", SkinFrame) st2.Color = Color3.fromRGB(80,80,90) st2.Thickness = 1
+	SkinBox = Instance.new("TextBox")
+	SkinBox.Size = UDim2.new(1,-16,0,30) SkinBox.Position = UDim2.new(0,8,0,8)
+	SkinBox.PlaceholderText = "Escribe skin si no sale..." SkinBox.Text = "" SkinBox.TextColor3 = Color3.fromRGB(255,255,255)
+	SkinBox.PlaceholderColor3 = Color3.fromRGB(150,150,150) SkinBox.BackgroundColor3 = Color3.fromRGB(45,45,52)
+	SkinBox.Font = Enum.Font.Gotham SkinBox.TextSize = 12 SkinBox.TextXAlignment = Enum.TextXAlignment.Left
+	SkinBox.ClearTextOnFocus = false SkinBox.ZIndex = 20 SkinBox.Parent = SkinFrame
+	Instance.new("UICorner", SkinBox).CornerRadius = UDim.new(0,8)
+	SkinList = Instance.new("ScrollingFrame")
+	SkinList.Size = UDim2.new(1,-16,0,94) SkinList.Position = UDim2.new(0,8,0,44)
+	SkinList.BackgroundTransparency = 1 SkinList.BorderSizePixel = 0 SkinList.CanvasSize = UDim2.new(0,0,0,0)
+	SkinList.ScrollBarThickness = 4 SkinList.ZIndex = 20 SkinList.Parent = SkinFrame
+	local sl = Instance.new("UIListLayout", SkinList) sl.Padding = UDim.new(0,4)
 
 	SpawnSingleBtn = Instance.new("TextButton")
-	SpawnSingleBtn.Size = UDim2.new(1,-20,0,36)
-	SpawnSingleBtn.Position = UDim2.new(0,10,0,296)
-	SpawnSingleBtn.Text = "▶ SPAWN"
-	SpawnSingleBtn.BackgroundColor3 = Color3.fromRGB(60,140,60)
-	SpawnSingleBtn.TextColor3 = Color3.fromRGB(255,255,255)
-	SpawnSingleBtn.Font = Enum.Font.GothamBold
-	SpawnSingleBtn.TextSize = 13
-	SpawnSingleBtn.Parent = Body
+	SpawnSingleBtn.Size = UDim2.new(1,-20,0,36) SpawnSingleBtn.Position = UDim2.new(0,10,0,296) SpawnSingleBtn.Text = "▶ SPAWN"
+	SpawnSingleBtn.BackgroundColor3 = Color3.fromRGB(60,140,60) SpawnSingleBtn.TextColor3 = Color3.fromRGB(255,255,255)
+	SpawnSingleBtn.Font = Enum.Font.GothamBold SpawnSingleBtn.TextSize = 13 SpawnSingleBtn.Parent = Body
 	Instance.new("UICorner", SpawnSingleBtn).CornerRadius = UDim.new(0,9)
-
 	local function toggleBtn(txt, y)
 		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(1,-20,0,32)
-		b.Position = UDim2.new(0,10,0,y)
-		b.Text = txt.." : "..(txt == "AUTO STEAL" and (autoSteal and "ON" or "OFF") or (autoSpawn and "ON" or "OFF"))
-		b.BackgroundColor3 = (txt == "AUTO STEAL" and autoSteal or autoSpawn) and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50)
-		b.TextColor3 = Color3.fromRGB(255,255,255)
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 12
-		b.Parent = Body
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0,9)
-		return b
+		b.Size = UDim2.new(1,-20,0,32) b.Position = UDim2.new(0,10,0,y) b.Text = txt.." : OFF"
+		b.BackgroundColor3 = Color3.fromRGB(45,45,50) b.TextColor3 = Color3.fromRGB(255,255,255)
+		b.Font = Enum.Font.GothamBold b.TextSize = 12 b.Parent = Body
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0,9) return b
 	end
 	StealBtn = toggleBtn("AUTO STEAL", 340)
 	SpawnBtn = toggleBtn("AUTO SPAWN (al morir)", 378)
 
-	label("OTHER SIDE / CROSS OVER:", 416, 18, Color3.fromRGB(170,170,255))
-	OtherScroll = Instance.new("ScrollingFrame")
-	OtherScroll.Size = UDim2.new(1,-20,0,62)
-	OtherScroll.Position = UDim2.new(0,10,0,436)
-	OtherScroll.BackgroundColor3 = Color3.fromRGB(28,28,34)
-	OtherScroll.BorderSizePixel = 0
-	OtherScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	OtherScroll.CanvasSize = UDim2.new(0,0,0,0)
-	OtherScroll.ScrollBarThickness = 4
-	OtherScroll.Parent = Body
-	Instance.new("UICorner", OtherScroll).CornerRadius = UDim.new(0,10)
-	local ol = Instance.new("UIListLayout", OtherScroll)
-	ol.Padding = UDim.new(0,3)
+	label("Velocidad:", 416)
+	makeSlider(Body, 436, "⚡ Auto Steal Spam", stealDelay, function(v) stealDelay = v end)
+	makeSlider(Body, 476, "⚡ Auto Spawn Spam", spawnDelay, function(v) spawnDelay = v end)
 
+	label("OTHER SIDE / CROSS OVER:", 522)
+	OtherScroll = Instance.new("ScrollingFrame")
+	OtherScroll.Size = UDim2.new(1,-20,0,62) OtherScroll.Position = UDim2.new(0,10,0,542)
+	OtherScroll.BackgroundColor3 = Color3.fromRGB(28,28,34) OtherScroll.BorderSizePixel = 0
+	OtherScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y OtherScroll.CanvasSize = UDim2.new(0,0,0,0)
+	OtherScroll.ScrollBarThickness = 4 OtherScroll.Parent = Body
+	Instance.new("UICorner", OtherScroll).CornerRadius = UDim.new(0,10)
+	local ol = Instance.new("UIListLayout", OtherScroll) ol.Padding = UDim.new(0,3)
 	local minimized = false
 	MinBtn.MouseButton1Click:Connect(function()
-		minimized = not minimized
-		Body.Visible = not minimized
-		Main.Size = minimized and UDim2.new(0,350,0,38) or UDim2.new(0,350,0,520)
+		minimized = not minimized Body.Visible = not minimized
+		Main.Size = minimized and UDim2.new(0,350,0,38) or UDim2.new(0,350,0,640)
 	end)
 	CloseBtn.MouseButton1Click:Connect(function()
-		autoSteal = false autoSpawn = false
+		userClosed = true autoSteal = false autoSpawn = false
 		if gui then gui:Destroy() gui = nil end
 	end)
-
 	DropBtn.MouseButton1Click:Connect(function()
-		dropdownOpen = not dropdownOpen
-		DropFrame.Visible = dropdownOpen
+		dropdownOpen = not dropdownOpen DropFrame.Visible = dropdownOpen SkinFrame.Visible = false skinDropdownOpen = false
 		if dropdownOpen then renderList(SearchBox.Text) SearchBox:CaptureFocus() end
 	end)
 	SearchBox:GetPropertyChangedSignal("Text"):Connect(function() renderList(SearchBox.Text) end)
-
-	SpawnSingleBtn.MouseButton1Click:Connect(function()
-		if not selected then setStatus("Elige un personaje primero", Color3.fromRGB(255,180,0)) return end
-		if not isOwned(selected) then
-			setStatus(selected.Name.." - No lo tienes (gris), no hago spawn", Color3.fromRGB(255,100,100))
-			return
-		end
-		local taken, byWho = isTaken(selected)
-		if taken then
-			setStatus(selected.Name.." TAKEN por "..tostring(byWho), Color3.fromRGB(255,120,120))
-			return
-		end
-		if isInLobby() then
-			setStatus("Lobby - Solo spam spawn "..selected.Name, Color3.fromRGB(120,255,120))
-			spamSpawnOnly(selected)
-		else
-			setStatus("Spawneando "..selected.Name.." (Reset + FindPeace)...", Color3.fromRGB(120,255,120))
-			doFastResetAndSpawn(selected)
+	SkinBtn.MouseButton1Click:Connect(function()
+		if not selected then setStatus("Elige personaje primero", Color3.fromRGB(255,180,0)) return end
+		skinDropdownOpen = not skinDropdownOpen SkinFrame.Visible = skinDropdownOpen DropFrame.Visible = false dropdownOpen = false
+		if skinDropdownOpen then renderSkinList() end
+	end)
+	SkinBox.FocusLost:Connect(function()
+		if SkinBox.Text ~= "" then
+			selectedSkin = SkinBox.Text SkinBtn.Text = "🎨 Skin: "..selectedSkin SkinFrame.Visible = false skinDropdownOpen = false stopSpam = false
+			setStatus("Skin manual: "..selectedSkin, Color3.fromRGB(120,255,120))
 		end
 	end)
-
+	SpawnSingleBtn.MouseButton1Click:Connect(function()
+		if not selected then setStatus("Elige un personaje primero", Color3.fromRGB(255,180,0)) return end
+		if stopSpam then setStatus("Outfit no lo tienes, cambia de skin", Color3.fromRGB(255,100,100)) return end
+		if not isOwned(selected) then setStatus(selected.Name.." - No lo tienes, no hago spawn", Color3.fromRGB(255,100,100)) return end
+		local taken, byWho = isTaken(selected)
+		if taken then setStatus(selected.Name.." TAKEN por "..tostring(byWho), Color3.fromRGB(255,120,120)) return end
+		if isInLobby() then spamSpawnOnly(selected, selectedSkin, stealDelay)
+		else doFastResetAndSpawn(selected, selectedSkin) end
+	end)
 	StealBtn.MouseButton1Click:Connect(function()
 		if not selected then setStatus("Elige un personaje primero", Color3.fromRGB(255,180,0)) return end
+		if stopSpam then setStatus("Outfit no lo tienes, cambia de skin y vuelve a prender", Color3.fromRGB(255,100,100)) return end
 		autoSteal = not autoSteal
 		StealBtn.Text = "AUTO STEAL : "..(autoSteal and "ON" or "OFF")
 		StealBtn.BackgroundColor3 = autoSteal and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50)
-		if autoSteal then setStatus("Auto Steal ON - vigilando "..selected.Name, Color3.fromRGB(120,255,120)) end
 	end)
-
 	SpawnBtn.MouseButton1Click:Connect(function()
 		autoSpawn = not autoSpawn
 		SpawnBtn.Text = "AUTO SPAWN (al morir) : "..(autoSpawn and "ON" or "OFF")
 		SpawnBtn.BackgroundColor3 = autoSpawn and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50)
 	end)
-
-	renderList("")
-	refreshOtherSide()
+	renderList("") renderSkinList() refreshOtherSide()
 end
 
--- ===== SPAWN - FORMA 2 EXACTA DEL LARP SPY =====
-local function fireSpawn(charInfo)
-	-- generated by Larp Spy
-	-- caller: getnil("fr4yarxzzy", "Model").InterfaceHandler
+local function fireSpawn(charInfo, skin)
 	local get_service = game.GetService
 	local replicated_storage = get_service(game, 'ReplicatedStorage')
-
 	local args = {
 		[1] = charInfo.Category,
 		[2] = charInfo.Name,
-		[3] = "Default",
+		[3] = skin or "Default",
 	}
-
 	replicated_storage.Network.CharacterSelection:FireServer(unpack(args))
-	lastChar = charInfo
+	lastChar = charInfo lastSkin = skin or "Default"
 end
 
-function spamSpawnOnly(charInfo)
+function spamSpawnOnly(charInfo, skin, delay)
 	task.spawn(function()
-		for i = 1, 60 do
-			if getMyCharacterName() == charInfo.Name then break end
+		for _ = 1, 60 do
+			if stopSpam then break end
+			if getMyName() == charInfo.Name then break end
 			if not isOwned(charInfo) then break end
 			if isTaken(charInfo) then break end
-			fireSpawn(charInfo)
-			task.wait(0.15)
+			fireSpawn(charInfo, skin)
+			task.wait(delay or stealDelay)
 		end
+		if not stopSpam and getMyName() == charInfo.Name and autoSteal then playVoiceline() end
 	end)
 end
 
-local function doFastResetAndSpawn(charInfo)
+local function doFastResetAndSpawn(charInfo, skin)
 	task.spawn(function()
-		-- generated by Larp Spy - Reset
+		if stopSpam then return end
 		local get_service = game.GetService
 		local replicated_storage = get_service(game, 'ReplicatedStorage')
 		local argsReset = { [1] = "Reset" }
-		local result = replicated_storage.Network.Manager:InvokeServer(unpack(argsReset))
+		replicated_storage.Network.Manager:InvokeServer(unpack(argsReset))
 		task.wait(0.12)
-		-- generated by Larp Spy - FindPeace
+		if stopSpam then return end
 		local argsPeace = { [1] = "FindPeace" }
 		replicated_storage.Network.GetPositions:FireServer(unpack(argsPeace))
 		task.wait(0.3)
-		spamSpawnOnly(charInfo)
+		spamSpawnOnly(charInfo, skin, stealDelay)
+	end)
+end
+
+local function doAutoSpawnAfterDeath(charInfo, skin)
+	task.spawn(function()
+		if stopSpam then return end
+		local get_service = game.GetService
+		local replicated_storage = get_service(game, 'ReplicatedStorage')
+		local argsPeace = { [1] = "FindPeace" }
+		replicated_storage.Network.GetPositions:FireServer(unpack(argsPeace))
+		task.wait(0.2)
+		spamSpawnOnly(charInfo, skin, spawnDelay)
 	end)
 end
 
 local function trySteal()
+	if stopSpam then return "STOP_OUTFIT" end
 	if not selected then return "NO_SEL" end
-	if not isOwned(selected) then
-		setStatus(selected.Name.." - No lo tienes (gris), parado", Color3.fromRGB(255,100,100))
-		return "NOT_OWNED"
-	end
-	if getMyCharacterName() == selected.Name then
-		setStatus(selected.Name.." ya lo tienes puesto!", Color3.fromRGB(120,255,120))
+	if not isOwned(selected) then setStatus(selected.Name.." - No lo tienes, parado", Color3.fromRGB(255,100,100)) return "NOT_OWNED" end
+	if getMyName() == selected.Name then
+		setStatus(selected.Name.." ya lo tienes!", Color3.fromRGB(120,255,120))
 		autoSteal = false
 		if StealBtn then StealBtn.Text = "AUTO STEAL : OFF" StealBtn.BackgroundColor3 = Color3.fromRGB(45,45,50) end
 		return "DONE"
 	end
 	local taken, byWho = isTaken(selected)
-	if taken then
-		setStatus(selected.Name.." TAKEN por "..tostring(byWho)..", esperando...", Color3.fromRGB(255,120,120))
-		return "TAKEN"
-	end
-	if isInLobby() then
-		setStatus(selected.Name.." LIBRE! Solo spam spawn...", Color3.fromRGB(120,255,120))
-		spamSpawnOnly(selected)
-	else
-		setStatus(selected.Name.." LIBRE! Reset + FindPeace + Spawn...", Color3.fromRGB(120,255,120))
-		doFastResetAndSpawn(selected)
-	end
+	if taken then setStatus(selected.Name.." TAKEN por "..tostring(byWho), Color3.fromRGB(255,120,120)) return "TAKEN" end
+	if isInLobby() then spamSpawnOnly(selected, selectedSkin, stealDelay)
+	else doFastResetAndSpawn(selected, selectedSkin) end
 	return "SENT"
 end
 
-local function refreshOtherSide()
+function refreshOtherSide()
 	if not OtherScroll then return end
-	for _, c in ipairs(OtherScroll:GetChildren()) do
-		if c:IsA("TextLabel") then c:Destroy() end
-	end
+	for _, c in ipairs(OtherScroll:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
 	local tagged = CollectionService:GetTagged("OtherSide")
 	if #tagged == 0 then
-		local l = Instance.new("TextLabel")
-		l.Size = UDim2.new(1,-8,0,20)
-		l.BackgroundTransparency = 1
-		l.Text = "Nadie en Other Side"
-		l.TextColor3 = Color3.fromRGB(150,150,150)
-		l.TextSize = 11
-		l.Font = Enum.Font.Gotham
-		l.Parent = OtherScroll
-		return
+		local l = Instance.new("TextLabel") l.Size = UDim2.new(1,-8,0,20) l.BackgroundTransparency = 1
+		l.Text = "Nadie en Other Side" l.TextColor3 = Color3.fromRGB(150,150,150) l.TextSize = 11 l.Font = Enum.Font.Gotham l.Parent = OtherScroll return
 	end
-	for _, char in ipairs(tagged) do
-		local pname = char.Name
-		local plr = Players:GetPlayerFromCharacter(char)
-		if plr then pname = plr.Name end
-		local l = Instance.new("TextLabel")
-		l.Size = UDim2.new(1,-8,0,20)
-		l.BackgroundTransparency = 1
-		l.Text = "• "..pname
-		l.TextColor3 = Color3.fromRGB(200,200,255)
-		l.TextSize = 11
-		l.Font = Enum.Font.Gotham
-		l.TextXAlignment = Enum.TextXAlignment.Left
-		l.Parent = OtherScroll
+	for _, inst in ipairs(tagged) do
+		local model = inst
+		if not inst:IsA("Model") then model = inst:FindFirstAncestorOfClass("Model") end
+		local userName = model and model.Name or inst.Name
+		local plr = model and Players:GetPlayerFromCharacter(model)
+		if plr then userName = plr.Name end
+		local charName = getCharNameFromModel(model) or "?"
+		if charName == "?" and model then
+			local gc = workspace:FindFirstChild("Game") and workspace.Game:FindFirstChild("Characters")
+			local m2 = gc and gc:FindFirstChild(userName)
+			if m2 then charName = getCharNameFromModel(m2) or "?" end
+		end
+		local l = Instance.new("TextLabel") l.Size = UDim2.new(1,-8,0,20) l.BackgroundTransparency = 1
+		l.Text = "• "..userName.."/"..charName
+		l.TextColor3 = Color3.fromRGB(200,200,255) l.TextSize = 11 l.Font = Enum.Font.Gotham
+		l.TextXAlignment = Enum.TextXAlignment.Left l.Parent = OtherScroll
 	end
 end
 
@@ -500,28 +563,49 @@ setStatus("Listo - "..#allChars.." personajes del menu", Color3.fromRGB(120,255,
 task.spawn(function()
 	while true do
 		task.wait(1)
+		if userClosed then break end
 		if not gui or not gui.Parent then
-			local wasSteal = autoSteal
-			local wasSpawn = autoSpawn
-			buildGui()
-			autoSteal = wasSteal
-			autoSpawn = wasSpawn
-			if StealBtn then
-				StealBtn.Text = "AUTO STEAL : "..(autoSteal and "ON" or "OFF")
-				StealBtn.BackgroundColor3 = autoSteal and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50)
-			end
-			if SpawnBtn then
-				SpawnBtn.Text = "AUTO SPAWN (al morir) : "..(autoSpawn and "ON" or "OFF")
-				SpawnBtn.BackgroundColor3 = autoSpawn and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50)
-			end
-			setStatus("GUI restaurada - "..#allChars.." personajes", Color3.fromRGB(120,255,120))
+			local ws, wp = autoSteal, autoSpawn
+			buildGui() autoSteal, autoSpawn = ws, wp
+			if StealBtn then StealBtn.Text = "AUTO STEAL : "..(autoSteal and "ON" or "OFF") StealBtn.BackgroundColor3 = autoSteal and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50) end
+			if SpawnBtn then SpawnBtn.Text = "AUTO SPAWN (al morir) : "..(autoSpawn and "ON" or "OFF") SpawnBtn.BackgroundColor3 = autoSpawn and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50) end
 		end
 	end
 end)
 
 task.spawn(function()
 	while true do
+		if userClosed then break end
+		if stopSpam then task.wait(0.5) continue end
 		if autoSteal and selected and not isStealing then
 			isStealing = true
 			local res = trySteal()
-			if res == "NOT_OWNED" or res ==
+			if res == "NOT_OWNED" or res == "DONE" or res == "STOP_OUTFIT" then autoSteal = false end
+			if res == "TAKEN" then task.wait(0.2) elseif res == "SENT" then task.wait(0.8) end
+			isStealing = false
+		end
+		task.wait(0.2)
+	end
+end)
+
+lp.CharacterAdded:Connect(function()
+	if userClosed then return end
+	if stopSpam then return end
+	if autoSpawn and lastChar then
+		task.wait(0.3)
+		if not isOwned(lastChar) then return end
+		if getMyName() == lastChar.Name then return end
+		doAutoSpawnAfterDeath(lastChar, lastSkin)
+	end
+end)
+
+CollectionService:GetInstanceAddedSignal("OtherSide"):Connect(refreshOtherSide)
+CollectionService:GetInstanceRemovedSignal("OtherSide"):Connect(refreshOtherSide)
+task.spawn(function()
+	while true do
+		if userClosed then break end
+		refreshOtherSide()
+		if dropdownOpen then renderList(SearchBox.Text) end
+		task.wait(2)
+	end
+end)
