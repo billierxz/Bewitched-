@@ -29,6 +29,7 @@ local function BewitchedCleanOldESP()
 end
 getgenv().BewitchedCleanOldESP = BewitchedCleanOldESP
 getgenv().BewitchedSavedBeforeKey = {ESPEnabled = getgenv().ESPEnabled, ESPStuffGrimoire = getgenv().ESPStuffGrimoire, ESPStuffAll = getgenv().ESPStuffAll, ESPOnlyFriends = getgenv().ESPOnlyFriends, IncColorEnabled = getgenv().IncColorEnabled, IncColorPresetName = getgenv().IncColorPresetName, AIOConfig = getgenv().AIOConfig}
+getgenv().BewitchedUnloaded = false -- V22: al ejecutar, el unload anterior ya no manda
 
 if type(getgenv) ~= "function" then getgenv = function() return _G end end
 if type(loadstring) ~= "function" then if type(load) == "function" then loadstring = load end end
@@ -4335,6 +4336,7 @@ function Window:_buildHome(opts)
             if not self.Open or self.CurrentTab ~= tab then
                 frames = 0
                 task.wait(1)
+                    if getgenv().BewitchedUnloaded then break end -- V22: UNLOAD manda, no revivir la foto
                 continue
             end
             if fpsValue then
@@ -5285,6 +5287,7 @@ function Window:Destroy()
 end
 
 local Airflow = Library
+    getgenv().BewitchedUnloaded = false -- V22: al abrir la GUI, el unload anterior ya no manda
 end)() -- fin [1b] LIBRARY AIRFLOW
 
 -- ================= GUI UNICA =================
@@ -7474,7 +7477,7 @@ function BewitchedBuildWheelGalleryInAirflow()
         scroll.Size = UDim2.new(1, -140, 0, 110) scroll.Position = UDim2.new(0, 8, 0, 30)
         scroll.BackgroundTransparency = 1 scroll.BorderSizePixel = 0 scroll.ScrollBarThickness = 3 scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y scroll.CanvasSize = UDim2.new(0,0,0,0)
         scroll.Parent = frame
-        local grid = Instance.new("UIGridLayout") grid.CellSize = UDim2.new(0, 78, 0, 52) grid.CellPadding = UDim2.new(0, 6, 0, 6) grid.Parent = scroll
+        local grid = Instance.new("UIGridLayout") grid.CellSize = UDim2.new(0, 64, 0, 84) -- V22: celda con circulo + nombre abajo grid.CellPadding = UDim2.new(0, 6, 0, 6) grid.Parent = scroll
         -- V17: seleccionar + APLICAR (ya no aplica al tocar). La seleccion se guarda y se marca con borde verde + ✓.
         if not getgenv().BewitchedWheelGallerySelected or getgenv().BewitchedWheelGallerySelected == "" then getgenv().BewitchedWheelGallerySelected = getgenv().BewitchedWheelSelected end
         local cardRefs = {}
@@ -7509,7 +7512,7 @@ function BewitchedBuildWheelGalleryInAirflow()
             for _, c in ipairs(cardRefs) do
                 local nm = c:GetAttribute("WheelName")
                 local on = (nm == getgenv().BewitchedWheelGallerySelected)
-                local st = c:FindFirstChild("SelStroke")
+                local _wi = c:FindFirstChild("WheelImg") local st = _wi and _wi:FindFirstChild("SelStroke") -- V22: borde verde en el CIRCULO
                 if st then st.Thickness = on and 3 or 0 st.Color = Color3.fromRGB(46, 213, 115) end
                 local ck = c:FindFirstChild("SelCheck")
                 if ck then ck.Visible = on end
@@ -7517,15 +7520,18 @@ function BewitchedBuildWheelGalleryInAirflow()
         end
         for idx, b in ipairs(list2) do
             local card = Instance.new("TextButton")
-            card.Text = "" card.BackgroundColor3 = Color3.fromRGB(35,35,45) card.BorderSizePixel = 0 card.AutoButtonColor = true
+            card.Text = "" card.BackgroundTransparency = 1 card.BorderSizePixel = 0 card.AutoButtonColor = true -- V22: tarjeta transparente, lo que se ve es el CIRCULO
             card.ClipsDescendants = false card.Parent = scroll
             local cc2 = Instance.new("UICorner") cc2.CornerRadius = UDim.new(0, 6) cc2.Parent = card
             local img = Instance.new("ImageLabel")
-            img.Size = UDim2.new(1, 0, 1, -14) img.BackgroundTransparency = 1 img.Image = BewitchedGetImage(b.url) img.ScaleType = Enum.ScaleType.Crop
+            img.Name = "WheelImg" img.Size = UDim2.new(1, 0, 0, 64) img.Position = UDim2.new(0, 0, 0, 0) img.BackgroundTransparency = 1 img.Image = BewitchedGetImage(b.url) img.ScaleType = Enum.ScaleType.Crop
             img.Parent = card
-            local ic = Instance.new("UICorner") ic.CornerRadius = UDim.new(0, 6) ic.Parent = img
+            local ic = Instance.new("UICorner") ic.CornerRadius = UDim.new(0.5, 0) ic.Parent = img -- V22: miniatura CIRCULAR
+            local selStroke = Instance.new("UIStroke") selStroke.Name = "SelStroke" selStroke.Color = Color3.fromRGB(46, 213, 115) selStroke.Thickness = 0 selStroke.Parent = img
+            local selCheck = Instance.new("TextLabel") selCheck.Name = "SelCheck" selCheck.Size = UDim2.new(0, 18, 0, 18) selCheck.Position = UDim2.new(0.5, -9, 0, 2) selCheck.BackgroundColor3 = Color3.fromRGB(46, 213, 115) selCheck.Text = "✓" selCheck.Font = Enum.Font.GothamBold selCheck.TextSize = 12 selCheck.TextColor3 = Color3.fromRGB(255, 255, 255) selCheck.Visible = false selCheck.ZIndex = 11 selCheck.Parent = card
+            local scC = Instance.new("UICorner") scC.CornerRadius = UDim.new(1, 0) scC.Parent = selCheck
             local lbl = Instance.new("TextLabel")
-            lbl.Size = UDim2.new(1, 0, 0, 14) lbl.Position = UDim2.new(0, 0, 1, -14) lbl.BackgroundTransparency = 1 lbl.Text = b.name
+            lbl.Size = UDim2.new(1, 0, 0, 18) lbl.Position = UDim2.new(0, 0, 0, 64) lbl.BackgroundTransparency = 1 lbl.Text = b.name -- V22: nombre ABAJO del circulo
             lbl.Font = Enum.Font.GothamBold lbl.TextSize = 9 lbl.TextColor3 = Color3.fromRGB(255,255,255) lbl.TextTruncate = Enum.TextTruncate.AtEnd
             lbl.Parent = card
             local xBtn = Instance.new("TextButton")
@@ -8228,7 +8234,7 @@ local function saveWheelConfig() pcall(function() if writefile then writefile(WH
 -- mover con el dedo, zoom 100-300%, rotar, ✔ aplica al Wheel.
 -- El fondo del Wheel SIGUE REDONDO: solo se mueve la imagen de adentro, el Wheel no se mueve ni cambia de forma.
 function BewitchedBuildWheelCropEditorInAirflow()
-    local ok, exTab = pcall(function() return getgenv().BewitchedExTabRef end)
+    local ok, exTab = pcall(function() return getgenv().BewitchedWheelTabRef or getgenv().BewitchedExTabRef end) -- V22: el editor va en WHEEL, no en THEMES/BG
     if not ok or not exTab or not exTab.List then return end
     local list = exTab.List
     local old = list:FindFirstChild("BewitchedWheelCropEditorInAirflow")
@@ -8277,6 +8283,7 @@ function BewitchedBuildWheelCropEditorInAirflow()
     area.BackgroundColor3 = Color3.fromRGB(0, 0, 0) area.BorderSizePixel = 0 area.ClipsDescendants = true
     area.Parent = frame
     local areaC = Instance.new("UICorner") areaC.CornerRadius = UDim.new(0.5, 0) areaC.Parent = area
+    local areaRing = Instance.new("UIStroke") areaRing.Color = Color3.fromRGB(255, 255, 255) areaRing.Thickness = 2 areaRing.Transparency = 0.15 areaRing.Parent = area -- V22: anillo blanco = se ve que es CIRCULO
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1 holder.ClipsDescendants = false
     holder.Parent = area
@@ -8392,7 +8399,7 @@ applyWheelByName = function(list, name)
     if item.crop and type(item.crop) == "table" then local z = tonumber(item.crop.zoom) or 1 local ox = tonumber(item.crop.ox) or 0 local oy = tonumber(item.crop.oy) or 0 inner.Size = UDim2.new(z, 0, z, 0) inner.Position = UDim2.new(0.5 + ox - z/2, 0, 0.5 + oy - z/2, 0) inner.Rotation = tonumber(item.crop.rot) or 0 else inner.Size = UDim2.new(1, 0, 1, 0) inner.Position = UDim2.new(0, 0, 0, 0) end
     inner.Parent = b
     local _ic = Instance.new("UICorner") _ic.CornerRadius = UDim.new(0.5, 0) _ic.Parent = inner
-    local _c = Instance.new("UICorner") _c.CornerRadius = UDim.new(wheelConfig.round / 100, 0) _c.Parent = b b.Parent = Wheel
+    local _c = Instance.new("UICorner") _c.CornerRadius = UDim.new(1, 0) -- V22: siempre CIRCULO _c.Parent = b b.Parent = Wheel
     for _, ch in ipairs(Wheel:GetChildren()) do if ch ~= b then if ch:IsA("ImageLabel") then ch.ZIndex = 2 elseif ch:IsA("Frame") then ch.ZIndex = 3 end end end
     getgenv().BewitchedWheelBack = b
 end
@@ -9011,6 +9018,8 @@ local function BewitchedUnloadAll()
     if getgenv().AIOConfig then pcall(function() getgenv().AIOConfig.stompAll = false getgenv().AIOConfig.stompOnly = false end) end
     getgenv().SpammerEnabled = false
     getgenv().ESPEnabled = false
+    -- V22: UNLOAD tambien quita la foto del wheel del juego
+    pcall(function() local wf = (findWheelGui and findWheelGui()) or (findWheel and findWheel()) if wf then local old = wf:FindFirstChild("MyCustomBack") if old then old:Destroy() end end end)
 end
 getgenv().BewitchedUnloadAll = BewitchedUnloadAll
 
@@ -9103,29 +9112,6 @@ function openBewitchedMain()
     AS:CreateButton({ Name = "APRENDER: La Cendre à Los", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("La Cendre à Los") end })
     AS:CreateButton({ Name = "APRENDER: Unknotting Spell", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("Unknotting Spell") end })
     AS:CreateButton({ Name = "APRENDER: Spirit Sealing", Desc = "Aprende ese hechizo", Callback = function() learnSpellSingle("Spirit Sealing") end })
-    local EX = Window:CreateTab({ Name = "THEMES/BG", Desc = "Temas + BG", Icon = "settings" })
-    getgenv().BewitchedExTabRef = EX
-    EX:CreateSection("TEMAS")
-    for _, t in ipairs(getgenv().BewitchedThemeList) do local _t = t EX:CreateButton({ Name = "TEMA: " .. _t.Name, Desc = "Aplica el tema " .. _t.Name .. " a Airflow y al minimizar", Callback = function() BewitchedApplyTheme(_t.Name) end }) end
-    EX:CreateSection("TRANSITION")
-    EX:CreateDropdown({ Name = "THEME TRANSITION", Desc = "", Options = {"Wave", "Sweep", "Off"}, Default = getgenv().BewitchedThemeTransition or "Wave", Callback = function(v) getgenv().BewitchedThemeTransition = v end })
-    EX:CreateDropdown({ Name = "DECORACION ADVENT", Desc = "Escenas completas del txt (candy, silent, evergreen, gingerbread, christmas, new year, hearth, palace, workshop, globe, mañana/día/tarde/noche). Off = sin advent.", Options = {"Off", "Auto", "Candy", "Silent", "Evergreen", "Gingerbread", "Christmas", "New Year", "Hearth", "Palace", "Workshop", "Globe", "Mañana", "Día", "Tarde", "Noche"}, Default = (function() local k = getgenv().BewitchedAdventKind or "Off" local rev = {Off = "Off", Auto = "Auto", candy = "Candy", silent = "Silent", evergreen = "Evergreen", gingerbread = "Gingerbread", christmas = "Christmas", newyear = "New Year", hearth = "Hearth", palace = "Palace", workshop = "Workshop", globe = "Globe", tod_morning = "Mañana", tod_day = "Día", tod_evening = "Tarde", tod_night = "Noche"} return rev[k] or "Off" end)(), Callback = function(v) local map = {Off = "Off", Auto = "Auto", Candy = "candy", Silent = "silent", Evergreen = "evergreen", Gingerbread = "gingerbread", Christmas = "christmas", ["New Year"] = "newyear", Hearth = "hearth", Palace = "palace", Workshop = "workshop", Globe = "globe", ["Mañana"] = "tod_morning", ["Día"] = "tod_day", Tarde = "tod_evening", Noche = "tod_night"} getgenv().BewitchedAdventKind = map[v] or "Off" BewitchedApplyAdventDecor() end })
-    EX:CreateSection("DECORACION - SE NOTA MAS / MEZCLA CON BG")
-    EX:CreateSlider({ Name = "INTENSIDAD DECOR", Desc = "0 = casi no se nota, 100 = se nota al maximo", Min = 0, Max = 100, Default = getgenv().BewitchedDecorIntensity or 100, Callback = function(v) getgenv().BewitchedDecorIntensity = math.floor(v) BewitchedApplyDecorBlend() end })
-    EX:CreateSlider({ Name = "MEZCLA DECOR + BG", Desc = "0 = solo foto BG, 100 = solo decoracion del tema", Min = 0, Max = 100, Default = getgenv().BewitchedDecorBlend or 70, Callback = function(v) getgenv().BewitchedDecorBlend = math.floor(v) BewitchedApplyDecorBlend() end })
-    EX:CreateSection("WINDOW")
-    EX:CreateSlider({ Name = "CORNER RADIUS", Desc = "", Min = 0, Max = 28, Default = getgenv().BewitchedCornerRadius or 10, Callback = function(v) getgenv().BewitchedCornerRadius = math.floor(v) BewitchedApplyWindowCustomization() end })
-    EX:CreateSlider({ Name = "WINDOW TRANSPARENCY", Desc = "", Min = 0, Max = 80, Default = getgenv().BewitchedWindowTransparency or 0, Callback = function(v) getgenv().BewitchedWindowTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
-    EX:CreateSlider({ Name = "PANEL TRANSPARENCY", Desc = "", Min = 0, Max = 100, Default = getgenv().BewitchedPanelTransparency or 0, Callback = function(v) getgenv().BewitchedPanelTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
-    EX:CreateSection("TIME OF DAY")
-    EX:CreateToggle({ Name = "TIME OF DAY", Desc = "", Default = getgenv().BewitchedTimeOfDayEnabled or false, Callback = function(v) getgenv().BewitchedTimeOfDayEnabled = v if v then BewitchedStartTimeOfDayLoop() else pcall(function() if writefile then writefile("BewitchedTimeOfDay.txt", "off") end end) end end })
-    EX:CreateButton({ Name = "TIME OF DAY - APLICAR", Desc = "", Callback = function() BewitchedApplyTimeOfDayNow() end })
-    EX:CreateSection("BG - GALERIA")
-    EX:CreateLabel({ Text = "made by billierxz" })
-    EX:CreateSection("SISTEMA")
-    EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
-    EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda TODO: opciones activas, ESP, Wheel, tema y BG. Al volver a ejecutar, todo queda como lo dejaste.", Callback = function() Window:SaveConfig("default") pcall(function() BewitchedSaveAllConfig() end) end })
-    EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra TODO: GUI, ESP, spammer, crosshair y loops", Callback = function() BewitchedUnloadAll() end })
     -- V9: TRACKERS en su propia pestana (antes estaban en THEMES/BG)
     local TRACKERS = Window:CreateTab({ Name = "TRACKERS", Desc = "Regent + Tree", Icon = "bell" })
     getgenv().BewitchedTrackersTabRef = TRACKERS
@@ -9185,8 +9171,33 @@ function openBewitchedMain()
     task.defer(function() pcall(function() BewitchedStartSpammer() end) end)
     pcall(function() createCenterCrosshair() end)
 
+    -- V22: THEMES/BG es la ULTIMA pestana
+    local EX = Window:CreateTab({ Name = "THEMES/BG", Desc = "Temas + BG", Icon = "settings" })
+    getgenv().BewitchedExTabRef = EX
+    EX:CreateSection("TEMAS")
+    for _, t in ipairs(getgenv().BewitchedThemeList) do local _t = t EX:CreateButton({ Name = "TEMA: " .. _t.Name, Desc = "Aplica el tema " .. _t.Name .. " a Airflow y al minimizar", Callback = function() BewitchedApplyTheme(_t.Name) end }) end
+    EX:CreateSection("TRANSITION")
+    EX:CreateDropdown({ Name = "THEME TRANSITION", Desc = "", Options = {"Wave", "Sweep", "Off"}, Default = getgenv().BewitchedThemeTransition or "Wave", Callback = function(v) getgenv().BewitchedThemeTransition = v end })
+    EX:CreateDropdown({ Name = "DECORACION ADVENT", Desc = "Escenas completas del txt (candy, silent, evergreen, gingerbread, christmas, new year, hearth, palace, workshop, globe, mañana/día/tarde/noche). Off = sin advent.", Options = {"Off", "Auto", "Candy", "Silent", "Evergreen", "Gingerbread", "Christmas", "New Year", "Hearth", "Palace", "Workshop", "Globe", "Mañana", "Día", "Tarde", "Noche"}, Default = (function() local k = getgenv().BewitchedAdventKind or "Off" local rev = {Off = "Off", Auto = "Auto", candy = "Candy", silent = "Silent", evergreen = "Evergreen", gingerbread = "Gingerbread", christmas = "Christmas", newyear = "New Year", hearth = "Hearth", palace = "Palace", workshop = "Workshop", globe = "Globe", tod_morning = "Mañana", tod_day = "Día", tod_evening = "Tarde", tod_night = "Noche"} return rev[k] or "Off" end)(), Callback = function(v) local map = {Off = "Off", Auto = "Auto", Candy = "candy", Silent = "silent", Evergreen = "evergreen", Gingerbread = "gingerbread", Christmas = "christmas", ["New Year"] = "newyear", Hearth = "hearth", Palace = "palace", Workshop = "workshop", Globe = "globe", ["Mañana"] = "tod_morning", ["Día"] = "tod_day", Tarde = "tod_evening", Noche = "tod_night"} getgenv().BewitchedAdventKind = map[v] or "Off" BewitchedApplyAdventDecor() end })
+    EX:CreateSection("DECORACION - SE NOTA MAS / MEZCLA CON BG")
+    EX:CreateSlider({ Name = "INTENSIDAD DECOR", Desc = "0 = casi no se nota, 100 = se nota al maximo", Min = 0, Max = 100, Default = getgenv().BewitchedDecorIntensity or 100, Callback = function(v) getgenv().BewitchedDecorIntensity = math.floor(v) BewitchedApplyDecorBlend() end })
+    EX:CreateSlider({ Name = "MEZCLA DECOR + BG", Desc = "0 = solo foto BG, 100 = solo decoracion del tema", Min = 0, Max = 100, Default = getgenv().BewitchedDecorBlend or 70, Callback = function(v) getgenv().BewitchedDecorBlend = math.floor(v) BewitchedApplyDecorBlend() end })
+    EX:CreateSection("WINDOW")
+    EX:CreateSlider({ Name = "CORNER RADIUS", Desc = "", Min = 0, Max = 28, Default = getgenv().BewitchedCornerRadius or 10, Callback = function(v) getgenv().BewitchedCornerRadius = math.floor(v) BewitchedApplyWindowCustomization() end })
+    EX:CreateSlider({ Name = "WINDOW TRANSPARENCY", Desc = "", Min = 0, Max = 80, Default = getgenv().BewitchedWindowTransparency or 0, Callback = function(v) getgenv().BewitchedWindowTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
+    EX:CreateSlider({ Name = "PANEL TRANSPARENCY", Desc = "", Min = 0, Max = 100, Default = getgenv().BewitchedPanelTransparency or 0, Callback = function(v) getgenv().BewitchedPanelTransparency = math.floor(v) BewitchedApplyWindowCustomization() end })
+    EX:CreateSection("TIME OF DAY")
+    EX:CreateToggle({ Name = "TIME OF DAY", Desc = "", Default = getgenv().BewitchedTimeOfDayEnabled or false, Callback = function(v) getgenv().BewitchedTimeOfDayEnabled = v if v then BewitchedStartTimeOfDayLoop() else pcall(function() if writefile then writefile("BewitchedTimeOfDay.txt", "off") end end) end end })
+    EX:CreateButton({ Name = "TIME OF DAY - APLICAR", Desc = "", Callback = function() BewitchedApplyTimeOfDayNow() end })
+    EX:CreateSection("BG - GALERIA")
+    EX:CreateLabel({ Text = "made by billierxz" })
+    EX:CreateSection("SISTEMA")
+    EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
+    EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda TODO: opciones activas, ESP, Wheel, tema y BG. Al volver a ejecutar, todo queda como lo dejaste.", Callback = function() Window:SaveConfig("default") pcall(function() BewitchedSaveAllConfig() end) end })
+    EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra TODO: GUI, ESP, spammer, crosshair y loops", Callback = function() BewitchedUnloadAll() end })
     pcall(function() BewitchedBuildBgGalleryInAirflow() end)
     pcall(function() BewitchedBuildWheelGalleryInAirflow() end)
+    pcall(function() BewitchedBuildWheelCropEditorInAirflow() end) -- V22: editor visible al abrir, abajo de la galeria
     pcall(function() BewitchedBuildNewThemeEditor() end)
     pcall(function() BewitchedBuildFireColorEditor() end)
     -- Aplicar tema guardado al abrir (si hay uno en BewitchedTheme.txt)
@@ -9195,7 +9206,7 @@ local _body = Window.Body or Window.Root
     if _body then local _bg = Instance.new("ImageLabel") _bg.Name = "BewitchedAirflowBg" _bg.Image = BewitchedGetImage(bgList[1] and bgList[1].url or BEWITCHED_PHOTO_URL) _bg.BackgroundTransparency = 1 _bg.Size = UDim2.new(1, 0, 1, 0) _bg.Position = UDim2.new(0, 0, 0, 0) _bg.ScaleType = Enum.ScaleType.Crop _bg.ZIndex = 0 _bg.ImageTransparency = 1 - (getgenv().AIOConfig and getgenv().AIOConfig.bgOpacity or 0.15) _bg.Parent = _body getgenv().BewitchedAirflowBg = _bg end
     pcall(function() if isfile and isfile(BG_CURRENT_FILE) then local cur = readfile(BG_CURRENT_FILE) local parts = cur:split("||") local nm = parts[2] if nm and nm ~= "" then applyBgByName(bgList, nm) end end end)
     -- Si el Wheel del juego aparece despues (carga tarde), aplicar el guardado
-    task.spawn(function() while true do task.wait(2) pcall(function() local Wheel = findWheelGui() if Wheel and not Wheel:FindFirstChild("MyCustomBack") then applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end end) end end)
+    task.spawn(function() while true do task.wait(2) if getgenv().BewitchedUnloaded then break end pcall(function() local Wheel = findWheelGui() if Wheel and not Wheel:FindFirstChild("MyCustomBack") then applyWheelByName(wheelList, getgenv().BewitchedWheelSelected) end end) end end)
     hookAirflowClickSound(Window)
     pcall(function() BewitchedAddCornerHandles() end) -- V10: agarres por esquinas para mover la GUI
     Window:LoadConfig()
@@ -10240,7 +10251,7 @@ local function putWheelBehind(asset)
     local size = tonumber(cfg.size) or 80
     local posX = tonumber(cfg.posX) or 0
     local posY = tonumber(cfg.posY) or 0
-    local round = tonumber(cfg.round) or 100
+    local round = 100 -- V22: siempre CIRCULO (el round guardado en 0 lo dejaba cuadrado)
     local s = size / 100
     local bb = Instance.new("ImageLabel")
     bb.Name = "MyCustomBack"
