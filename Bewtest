@@ -1,19 +1,34 @@
--- V67 ESP ALL STUFFS + AUTO PUSH - by billierxz
+-- V68 ESP ALL STUFFS + AUTO PUSH - by billierxz
 -- Pestañas: [ Spammer ] [ ESP Stuff ]
--- Spammer: Auto push stuff + Only (lista con importantes) + CD 7s + 9.5 studs
+-- Spammer: Auto push stuff + Only (lista con importantes + contador en vivo) + CD 7s + 9.5 studs
 -- ESP Stuff: ALL | Blood Vial | NPCs (+Nombres+Filtro) | Bloodbag/Freezer | RedOak
 -- Teclas: K GUI | X cerrar
 
-getgenv().ESPVersion = "V67"
-getgenv().ESPPos = getgenv().ESPPos or UDim2.new(0.4,0,0.15,0)
+getgenv().ESPVersion = "V68"
+getgenv().ESPPos = getgenv().ESPPos or UDim2.new(0.4, 0, 0.15, 0)
 getgenv().ESPClosed = false
 getgenv().ESPMin = false
 getgenv().ESPTab = getgenv().ESPTab or "Spammer"
 -- Spammer
 getgenv().ESPSpammerOn = getgenv().ESPSpammerOn or false
 getgenv().ESPSpammerOnly = getgenv().ESPSpammerOnly or false
-getgenv().ESPSpammerList = getgenv().ESPSpammerList or {}
 getgenv().ESPSpammerLastFire = 0
+getgenv().ESPSpammerFired = getgenv().ESPSpammerFired or {} -- [plrName] = toolName que ya se disparó
+-- Lista con TODOS los items que me pasaste
+if not getgenv().ESPSpammerList then
+    local defaults = {
+        "Blood Bag", "Bone Dagger", "Bowl", "Candle Set", "Crescent Candle",
+        "Crafting Sigil", "Esther's Grimoire", "Hand of Glory", "Hourglass",
+        "Immortality Sigil", "Knot", "Linking Set", "Original Serum",
+        "Resurrection Sigil", "Ritual Circle", "Ritual Set", "Rose",
+        "Sacrificial Sigil", "Salt Sigil", "Summon Sigil", "Summoning Sigil",
+        "Unenchanted Gilbert Ring", "White Oak Stake", "Wooden Stake", "RedOak",
+    }
+    getgenv().ESPSpammerList = {}
+    for _, n in ipairs(defaults) do
+        table.insert(getgenv().ESPSpammerList, {name = n, important = false})
+    end
+end
 -- ESP Stuff
 getgenv().ESPStuffAll = getgenv().ESPStuffAll or false
 getgenv().ESPStuffBloodVial = getgenv().ESPStuffBloodVial or false
@@ -25,8 +40,6 @@ getgenv().ESPStuffRedOak = getgenv().ESPStuffRedOak or false
 
 if getgenv().ESPRenderConn then getgenv().ESPRenderConn:Disconnect() end
 if getgenv().ESPInputConn then getgenv().ESPInputConn:Disconnect() end
-if getgenv().ESPAddConn then getgenv().ESPAddConn:Disconnect() end
-if getgenv().ESPRemConn then getgenv().ESPRemConn:Disconnect() end
 if getgenv().ESPWatch then task.cancel(getgenv().ESPWatch) end
 if getgenv().ESPSpammerThread then task.cancel(getgenv().ESPSpammerThread) end
 
@@ -220,35 +233,6 @@ local function isInLobby(plr, char)
     return false
 end
 
-local function setGameOverheadHidden(hide)
-    if not hide then restoreAllGameUIs() return end
-    local function hideOnModel(m)
-        if not m then return end
-        local head = m:FindFirstChild("Head")
-        if not head then return end
-        for _, fn in ipairs({"Info", "UIs"}) do
-            local uo = head:FindFirstChild(fn)
-            if uo then
-                if uo:IsA("BillboardGui") or uo:IsA("SurfaceGui") then
-                    if hiddenGameUIs[uo] == nil then hiddenGameUIs[uo] = uo.Enabled end
-                    uo.Enabled = false
-                else
-                    for _, ch in ipairs(uo:GetDescendants()) do
-                        if ch:IsA("BillboardGui") or ch:IsA("SurfaceGui") then
-                            if hiddenGameUIs[ch] == nil then hiddenGameUIs[ch] = ch.Enabled end
-                            ch.Enabled = false
-                        elseif ch:IsA("GuiObject") and ch.Visible then
-                            if hiddenGameUIs[ch] == nil then hiddenGameUIs[ch] = true end
-                            ch.Visible = false
-                        end
-                    end
-                end
-            end
-        end
-    end
-    for _, plr in ipairs(Players:GetPlayers()) do hideOnModel(getRealChar(plr)) end
-end
-
 -- ============ STUFF FOLDER ============
 local stuffFolder = Instance.new("Folder")
 stuffFolder.Name = "BillierxzStuff_Holders"
@@ -262,9 +246,32 @@ local function getFirstPart(inst)
     return inst:FindFirstChildWhichIsA("BasePart", true)
 end
 
+local function resolveCharacterName(plr, gameChar)
+    local dex = getDexChar(plr)
+    if dex and not isInLobby(plr, gameChar) then
+        local a = dex:GetAttribute("CharacterName")
+        if type(a) == "string" then local c = cleanText(a) if c then return c end end
+        local cv = dex:FindFirstChild("CharacterValues")
+        if cv then
+            local cn = cv:FindFirstChild("CharacterName") or cv:FindFirstChild("Name")
+            local t = readRawText(cn)
+            if t then local c = cleanText(t) if c then return c end end
+        end
+    end
+    if not gameChar or isInLobby(plr, gameChar) then return "?" end
+    local a = gameChar:GetAttribute("CharacterName")
+    if type(a) == "string" then local c = cleanText(a) if c then return c end end
+    local cv = gameChar:FindFirstChild("CharacterValues")
+    if cv then
+        local cn = cv:FindFirstChild("CharacterName") or cv:FindFirstChild("Name")
+        local t = readRawText(cn)
+        if t then local c = cleanText(t) if c then return c end end
+    end
+    return "?"
+end
+
 -- ============ BLOOD VIAL ============
 local BLOOD_VIAL_NAME = "Blood Vial"
-local BLOOD_BAG_NAME = "Blood Bag"
 local bloodVialGuis = {}
 
 local function resolveVialFrom(vial)
@@ -291,30 +298,6 @@ local function resolveVialFrom(vial)
         end
     end
     return target.Name
-end
-
-local function resolveCharacterName(plr, gameChar)
-    local dex = getDexChar(plr)
-    if dex and not isInLobby(plr, gameChar) then
-        local a = dex:GetAttribute("CharacterName")
-        if type(a) == "string" then local c = cleanText(a) if c then return c end end
-        local cv = dex:FindFirstChild("CharacterValues")
-        if cv then
-            local cn = cv:FindFirstChild("CharacterName") or cv:FindFirstChild("Name")
-            local t = readRawText(cn)
-            if t then local c = cleanText(t) if c then return c end end
-        end
-    end
-    if not gameChar or isInLobby(plr, gameChar) then return "?" end
-    local a = gameChar:GetAttribute("CharacterName")
-    if type(a) == "string" then local c = cleanText(a) if c then return c end end
-    local cv = gameChar:FindFirstChild("CharacterValues")
-    if cv then
-        local cn = cv:FindFirstChild("CharacterName") or cv:FindFirstChild("Name")
-        local t = readRawText(cn)
-        if t then local c = cleanText(t) if c then return c end end
-    end
-    return "?"
 end
 
 local function getAllBloodVials()
@@ -661,7 +644,13 @@ local function getAllHandTools()
                 if hum and root and hum.Health > 0 then
                     for _, item in ipairs(char:GetChildren()) do
                         if item:IsA("Tool") then
-                            table.insert(results, {player = plr, tool = item, toolName = item.Name, char = char, root = root})
+                            table.insert(results, {
+                                player = plr,
+                                tool = item,
+                                toolName = item.Name,
+                                char = char,
+                                root = root
+                            })
                         end
                     end
                 end
@@ -673,7 +662,9 @@ end
 
 local function isInSpammerList(name)
     for _, e in ipairs(getgenv().ESPSpammerList) do
-        if e.name == name then return true, e.important == true end
+        if e.name:lower() == name:lower() then
+            return true, e.important == true
+        end
     end
     return false, false
 end
@@ -685,13 +676,17 @@ local function findBestTarget(myRoot)
         if myRoot then
             local dist = (myRoot.Position - info.root.Position).Magnitude
             if dist <= PUSH_RANGE_STUDS then
-                if getgenv().ESPSpammerOnly then
-                    local inList, isImportant = isInSpammerList(info.toolName)
-                    if inList then
-                        table.insert(candidates, {info = info, dist = dist, important = isImportant})
+                local alreadyFired = getgenv().ESPSpammerFired[info.player.Name]
+                local blocked = (alreadyFired == info.toolName)
+                if not blocked then
+                    if getgenv().ESPSpammerOnly then
+                        local inList, isImportant = isInSpammerList(info.toolName)
+                        if inList then
+                            table.insert(candidates, {info = info, dist = dist, important = isImportant})
+                        end
+                    else
+                        table.insert(candidates, {info = info, dist = dist, important = false})
                     end
-                else
-                    table.insert(candidates, {info = info, dist = dist, important = false})
                 end
             end
         end
@@ -715,75 +710,107 @@ local function firePush(targetChar)
 end
 
 local spammerStatus = "Idle"
+local function updateSpammerStatus()
+    if not getgenv().ESPSpammerOn then
+        spammerStatus = "Apagado"
+        return
+    end
+    local now = tick()
+    local cdLeft = math.ceil(PUSH_COOLDOWN - (now - getgenv().ESPSpammerLastFire))
+    if cdLeft > 0 then
+        spammerStatus = string.format("Esperando CD: %ds", cdLeft)
+        return
+    end
+    local myChar = LocalPlayer.Character
+    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    if not myRoot then
+        spammerStatus = "Sin personaje"
+        return
+    end
+    if getgenv().ESPSpammerOnly and #getgenv().ESPSpammerList == 0 then
+        spammerStatus = "Lista vacía → no dispara"
+        return
+    end
+    local target = findBestTarget(myRoot)
+    if target then
+        spammerStatus = string.format("Target: %s [%s]", target.info.player.Name, target.info.toolName)
+    else
+        spammerStatus = "Nada en rango (9.5 studs)"
+    end
+end
+
 getgenv().ESPSpammerThread = task.spawn(function()
     while not getgenv().ESPClosed do
         task.wait(0.1)
-        if not getgenv().ESPSpammerOn then
-            spammerStatus = "Apagado"
-        else
+        if getgenv().ESPSpammerOn then
             local now = tick()
             if now - getgenv().ESPSpammerLastFire >= PUSH_COOLDOWN then
                 local myChar = LocalPlayer.Character
                 local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
                 if myRoot then
-                    local target = findBestTarget(myRoot)
-                    if target then
-                        local dexName = target.info.player.Name
-                        local dexChar = workspace:FindFirstChild("Game")
-                        local chars = dexChar and dexChar:FindFirstChild("Characters")
-                        local targetChar = chars and chars:FindFirstChild(dexName)
-                        if targetChar then
-                            firePush(targetChar)
-                            getgenv().ESPSpammerLastFire = now
-                            local cdLeft = math.ceil(PUSH_COOLDOWN - (now - getgenv().ESPSpammerLastFire))
-                            spammerStatus = string.format("Disparado a %s [%s] • CD: %ds", dexName, target.info.toolName, PUSH_COOLDOWN)
-                        else
-                            spammerStatus = "Target sin DEX char"
-                        end
-                    else
-                        local remaining = math.ceil(PUSH_COOLDOWN - (now - getgenv().ESPSpammerLastFire))
-                        if remaining > 0 then
-                            spammerStatus = string.format("Esperando CD: %ds", remaining)
-                        else
-                            spammerStatus = "Nada en rango (9.5 studs)"
+                    if not (getgenv().ESPSpammerOnly and #getgenv().ESPSpammerList == 0) then
+                        local target = findBestTarget(myRoot)
+                        if target then
+                            local dexChar = getDexChar(target.info.player)
+                            if dexChar then
+                                firePush(dexChar)
+                                getgenv().ESPSpammerLastFire = now
+                                getgenv().ESPSpammerFired[target.info.player.Name] = target.info.toolName
+                                spammerStatus = string.format("Disparado a %s [%s] • CD %ds", target.info.player.Name, target.info.toolName, PUSH_COOLDOWN)
+                            end
                         end
                     end
                 end
+            end
+        end
+        -- limpiar registros de jugadores que ya no tienen el item
+        for plrName, toolName in pairs(getgenv().ESPSpammerFired) do
+            local plr = Players:FindFirstChild(plrName)
+            if not plr then
+                getgenv().ESPSpammerFired[plrName] = nil
             else
-                local remaining = math.ceil(PUSH_COOLDOWN - (now - getgenv().ESPSpammerLastFire))
-                spammerStatus = string.format("Esperando CD: %ds", remaining)
+                local char = plr.Character
+                local stillHas = false
+                if char then
+                    for _, item in ipairs(char:GetChildren()) do
+                        if item:IsA("Tool") and item.Name == toolName then
+                            stillHas = true
+                            break
+                        end
+                    end
+                end
+                if not stillHas then
+                    getgenv().ESPSpammerFired[plrName] = nil
+                end
             end
         end
     end
 end)
 
 -- ============ GUI ============
-local statusLbl1, statusLbl2
-local mainFrame, mainOrbit, accentDot, statusBox, statusOrbit, titleGradEntry
-local spammerToggleBtn, spammerToggleOrbit, spammerToggleBar, spammerToggleTextGrad
-local spammerOnlyBtn, spammerOnlyOrbit, spammerOnlyBar, spammerOnlyTextGrad
+local mainFrame, mainOrbit, accentDot, titleGradEntry
+local spammerToggleBtn, spammerToggleOrbit
+local spammerOnlyBtn, spammerOnlyOrbit
 local spammerListFrame, spammerListLayout, spammerAddBox
 local spammerStatusLbl
-local stuffAllBtn, stuffAllOrbit, stuffAllBar, stuffAllTextGrad
-local bloodVialBtn, bloodVialOrbit, bloodVialBar, bloodVialTextGrad
-local npcBtn, npcOrbit, npcBar, npcTextGrad
-local npcNameBtn, npcNameOrbit, npcNameBar
-local npcFilterBtn, npcFilterOrbit, npcFilterBar
-local freezerBtn, freezerOrbit, freezerBar
-local redOakBtn, redOakOrbit, redOakBar
+local stuffAllBtn, stuffAllOrbit
+local bloodVialBtn, bloodVialOrbit
+local npcBtn, npcOrbit
+local npcNameBtn, npcNameOrbit
+local npcFilterBtn, npcFilterOrbit
+local freezerBtn, freezerOrbit
+local redOakBtn, redOakOrbit
 local tabBtns = {}
 local bodySpammer, bodyStuff
-local lastStatus1 = ""
 
 local function getTabHeight()
-    if getgenv().ESPTab == "ESP Stuff" then return 340
-    else return 340 end
+    if getgenv().ESPTab == "ESP Stuff" then return 340 end
+    return 380
 end
 
 local function triggerActionPulse(cc)
     pulseBoost = 420
-    local th = THEMES.ON
-    local fc = cc or th.main
+    local fc = cc or Color3.fromRGB(255, 255, 255)
     if mainOrbit and mainOrbit.stroke and mainOrbit.stroke.Parent then
         mainOrbit.stroke.Thickness = 2.6
         tweenObj(mainOrbit.stroke, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Thickness = 1.8})
@@ -795,30 +822,67 @@ local function triggerActionPulse(cc)
     end
 end
 
+local function getLiveCounts()
+    local counts = {}
+    local tools = getAllHandTools()
+    for _, t in ipairs(tools) do
+        counts[t.toolName] = (counts[t.toolName] or 0) + 1
+    end
+    return counts, tools
+end
+
 local function refreshSpammerList()
     if not spammerListFrame then return end
     for _, ch in ipairs(spammerListFrame:GetChildren()) do
         if ch:IsA("Frame") then ch:Destroy() end
     end
+    local counts, tools = getLiveCounts()
+    local currentTarget = nil
+    local myChar = LocalPlayer.Character
+    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    if myRoot and getgenv().ESPSpammerOn then
+        local t = findBestTarget(myRoot)
+        if t then currentTarget = t.info.player.Name .. "|" .. t.info.toolName end
+    end
     local y = 0
     for idx, entry in ipairs(getgenv().ESPSpammerList) do
+        local liveCount = counts[entry.name] or 0
+        local isCurrentTarget = false
+        if currentTarget then
+            local _, targetTool = currentTarget:match("([^|]+)|([^|]+)")
+            if targetTool and targetTool:lower() == entry.name:lower() then isCurrentTarget = true end
+        end
         local row = Instance.new("Frame")
         row.Size = UDim2.new(1, 0, 0, 26)
         row.BackgroundColor3 = entry.important and Color3.fromRGB(60, 45, 20) or Color3.fromRGB(18, 20, 30)
+        if isCurrentTarget then row.BackgroundColor3 = Color3.fromRGB(20, 60, 40) end
         row.BorderSizePixel = 0
         row.Parent = spammerListFrame
         Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
         local lbl = Instance.new("TextLabel")
         lbl.Position = UDim2.new(0, 8, 0, 0)
-        lbl.Size = UDim2.new(1, -110, 1, 0)
+        lbl.Size = UDim2.new(1, -120, 1, 0)
         lbl.BackgroundTransparency = 1
         lbl.Text = entry.name .. (entry.important and "  ⭐" or "")
         lbl.Font = Enum.Font.GothamBold
         lbl.TextSize = 11
-        lbl.TextColor3 = entry.important and Color3.fromRGB(255, 215, 90) or Color3.fromRGB(240, 245, 255)
+        if isCurrentTarget then lbl.TextColor3 = Color3.fromRGB(0, 255, 150)
+        elseif liveCount > 0 then lbl.TextColor3 = Color3.fromRGB(255, 220, 90)
+        elseif entry.important then lbl.TextColor3 = Color3.fromRGB(255, 215, 90)
+        else lbl.TextColor3 = Color3.fromRGB(240, 245, 255) end
         lbl.TextXAlignment = Enum.TextXAlignment.Left
         lbl.TextTruncate = Enum.TextTruncate.AtEnd
         lbl.Parent = row
+        local countLbl = Instance.new("TextLabel")
+        countLbl.Position = UDim2.new(1, -100, 0, 0)
+        countLbl.Size = UDim2.new(0, 30, 1, 0)
+        countLbl.BackgroundTransparency = 1
+        countLbl.Text = liveCount > 0 and ("(" .. liveCount .. ")") or ""
+        countLbl.Font = Enum.Font.GothamBold
+        countLbl.TextSize = 10
+        countLbl.TextColor3 = Color3.fromRGB(255, 220, 90)
+        countLbl.TextXAlignment = Enum.TextXAlignment.Center
+        countLbl.Parent = row
         local function mkBtn(txt, x, color)
             local b = Instance.new("TextButton")
             b.Position = UDim2.new(1, x, 0.5, -9)
@@ -833,8 +897,8 @@ local function refreshSpammerList()
             Instance.new("UICorner", b).CornerRadius = UDim.new(0, 4)
             return b
         end
-        local starBtn = mkBtn("⭐", -84, entry.important and Color3.fromRGB(140, 110, 30) or Color3.fromRGB(50, 50, 60))
-        local xBtn = mkBtn("X", -62, Color3.fromRGB(165, 38, 58))
+        local starBtn = mkBtn("⭐", -68, entry.important and Color3.fromRGB(140, 110, 30) or Color3.fromRGB(50, 50, 60))
+        local xBtn = mkBtn("X", -44, Color3.fromRGB(165, 38, 58))
         starBtn.MouseButton1Click:Connect(function()
             entry.important = not entry.important
             refreshSpammerList()
@@ -933,7 +997,6 @@ local function createGui()
     if parent:FindFirstChild("BillierxzESPGui") then parent:FindFirstChild("BillierxzESPGui"):Destroy() end
     rotatingGradients = {}
     shimmerGradients = {}
-    lastStatus1 = ""
 
     local gui = Instance.new("ScreenGui")
     gui.Name = "BillierxzESPGui"
@@ -1086,6 +1149,7 @@ local function createGui()
             getgenv().ESPTab = name
             refreshVisualState()
             triggerActionPulse(THEMES.SEARCH.main)
+            tweenObj(main, TweenInfo.new(0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2.new(0, 360, 0, getTabHeight())})
         end)
         return b
     end
@@ -1111,7 +1175,7 @@ local function createGui()
     spammerToggleBtn.Parent = bodySpammer
     Instance.new("UICorner", spammerToggleBtn).CornerRadius = UDim.new(0, 6)
     spammerToggleOrbit = attachOrbitLine(spammerToggleBtn, THEMES.SPAM.seq, 1.35, 180)
-    spammerToggleTextGrad = attachTextGradient(spammerToggleBtn, THEMES.SPAM.seq, 0.7)
+    attachTextGradient(spammerToggleBtn, THEMES.SPAM.seq, 0.7)
     spammerToggleBtn.MouseButton1Click:Connect(function()
         getgenv().ESPSpammerOn = not getgenv().ESPSpammerOn
         if getgenv().ESPSpammerOn then
@@ -1132,7 +1196,7 @@ local function createGui()
     spammerOnlyBtn.Parent = bodySpammer
     Instance.new("UICorner", spammerOnlyBtn).CornerRadius = UDim.new(0, 6)
     spammerOnlyOrbit = attachOrbitLine(spammerOnlyBtn, THEMES.SEARCH.seq, 1.3, 110)
-    spammerOnlyTextGrad = attachTextGradient(spammerOnlyBtn, THEMES.SEARCH.seq, 0.7)
+    attachTextGradient(spammerOnlyBtn, THEMES.SEARCH.seq, 0.7)
     spammerOnlyBtn.MouseButton1Click:Connect(function()
         getgenv().ESPSpammerOnly = not getgenv().ESPSpammerOnly
         refreshVisualState()
@@ -1145,7 +1209,7 @@ local function createGui()
     spammerAddBox.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
     spammerAddBox.BorderSizePixel = 0
     spammerAddBox.Text = ""
-    spammerAddBox.PlaceholderText = "Item exacto (ej: RedOak, Bone Dagger...)"
+    spammerAddBox.PlaceholderText = "Item exacto (ej: Bone Dagger)"
     spammerAddBox.PlaceholderColor3 = Color3.fromRGB(105, 115, 140)
     spammerAddBox.TextColor3 = Color3.fromRGB(240, 245, 255)
     spammerAddBox.Font = Enum.Font.Code
@@ -1183,7 +1247,7 @@ local function createGui()
 
     spammerListFrame = Instance.new("ScrollingFrame")
     spammerListFrame.Position = UDim2.new(0, 12, 0, 106)
-    spammerListFrame.Size = UDim2.new(1, -24, 0, 110)
+    spammerListFrame.Size = UDim2.new(1, -24, 0, 170)
     spammerListFrame.BackgroundTransparency = 1
     spammerListFrame.BorderSizePixel = 0
     spammerListFrame.ScrollBarThickness = 4
@@ -1195,7 +1259,7 @@ local function createGui()
     spammerListLayout.Parent = spammerListFrame
 
     spammerStatusLbl = Instance.new("TextLabel")
-    spammerStatusLbl.Position = UDim2.new(0, 12, 0, 222)
+    spammerStatusLbl.Position = UDim2.new(0, 12, 0, 282)
     spammerStatusLbl.Size = UDim2.new(1, -24, 0, 28)
     spammerStatusLbl.BackgroundColor3 = Color3.fromRGB(17, 19, 27)
     spammerStatusLbl.BorderSizePixel = 0
@@ -1226,7 +1290,7 @@ local function createGui()
     stuffAllBtn.Parent = bodyStuff
     Instance.new("UICorner", stuffAllBtn).CornerRadius = UDim.new(0, 6)
     stuffAllOrbit = attachOrbitLine(stuffAllBtn, THEMES.ON.seq, 1.35, 180)
-    stuffAllTextGrad = attachTextGradient(stuffAllBtn, THEMES.ON.seq, 0.7)
+    attachTextGradient(stuffAllBtn, THEMES.ON.seq, 0.7)
     stuffAllBtn.MouseButton1Click:Connect(function()
         getgenv().ESPStuffAll = not getgenv().ESPStuffAll
         getgenv().ESPStuffBloodVial = getgenv().ESPStuffAll
@@ -1248,7 +1312,7 @@ local function createGui()
     bloodVialBtn.Parent = bodyStuff
     Instance.new("UICorner", bloodVialBtn).CornerRadius = UDim.new(0, 6)
     bloodVialOrbit = attachOrbitLine(bloodVialBtn, THEMES.BLOOD.seq, 1.3, 110)
-    bloodVialTextGrad = attachTextGradient(bloodVialBtn, THEMES.BLOOD.seq, 0.7)
+    attachTextGradient(bloodVialBtn, THEMES.BLOOD.seq, 0.7)
     bloodVialBtn.MouseButton1Click:Connect(function()
         getgenv().ESPStuffBloodVial = not getgenv().ESPStuffBloodVial
         refreshVisualState()
@@ -1266,7 +1330,7 @@ local function createGui()
     npcBtn.Parent = bodyStuff
     Instance.new("UICorner", npcBtn).CornerRadius = UDim.new(0, 6)
     npcOrbit = attachOrbitLine(npcBtn, THEMES.NPC_ON.seq, 1.3, 110)
-    npcTextGrad = attachTextGradient(npcBtn, THEMES.NPC_ON.seq, 0.7)
+    attachTextGradient(npcBtn, THEMES.NPC_ON.seq, 0.7)
     npcBtn.MouseButton1Click:Connect(function()
         getgenv().ESPStuffNPCs = not getgenv().ESPStuffNPCs
         refreshVisualState()
@@ -1407,9 +1471,14 @@ getgenv().ESPRenderConn = RunService.RenderStepped:Connect(function(dt)
     local myGameChar = LocalPlayer.Character
     local myRoot = myGameChar and (myGameChar:FindFirstChild("HumanoidRootPart") or myGameChar.PrimaryPart)
 
-    -- Status del spammer
     if spammerStatusLbl and spammerStatusLbl.Parent then
+        updateSpammerStatus()
         spammerStatusLbl.Text = spammerStatus
+    end
+
+    -- Refrescar lista cada ~0.5s para contadores en vivo
+    if spammerListFrame and tick() % 0.5 < dt then
+        refreshSpammerList()
     end
 
     -- BLOOD VIAL
