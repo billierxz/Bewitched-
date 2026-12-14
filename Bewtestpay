@@ -2643,9 +2643,11 @@ function Library.Window(_, opts)
     self.Body = body
     corner(body, UDim.new(0, 10))
     self.BodyStroke = stroke(body, Theme.Stroke)
-    -- FIX BLANCO BORDES (archivo correcto SIN KEY): edgeHighlight era linea blanca 1px arriba del Body, quitada
+    edgeHighlight(body)
 
-    -- FIX BLANCO BORDES: glows blancos del Body quitados, se veian blancos al mover
+    glow(body, UDim2.fromOffset(500, 180), UDim2.new(0.5, 0, 1, 8), 0.86, 270)
+    glow(body, UDim2.fromOffset(130, 60), UDim2.new(0, -10, 1, -10), 0.75, 90)
+    glow(body, UDim2.fromOffset(520, 240), UDim2.new(1, -14, 0, 10), 0.92, 90)
 
     local sidebar = create("Frame", {
         Name = "Sidebar",
@@ -3071,8 +3073,10 @@ function Window:_enableDrag()
         if _dragStartPoint and (pointerPosition() - _dragStartPoint).Magnitude < 10 and not _dragMoved then return end
         _dragMoved = true
         target = pointerPosition() - grabOffset
-        -- FIX DRAG: posicion directa sin Lerp, el Lerp dejaba estela blanca al mover
-        self.Root.Position = UDim2.fromOffset(target.X, target.Y)
+        local current = centre()
+        local alpha = 1 - math.exp(-deltaTime * 45)
+        local step = current:Lerp(target, alpha)
+        self.Root.Position = UDim2.fromOffset(step.X, step.Y)
     end)
 end
 
@@ -3164,8 +3168,9 @@ function Window:_showLoader(opts)
     })
     local loaderCorner = corner(loader, UDim.new(0, 12))
     local loaderStroke = stroke(loader, Theme.Stroke, 1)
-    -- FIX BLANCO BORDES: edgeHighlight del loader quitado
-    -- FIX BLANCO BORDES: glows blancos del loader quitados
+    edgeHighlight(loader)
+    glow(loader, UDim2.fromOffset(320, 140), UDim2.new(1, -20, 0, -20), 0.85, 90)
+    glow(loader, UDim2.fromOffset(240, 100), UDim2.new(0, 10, 1, 10), 0.9, 270)
     local loaderScale = create("UIScale", { Scale = 0.92, Parent = loader })
     local loaderShadow = create("ImageLabel", {
         Position = UDim2.fromOffset(-25, -25),
@@ -9051,7 +9056,7 @@ local function createNpcGui(model)
     gui.Size = UDim2.new(0, 260, 0, 56)
     gui.AlwaysOnTop = true
     gui.LightInfluence = 0
-    gui.MaxDistance = 2000 -- FIX NPC ESP: math.huge rompia la visibilidad del BillboardGui
+    gui.MaxDistance = math.huge
     gui.ResetOnSpawn = false
     gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
     gui.Enabled = false
@@ -9686,15 +9691,10 @@ getgenv().BewitchedV68RenderConn = RunService.RenderStepped:Connect(function(dt)
     -- NPCs
     if getgenv().BewitchedV68NPCs then
         local gameFolder = workspace:FindFirstChild("Game")
-        -- FIX NPC ESP: antes solo buscaba en Game.Characters, donde casi nunca estan los NPCs.
-        -- Ahora busca en Game.Characters + Game.NPCs + Characters + NPCs
-        local charsFolders = {}
-        if gameFolder then if gameFolder:FindFirstChild("Characters") then table.insert(charsFolders, gameFolder:FindFirstChild("Characters")) end if gameFolder:FindFirstChild("NPCs") then table.insert(charsFolders, gameFolder:FindFirstChild("NPCs")) end end
-        if workspace:FindFirstChild("Characters") then table.insert(charsFolders, workspace:FindFirstChild("Characters")) end
-        if workspace:FindFirstChild("NPCs") then table.insert(charsFolders, workspace:FindFirstChild("NPCs")) end
+        local charsFolder = gameFolder and gameFolder:FindFirstChild("Characters")
         local seen = {}
         local filterType = getgenv().BewitchedV68NPCFilter or "ALL"
-        for _, charsFolder in ipairs(charsFolders) do
+        if charsFolder then
             for _, model in ipairs(charsFolder:GetChildren()) do
                 if Players:GetPlayerFromCharacter(model) == nil and not Players:FindFirstChild(model.Name) then
                     local hum = model:FindFirstChildOfClass("Humanoid")
@@ -9711,7 +9711,7 @@ getgenv().BewitchedV68RenderConn = RunService.RenderStepped:Connect(function(dt)
                                 npcObjects[model] = d
                             end
                             d.gui.Adornee = root
-                            d.gui.MaxDistance = 2000 -- FIX NPC ESP: math.huge -> 2000
+                            d.gui.MaxDistance = math.huge
                             d.gui.Enabled = true
                             local typeCol = getNpcTypeColor(npcType)
                             if d.lastType ~= npcType then
@@ -9986,13 +9986,6 @@ end
 local function setStatus(t, col)
 	getgenv().BewitchedSpawnStealStatus = t if Status then Status.Text = "Status: "..t Status.TextColor3 = col or Color3.fromRGB(255,255,255) end
 end
--- FIX IDIOMA: helper ES/EN + refresco de botones Spawn/Steal (antes solo cambiaba el boton ES/EN)
-getgenv().BewitchedLang = getgenv().BewitchedLang or (getgenv().AIOConfig and getgenv().AIOConfig.lang) or "es"
-local function BewitchedT(es, en) if (getgenv().BewitchedLang or "es") == "en" then return en else return es end end
-getgenv().BewitchedSpawnSteal_RefreshLang = function()
-    if StealBtn then StealBtn.Text = BewitchedT("AUTO STEAL : ", "AUTO STEAL : ") .. (autoSteal and "ON" or "OFF") end
-    if SpawnBtn then SpawnBtn.Text = BewitchedT("AUTO SPAWN (al morir) : ", "AUTO SPAWN (on death) : ") .. (autoSpawn and "ON" or "OFF") end
-end
 
 -- ===== ESCUCHA EL "You do not own this outfit!" DEL SERVER =====
 ClientEvent.OnClientEvent:Connect(function(typeArg, msg, timeArg)
@@ -10162,7 +10155,7 @@ local function doAutoSpawnAfterDeath(charInfo, skin)
 		local replicated_storage = get_service(game, 'ReplicatedStorage')
 		local argsPeace = { [1] = "FindPeace" }
 		replicated_storage.Network.GetPositions:FireServer(unpack(argsPeace))
-		task.wait(0.05) -- FIX AUTOSPAWN: 0.2 -> 0.05
+		task.wait(0.2)
 		spamSpawnOnly(charInfo, skin, spawnDelay)
 	end)
 end
@@ -10222,7 +10215,7 @@ task.spawn(function()
 			local ws, wp = autoSteal, autoSpawn
 			autoSteal, autoSpawn = ws, wp
 			if StealBtn then StealBtn.Text = "AUTO STEAL : "..(autoSteal and "ON" or "OFF") StealBtn.BackgroundColor3 = autoSteal and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50) end
-			if SpawnBtn then SpawnBtn.Text = BewitchedT("AUTO SPAWN (al morir) : ", "AUTO SPAWN (on death) : ")..(autoSpawn and "ON" or "OFF") SpawnBtn.BackgroundColor3 = autoSpawn and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50) end
+			if SpawnBtn then SpawnBtn.Text = "AUTO SPAWN (al morir) : "..(autoSpawn and "ON" or "OFF") SpawnBtn.BackgroundColor3 = autoSpawn and Color3.fromRGB(60,140,60) or Color3.fromRGB(45,45,50) end
 		end
 	end
 end)
@@ -10242,14 +10235,11 @@ task.spawn(function()
 	end
 end)
 
--- FIX AUTOSPAWN: watcher cada 0.5s, por si CharacterAdded no dispara o ya estabas muerto al prenderlo
-local autoSpawnBusy = false
-task.spawn(function() while true do task.wait(0.5) if userClosed then break end if autoSpawn and not stopSpam and not autoSpawnBusy then local target = lastChar or selected if target and getMyName() ~= target.Name then local char = lp.Character local hum = char and char:FindFirstChildOfClass("Humanoid") if isInLobby() or not char or not hum or hum.Health <= 0 then autoSpawnBusy = true doAutoSpawnAfterDeath(target, lastSkin or selectedSkin or "Default") task.wait(1) autoSpawnBusy = false end end end end end end)
 lp.CharacterAdded:Connect(function()
 	if userClosed then return end
 	if stopSpam then return end
 	if autoSpawn and lastChar then
-		task.wait(0.1) -- FIX AUTOSPAWN: 0.3 -> 0.1
+		task.wait(0.3)
 		if not isOwned(lastChar) then return end
 		if getMyName() == lastChar.Name then return end
 		doAutoSpawnAfterDeath(lastChar, lastSkin)
@@ -10274,11 +10264,7 @@ getgenv().BewitchedSpawnSteal_GetChars = function() local out={} for _,c in ipai
 getgenv().BewitchedSpawnSteal_TrySteal = trySteal
 getgenv().BewitchedSpawnSteal_FireSpawn = fireSpawn
 getgenv().BewitchedSpawnSteal_SetAutoSteal = function(v) autoSteal=v end
-getgenv().BewitchedSpawnSteal_SetAutoSpawn = function(v) autoSpawn=v
-    -- FIX AUTOSPAWN: antes solo guardaba la flag y esperaba a CharacterAdded (por eso tardaba minutos).
-    -- Ahora si lo prendes y ya estas muerto / en lobby / sin personaje, dispara YA.
-    if v then task.spawn(function() task.wait(0.1) local target = lastChar or selected if target and getMyName() ~= target.Name then local char = lp.Character local hum = char and char:FindFirstChildOfClass("Humanoid") if isInLobby() or not char or not hum or hum.Health <= 0 then doAutoSpawnAfterDeath(target, lastSkin or selectedSkin or "Default") end end end) end
-end
+getgenv().BewitchedSpawnSteal_SetAutoSpawn = function(v) autoSpawn=v end
 getgenv().BewitchedSpawnSteal_SetDelays = function(a,b) stealDelay=a spawnDelay=b end
 getgenv().BewitchedSpawnSteal_GetDelays = function() return stealDelay, spawnDelay end
 getgenv().BewitchedSpawnSteal_PlayVoiceline = playVoiceline
@@ -13374,8 +13360,6 @@ for _,lg in ipairs({"es","en"}) do
     b.MouseButton1Click:Connect(function()
         playClick()
         getgenv().AIOConfig.lang = lg
-        getgenv().BewitchedLang = lg -- FIX IDIOMA: sincroniza idioma global
-        pcall(function() if getgenv().BewitchedSpawnSteal_RefreshLang then getgenv().BewitchedSpawnSteal_RefreshLang() end end) -- FIX IDIOMA: refresca textos Spawn/Steal que antes no cambiaban
         for _,c in pairs(OtherList:GetChildren()) do
             if c:IsA("TextButton") and (c.Text=="ESPAÑOL" or c.Text=="ENGLISH") then
                 c.BackgroundColor3 = Color3.fromRGB(35,35,50)
