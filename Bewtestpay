@@ -10486,7 +10486,7 @@ end
     txt(10,96,120,14,"Executor",11,false,Color3.fromRGB(125,115,126)) txt(140,96,180,14,execName,11,false,Color3.fromRGB(233,229,234),Enum.TextXAlignment.Right)
     txt(10,116,120,14,"Status",11,false,Color3.fromRGB(125,115,126)) txt(140,116,180,14,"Listo - Sin key",11,false,Color3.fromRGB(150,220,170),Enum.TextXAlignment.Right)
   end)
-end } })
+end } } } })
     getgenv().BewitchedWindowRef = Window -- V9: instancia real
     local Main = Window:CreateTab({ Name = "MAIN", Desc = "Stomp + Skill", Icon = "sparkles" })
     Main:CreateSection("STOMP")
