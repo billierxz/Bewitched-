@@ -1,9 +1,9 @@
--- BEWITCHED FINAL UNICA GUI - by billierxz - Sin Key System (V6.6)
+-- BEWITCHED FINAL UNICA GUI - by billierxz - Key: NUBPAYEZSCRIPT
 -- COMPAT DELTA + OPIUMWARE
 -- GATE KEY: mientras estas en la Key, TODO queda pausado, nada se activa ni se destruye.
 -- Si tenias ESP / Incendia / Stomp activos y re-ejecutas, quedan guardados y se restauran al pasar la key.
-getgenv().BewitchedKeyPassed = true -- FIX V6.6: Key System BORRADO, no hay GUI de key, entra directo
-getgenv().BewitchedPausedForKey = false
+getgenv().BewitchedKeyPassed = true -- FIX: Key System quitado, entra directo
+getgenv().BewitchedPausedForKey = false -- FIX: Key System quitado
 local function BewitchedCleanOldESP()
     pcall(function()
         local parents = {}
@@ -81,193 +81,450 @@ function BewitchedPlayClick()
     end)
 end
 
+-- ================= [1] KEY GUI =================
+;(function()
 
--- ================= V7: IDIOMA (Ingles / Espanol) + INFO =================
-getgenv().BewitchedLang = getgenv().BewitchedLang or "Español"
-pcall(function() if isfile and isfile("bewitched_lang.txt") then local v = readfile("bewitched_lang.txt") if v == "English" or v == "Español" then getgenv().BewitchedLang = v end end end)
-getgenv().BewitchedDetectedGameName = "Bewitched"
-pcall(function() local ps = game:GetService("MarketplaceService") local info = ps:GetProductInfo(game.PlaceId) if info and info.Name then getgenv().BewitchedDetectedGameName = info.Name end end)
-getgenv().BewitchedExecutorName = "Delta"
-pcall(function() local ex = identifyexecutor and identifyexecutor() if ex and ex ~= "" then getgenv().BewitchedExecutorName = ex end end)
-getgenv().BewitchedLangTable = {
-    ["TEAM (no pisar) / TARGET (pisar)"] = "TEAM (don't stomp) / TARGET (stomp)",
-    ["SONIDO - SUENA AL DAR CLICK EN UN BOTON DE AIRFLOW"] = "SOUND - PLAYS WHEN YOU CLICK AN AIRFLOW BUTTON",
-    ["ESP - JUGADORES"] = "ESP - PLAYERS",
-    ["ESP - NPCs"] = "ESP - NPCs",
-    ["ESP ONLY - SOLO ESTOS"] = "ESP ONLY - ONLY THESE",
-    ["ESP STUFF"] = "ESP STUFF",
-    ["AUTO DRAW / SKIP"] = "AUTO DRAW / SKIP",
-    ["AUTO SPAM - 0 = MAS RAPIDO, 100 = MAS LENTO"] = "AUTO SPAM - 0 = FASTEST, 100 = SLOWEST",
-    ["GRIMOIRE AUTO LEARN"] = "GRIMOIRE AUTO LEARN",
-    ["REGENT"] = "REGENT",
-    ["TREE"] = "TREE",
-    ["WHEEL - AGREGAR / EDITAR"] = "WHEEL - ADD / EDIT",
-    ["ABILITY SPAMMER"] = "ABILITY SPAMMER",
-    ["OBJETIVO Y VELOCIDAD"] = "TARGET AND SPEED",
-    ["ESTADO EN VIVO"] = "LIVE STATUS",
-    ["EXCLUIDOS"] = "EXCLUDED",
-    ["AUTO PUSH - LISTA"] = "AUTO PUSH - LIST",
-    ["SPAWN / STEAL - PERSONAJE"] = "SPAWN / STEAL - CHARACTER",
-    ["SKINS"] = "SKINS",
-    ["AUTO SPAWN / AUTO STEAL"] = "AUTO SPAWN / AUTO STEAL",
-    ["OTHER SIDE"] = "OTHER SIDE",
-    ["OUTFIT CHECK"] = "OUTFIT CHECK",
-    ["TEMAS"] = "THEMES",
-    ["TRANSITION"] = "TRANSITION",
-    ["DECORACION - SE NOTA MAS / MEZCLA CON BG"] = "DECORATION - MORE VISIBLE / BLEND WITH BG",
-    ["WINDOW"] = "WINDOW",
-    ["TIME OF DAY"] = "TIME OF DAY",
-    ["BG - GALERIA"] = "BG - GALLERY",
-    ["SISTEMA"] = "SYSTEM",
-    ["IDIOMA / LANGUAGE"] = "LANGUAGE / IDIOMA",
-    ["THEMES/BG"] = "THEMES/BG/CONFIG",
-    ["THEMES/BG/CONFIG"] = "THEMES/BG/CONFIG",
-    ["LIMPIAR TEAM"] = "CLEAR TEAM",
-    ["LIMPIAR TARGET"] = "CLEAR TARGET",
-    ["SKILL MODE"] = "SKILL MODE",
-    ["SONIDO CLICK"] = "CLICK SOUND",
-    ["ESP ALL"] = "ESP ALL",
-    ["Testing esp"] = "Testing esp",
-    ["TAGS"] = "TAGS",
-    ["DOT"] = "DOT",
-    ["ESP NPCs"] = "ESP NPCs",
-    ["NPC NOMBRES"] = "NPC NAMES",
-    ["FILTRO NPCs"] = "NPC FILTER",
-    ["ESP ONLY MODE"] = "ESP ONLY MODE",
-    ["ESP ONLY FRIENDS"] = "ESP ONLY FRIENDS",
-    ["ANADIR A ESP ONLY"] = "ADD TO ESP ONLY",
-    ["LIMPIAR ESP ONLY"] = "CLEAR ESP ONLY",
-    ["ESP STUFF ALL"] = "ESP STUFF ALL",
-    ["GRIMOIRE"] = "GRIMOIRE",
-    ["TOTEM"] = "TOTEM",
-    ["ANCESTOR"] = "ANCESTOR",
-    ["BONES"] = "BONES",
-    ["OAK TREE"] = "OAK TREE",
-    ["RED OAK"] = "RED OAK",
-    ["BLOOD VIAL"] = "BLOOD VIAL",
-    ["FREEZER / BLOODBAG"] = "FREEZER / BLOODBAG",
-    ["SIGIL"] = "SIGIL",
-    ["DAGGER"] = "DAGGER",
-    ["AUTO SPAM"] = "AUTO SPAM",
-    ["APRENDER: La Cendre à Los"] = "LEARN: La Cendre à Los",
-    ["APRENDER: Unknotting Spell"] = "LEARN: Unknotting Spell",
-    ["APRENDER: Spirit Sealing"] = "LEARN: Spirit Sealing",
-    ["REGENT NOTIFY"] = "REGENT NOTIFY",
-    ["TREE STATUS"] = "TREE STATUS",
-    ["ANIMACION DE CAMBIO"] = "CHANGE ANIMATION",
-    ["WHEEL - ZOOM"] = "WHEEL - ZOOM",
-    ["WHEEL - X"] = "WHEEL - X",
-    ["WHEEL - Y"] = "WHEEL - Y",
-    ["WHEEL - ROTACION"] = "WHEEL - ROTATION",
-    ["WHEEL - OPACIDAD FOTO"] = "WHEEL - PHOTO OPACITY",
-    ["WHEEL - ANTERIOR (<)"] = "WHEEL - PREVIOUS (<)",
-    ["WHEEL - SIGUIENTE (>)"] = "WHEEL - NEXT (>)",
-    ["WHEEL - APLICAR AL JUEGO"] = "WHEEL - APPLY IN GAME",
-    ["WHEEL - QUITAR DEL JUEGO"] = "WHEEL - REMOVE FROM GAME",
-    ["WHEEL - NOMBRE"] = "WHEEL - NAME",
-    ["WHEEL - LINK"] = "WHEEL - LINK",
-    ["WHEEL - AGREGAR FOTO"] = "WHEEL - ADD PHOTO",
-    ["WHEEL - EDITAR #"] = "WHEEL - EDIT #",
-    ["WHEEL - GUARDAR EDICION"] = "WHEEL - SAVE EDIT",
-    ["WHEEL - BORRAR FOTO #"] = "WHEEL - DELETE PHOTO #",
-    ["SPAMMER: ON/OFF"] = "SPAMMER: ON/OFF",
-    ["RANGO: ON/OFF"] = "RANGE: ON/OFF",
-    ["CD: ON/OFF"] = "CD: ON/OFF",
-    ["INVIS: ON/OFF"] = "INVIS: ON/OFF",
-    ["AMIGOS: EXCLUIR"] = "FRIENDS: EXCLUDE",
-    ["PUNTERO: ON/OFF"] = "POINTER: ON/OFF",
-    ["MODO DE OBJETIVO"] = "TARGET MODE",
-    ["Velocidad"] = "Speed",
-    ["Rango Massive"] = "Massive Range",
-    ["Excluir jugador"] = "Exclude player",
-    ["Agregar a excluidos"] = "Add to excluded",
-    ["Limpiar excluidos"] = "Clear excluded",
-    ["Refrescar amigos"] = "Refresh friends",
-    ["AUTO PUSH: ON/OFF"] = "AUTO PUSH: ON/OFF",
-    ["AUTO PUSH ONLY"] = "AUTO PUSH ONLY",
-    ["AUTO PUSH - AGREGAR ITEM"] = "AUTO PUSH - ADD ITEM",
-    ["AGREGAR ITEM A AUTO PUSH"] = "ADD ITEM TO AUTO PUSH",
-    ["AUTO PUSH - QUITAR #"] = "AUTO PUSH - REMOVE #",
-    ["MARCAR IMPORTANTE #"] = "MARK IMPORTANT #",
-    ["QUITAR ITEM #"] = "REMOVE ITEM #",
-    ["LIMPIAR LISTA AUTO PUSH"] = "CLEAR AUTO PUSH LIST",
-    ["PERSONAJE"] = "CHARACTER",
-    ["SKIN"] = "SKIN",
-    ["SKIN - MANUAL"] = "SKIN - MANUAL",
-    ["USAR SKIN MANUAL"] = "USE MANUAL SKIN",
-    ["AUTO STEAL"] = "AUTO STEAL",
-    ["AUTO SPAWN (AL MORIR)"] = "AUTO SPAWN (ON DEATH)",
-    ["SPAWN 1 VEZ"] = "SPAWN 1 TIME",
-    ["STEAL 1 VEZ"] = "STEAL 1 TIME",
-    ["VELOCIDAD AUTO STEAL"] = "AUTO STEAL SPEED",
-    ["VELOCIDAD AUTO SPAWN"] = "AUTO SPAWN SPEED",
-    ["THEME TRANSITION"] = "THEME TRANSITION",
-    ["DECORACION ADVENT"] = "ADVENT DECORATION",
-    ["INTENSIDAD DECOR"] = "DECOR INTENSITY",
-    ["MEZCLA DECOR + BG"] = "DECOR + BG BLEND",
-    ["CORNER RADIUS"] = "CORNER RADIUS",
-    ["WINDOW TRANSPARENCY"] = "WINDOW TRANSPARENCY",
-    ["PANEL TRANSPARENCY"] = "PANEL TRANSPARENCY",
-    ["TIME OF DAY - APLICAR"] = "TIME OF DAY - APPLY",
-    ["TOGGLE UI"] = "TOGGLE UI",
-    ["CONFIGS - GUARDAR"] = "SAVE CONFIGS",
-    ["UNLOAD - CERRAR TODO"] = "UNLOAD - CLOSE ALL",
-    ["made by billierxz"] = "made by billierxz",
-    ["INFO"] = "INFO",
-    ["JUEGO DETECTADO: "] = "DETECTED GAME: ",
-    ["EXECUTOR: "] = "EXECUTOR: ",
-    ["ESTADO: Listo"] = "STATUS: Ready",
-    ["STOMP ALL"] = "STOMP ALL",
-    ["STOMP ONLY"] = "STOMP ONLY",
-    ["ADD TEAM"] = "ADD TEAM",
-    ["ADD TARGET"] = "ADD TARGET",
-    ["STOMP"] = "STOMP",
-    ["SKILL CHECK"] = "SKILL CHECK",
-    ["MAIN"] = "MAIN",
-    ["ESP"] = "ESP",
-    ["CUSTOM COLOR"] = "CUSTOM COLOR",
-    ["AUTO STUFF"] = "AUTO STUFF",
-    ["TRACKERS"] = "TRACKERS",
-    ["WHEEL"] = "WHEEL",
-    ["Ability Spammer"] = "Ability Spammer",
-    ["AUTO PUSH"] = "AUTO PUSH",
-    ["SPAWN/STEAL"] = "SPAWN/STEAL",
-}
-function BL(es, en) if getgenv().BewitchedLang == "English" then return en or es end return es end
-function BewitchedSetLanguage(lang)
-    if lang ~= "English" and lang ~= "Español" then return end
-    getgenv().BewitchedLang = lang
-    pcall(function() if writefile then writefile("bewitched_lang.txt", lang) end end)
-    local tbl = getgenv().BewitchedLangTable or {}
-    local rev = {}
-    for es, en in pairs(tbl) do rev[en] = es end
-    local function mapText(t)
-        if type(t) ~= "string" or t == "" then return t end
-        if lang == "English" then return tbl[t] or t end
-        return rev[t] or t
+-- ============================================================
+-- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
+-- V1.2 - by billierxz
+-- Flujo: 1) Sale GUI de Key -> 2) Pones NUBPAYEZSCRIPT -> 3) Se destruye y abre Bewitched
+-- ============================================================
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local CORRECT_KEY = "NUBPAYEZSCRIPT"
+local GET_KEY_LINK = "VAS A JURAR!" -- << Esto es lo que se copia con Get Key, porque tu pasas la key
+local DISCORD_LINK = "" -- Discord quitado, dejado vacio a proposito
+
+-- ================= KEY GUI =================
+local keyGui = Instance.new("ScreenGui")
+keyGui.Name = "BewitchedKey" task.spawn(function() task.wait(0.05) pcall(function() keyGui:Destroy() end) end) -- FIX: Key quitada
+keyGui.IgnoreGuiInset = true
+keyGui.ResetOnSpawn = false
+keyGui.DisplayOrder = 999
+keyGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+keyGui.Parent = PlayerGui
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "Frame"
+mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+mainFrame.Size = UDim2.new(0, 600, 0, 340)
+mainFrame.BackgroundTransparency = 1
+mainFrame.Parent = keyGui
+-- Movible / draggable
+mainFrame.Active = true
+mainFrame.Draggable = true
+
+local bgImage = Instance.new("ImageLabel")
+bgImage.Name = "ImageLabel"
+bgImage.Position = UDim2.new(0, -25, 0, -25)
+bgImage.Size = UDim2.new(1, 50, 1, 50)
+bgImage.BackgroundTransparency = 1
+bgImage.Image = "rbxassetid://6014261993"
+bgImage.ImageColor3 = Color3.fromRGB(0, 0, 0)
+bgImage.ImageTransparency = 0.6
+bgImage.ScaleType = Enum.ScaleType.Slice
+bgImage.SliceCenter = Rect.new(49, 49, 450, 450)
+bgImage.Parent = mainFrame
+
+local canvasGroup = Instance.new("CanvasGroup")
+canvasGroup.Name = "CanvasGroup"
+canvasGroup.Size = UDim2.new(1, 0, 1, 0)
+canvasGroup.BackgroundColor3 = Color3.fromRGB(20, 16, 20)
+canvasGroup.BorderSizePixel = 0
+canvasGroup.Parent = mainFrame
+
+local canvasCorner = Instance.new("UICorner")
+canvasCorner.CornerRadius = UDim.new(0, 10)
+canvasCorner.Parent = canvasGroup
+
+-- Brillos decorativos
+for _, info in ipairs({
+    {Pos = UDim2.new(0, 300, 0, 348), Size = UDim2.new(0, 500, 0, 180), Trans = 0.86, Rot = 270},
+    {Pos = UDim2.new(0, -10, 0, 330), Size = UDim2.new(0, 130, 0, 60), Trans = 0.75, Rot = 90},
+    {Pos = UDim2.new(0, 586, 0, 10), Size = UDim2.new(0, 520, 0, 240), Trans = 0.92, Rot = 90},
+    {Pos = UDim2.new(0, 6, 0, -6), Size = UDim2.new(0, 90, 0, 180), Trans = 0.78, Rot = 90},
+}) do
+    local g = Instance.new("ImageLabel")
+    g.AnchorPoint = Vector2.new(0.5, 0.5)
+    g.Position = info.Pos
+    g.Size = info.Size
+    g.BackgroundTransparency = 1
+    g.Image = "rbxassetid://8992230677"
+    g.ImageColor3 = Color3.fromRGB(226, 218, 230)
+    g.ImageTransparency = info.Trans
+    g.Parent = canvasGroup
+    local grad = Instance.new("UIGradient")
+    grad.Color = ColorSequence.new(Color3.fromRGB(255,255,255), Color3.fromRGB(235,199,246))
+    grad.Rotation = info.Rot
+    grad.Parent = g
+end
+
+-- Columna izquierda
+local leftColumn = Instance.new("Frame")
+leftColumn.Size = UDim2.new(0, 356, 0, 340)
+leftColumn.BackgroundTransparency = 1
+leftColumn.Parent = canvasGroup
+
+local logoImage = Instance.new("ImageLabel")
+logoImage.Position = UDim2.new(0, 28, 0, 26)
+logoImage.Size = UDim2.new(0, 44, 0, 40)
+logoImage.BackgroundTransparency = 1
+logoImage.Image = "rbxassetid://103859712365480"
+logoImage.ImageColor3 = Color3.fromRGB(235, 199, 246)
+logoImage.ScaleType = Enum.ScaleType.Fit
+logoImage.Parent = leftColumn
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Position = UDim2.new(0, 82, 0, 28)
+titleLabel.Size = UDim2.new(0, 260, 0, 24)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Bewitched"
+titleLabel.TextColor3 = Color3.fromRGB(233, 229, 234)
+titleLabel.TextSize = 22
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Parent = leftColumn
+
+local subtitleLabel = Instance.new("TextLabel")
+subtitleLabel.Position = UDim2.new(0, 82, 0, 52)
+subtitleLabel.Size = UDim2.new(0, 260, 0, 14)
+subtitleLabel.BackgroundTransparency = 1
+subtitleLabel.Text = "by billierxz"
+subtitleLabel.TextColor3 = Color3.fromRGB(235, 199, 246)
+subtitleLabel.TextSize = 12
+subtitleLabel.Font = Enum.Font.Gotham
+subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+subtitleLabel.Parent = leftColumn
+
+local licenseLabel = Instance.new("TextLabel")
+licenseLabel.Position = UDim2.new(0, 28, 0, 100)
+licenseLabel.Size = UDim2.new(0, 200, 0, 14)
+licenseLabel.BackgroundTransparency = 1
+licenseLabel.Text = "License key"
+licenseLabel.TextColor3 = Color3.fromRGB(125, 115, 126)
+licenseLabel.TextSize = 11
+licenseLabel.Font = Enum.Font.Gotham
+licenseLabel.TextXAlignment = Enum.TextXAlignment.Left
+licenseLabel.Parent = leftColumn
+
+local keyBox = Instance.new("TextBox")
+keyBox.Position = UDim2.new(0, 28, 0, 122)
+keyBox.Size = UDim2.new(0, 300, 0, 44)
+keyBox.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
+keyBox.PlaceholderText = "Pega tu key aqui..."
+keyBox.Text = ""
+keyBox.TextColor3 = Color3.fromRGB(233, 229, 234)
+keyBox.PlaceholderColor3 = Color3.fromRGB(125, 115, 126)
+keyBox.TextSize = 13
+keyBox.Font = Enum.Font.Gotham
+keyBox.TextXAlignment = Enum.TextXAlignment.Left
+keyBox.ClearTextOnFocus = false
+keyBox.Parent = leftColumn
+local keyCorner = Instance.new("UICorner"); keyCorner.CornerRadius = UDim.new(0, 8); keyCorner.Parent = keyBox
+-- Borde negro quitado, solo 1 color
+local keyPadding = Instance.new("UIPadding"); keyPadding.PaddingLeft = UDim.new(0, 12); keyPadding.Parent = keyBox
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Position = UDim2.new(0, 28, 0, 172)
+statusLabel.Size = UDim2.new(0, 300, 0, 14)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "Key required"
+statusLabel.TextColor3 = Color3.fromRGB(240, 176, 108)
+statusLabel.TextSize = 11
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Parent = leftColumn
+
+-- Animacion de presionar: se hunde un poquito y regresa
+local function addPressAnim(btn, normalColor, pressColor)
+    local scale = Instance.new("UIScale")
+    scale.Scale = 1
+    scale.Parent = btn
+    btn.MouseButton1Down:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = pressColor}):Play()
+        TweenService:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 0.96}):Play()
+    end)
+    btn.MouseButton1Up:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = normalColor}):Play()
+        TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+    end)
+    btn.MouseLeave:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = normalColor}):Play()
+        TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1}):Play()
+    end)
+end
+
+-- Animacion de temblor para cuando la key esta mal
+local function shake(frame, originalPos)
+    -- Guarda la posicion original para regresar
+    local baseX = originalPos.X.Offset
+    local baseY = originalPos.Y.Offset
+    local baseSX = originalPos.X.Scale
+    local baseSY = originalPos.Y.Scale
+    task.spawn(function()
+        for i = 1, 6 do
+            local offset = (i % 2 == 0) and 8 or -8
+            TweenService:Create(frame, TweenInfo.new(0.04, Enum.EasingStyle.Linear), {Position = UDim2.new(baseSX, baseX + offset, baseSY, baseY)}):Play()
+            task.wait(0.05)
+        end
+        TweenService:Create(frame, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = originalPos}):Play()
+        -- Flash rojo en el borde
+        local stroke = frame:FindFirstChildOfClass("UIStroke")
+        if stroke then
+            local old = stroke.Color
+            TweenService:Create(stroke, TweenInfo.new(0.1), {Color = Color3.fromRGB(240, 120, 120)}):Play()
+            task.wait(0.35)
+            TweenService:Create(stroke, TweenInfo.new(0.3), {Color = old}):Play()
+        end
+    end)
+end
+
+local function makeButton(text, y, isPrimary)
+    local b = Instance.new("TextButton")
+    b.Position = UDim2.new(0, 28, 0, y)
+    b.Size = UDim2.new(0, 300, 0, 44)
+    -- Submit en BLANCO, Get Key en negro como antes
+    if isPrimary then
+        b.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        b.TextColor3 = Color3.fromRGB(168, 92, 210) -- letras moradas, no negras, sin brillo
+    else
+        b.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
+        b.TextColor3 = Color3.fromRGB(233, 229, 234)
     end
-    local win = getgenv().BewitchedWindowRef
-    local roots = {}
-    if win then if win.Body then table.insert(roots, win.Body) end if win.Root then table.insert(roots, win.Root) end end
-    for _, k in ipairs({"BewitchedEspTabRef","BewitchedWheelTabRef","BewitchedExTabRef","BewitchedTrackersTabRef"}) do
-        local tab = getgenv()[k]
-        if tab and tab.List then table.insert(roots, tab.List) end
+    b.Text = text
+    b.TextSize = 13
+    b.Font = Enum.Font.GothamBold
+    b.AutoButtonColor = false
+    b.Parent = leftColumn
+    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = b
+    -- Borde negro quitado de botones
+    -- Animacion de presionar para los 2 botones
+    if isPrimary then
+        addPressAnim(b, Color3.fromRGB(255, 255, 255), Color3.fromRGB(210, 210, 210))
+    else
+        addPressAnim(b, Color3.fromRGB(28, 22, 28), Color3.fromRGB(50, 40, 52))
     end
-    for _, root in ipairs(roots) do
-        pcall(function()
-            for _, d in ipairs(root:GetDescendants()) do
-                if d:IsA("TextLabel") or d:IsA("TextButton") then
-                    local nt = mapText(d.Text)
-                    if nt ~= d.Text then d.Text = nt end
-                elseif d:IsA("TextBox") then
-                    local nt = mapText(d.PlaceholderText)
-                    if nt ~= d.PlaceholderText then d.PlaceholderText = nt end
-                end
-            end
+    return b
+end
+
+local checkButton = makeButton("Check Key  /  Entrar", 196, true)
+local getButton = makeButton("Get Key  /  Conseguir Key", 248, false)
+
+-- Boton cerrar / minimizar
+local closeBtn = Instance.new("TextButton")
+closeBtn.Position = UDim2.new(1, -36, 0, 10)
+closeBtn.Size = UDim2.new(0, 26, 0, 26)
+closeBtn.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.fromRGB(233, 229, 234)
+closeBtn.TextSize = 13
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.Parent = canvasGroup
+local closeCorner = Instance.new("UICorner"); closeCorner.CornerRadius = UDim.new(0, 8); closeCorner.Parent = closeBtn
+closeBtn.MouseButton1Click:Connect(function() keyGui:Destroy() end)
+
+-- Columna derecha (COMO ESTABA ANTES - segun la foto)
+local rightColumn = Instance.new("Frame")
+rightColumn.Position = UDim2.new(0, 356, 0, 0)
+rightColumn.Size = UDim2.new(0, 244, 0, 340)
+rightColumn.BackgroundTransparency = 1
+rightColumn.Parent = canvasGroup
+
+-- Detectar juego real + executor real
+local gameName = "Unknown game"
+pcall(function()
+    local info = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
+    if info and info.Name then gameName = info.Name end
+end)
+local executorName = "Delta"
+pcall(function()
+    if type(identifyexecutor) == "function" then executorName = tostring(identifyexecutor()) end
+    if executorName == "" or executorName == nil then executorName = "Delta" end
+end)
+-- Acortar nombre del juego como en la foto: "[UP] Just a..."
+local shortGame = gameName
+if #shortGame > 12 then shortGame = string.sub(shortGame, 1, 12) .. "..." end
+
+local detectedLabel = Instance.new("TextLabel")
+detectedLabel.Position = UDim2.new(0, 28, 0, 24)
+detectedLabel.Size = UDim2.new(0, 188, 0, 14)
+detectedLabel.BackgroundTransparency = 1
+detectedLabel.Text = "Detected game"
+detectedLabel.TextColor3 = Color3.fromRGB(125, 115, 126)
+detectedLabel.TextSize = 11
+detectedLabel.Font = Enum.Font.Gotham
+detectedLabel.TextXAlignment = Enum.TextXAlignment.Left
+detectedLabel.Parent = rightColumn
+
+-- Caja del juego detectado
+local gameBox = Instance.new("Frame")
+gameBox.Position = UDim2.new(0, 28, 0, 42)
+gameBox.Size = UDim2.new(0, 188, 0, 48)
+gameBox.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
+gameBox.BorderSizePixel = 0
+gameBox.Parent = rightColumn
+local gameCorner = Instance.new("UICorner"); gameCorner.CornerRadius = UDim.new(0, 10); gameCorner.Parent = gameBox
+-- Borde negro quitado, solo 1 color
+
+local gameIcon = Instance.new("ImageLabel")
+gameIcon.Position = UDim2.new(0, 10, 0, 8)
+gameIcon.Size = UDim2.new(0, 32, 0, 32)
+gameIcon.BackgroundTransparency = 1
+gameIcon.Image = "rbxthumb://type=Asset&id=" .. tostring(game.PlaceId) .. "&w=150&h=150"
+gameIcon.Parent = gameBox
+local iconCorner = Instance.new("UICorner"); iconCorner.CornerRadius = UDim.new(0, 8); iconCorner.Parent = gameIcon
+
+local gameTitle = Instance.new("TextLabel")
+gameTitle.Position = UDim2.new(0, 50, 0, 8)
+gameTitle.Size = UDim2.new(0, 130, 0, 16)
+gameTitle.BackgroundTransparency = 1
+gameTitle.Text = shortGame
+gameTitle.TextColor3 = Color3.fromRGB(233, 229, 234)
+gameTitle.TextSize = 12
+gameTitle.Font = Enum.Font.GothamBold
+gameTitle.TextXAlignment = Enum.TextXAlignment.Left
+gameTitle.TextTruncate = Enum.TextTruncate.AtEnd
+gameTitle.Parent = gameBox
+
+local gameSub = Instance.new("TextLabel")
+gameSub.Position = UDim2.new(0, 50, 0, 25)
+gameSub.Size = UDim2.new(0, 130, 0, 14)
+gameSub.BackgroundTransparency = 1
+gameSub.Text = "Bewitched"
+gameSub.TextColor3 = Color3.fromRGB(125, 115, 126)
+gameSub.TextSize = 11
+gameSub.Font = Enum.Font.Gotham
+gameSub.TextXAlignment = Enum.TextXAlignment.Left
+gameSub.Parent = gameBox
+
+-- Executor | Delta (como en la foto)
+local execLabel = Instance.new("TextLabel")
+execLabel.Position = UDim2.new(0, 28, 0, 104)
+execLabel.Size = UDim2.new(0, 90, 0, 14)
+execLabel.BackgroundTransparency = 1
+execLabel.Text = "Executor"
+execLabel.TextColor3 = Color3.fromRGB(125, 115, 126)
+execLabel.TextSize = 11
+execLabel.Font = Enum.Font.Gotham
+execLabel.TextXAlignment = Enum.TextXAlignment.Left
+execLabel.Parent = rightColumn
+
+local execValue = Instance.new("TextLabel")
+execValue.Position = UDim2.new(0, 120, 0, 104)
+execValue.Size = UDim2.new(0, 96, 0, 14)
+execValue.BackgroundTransparency = 1
+execValue.Text = executorName
+execValue.TextColor3 = Color3.fromRGB(233, 229, 234)
+execValue.TextSize = 11
+execValue.Font = Enum.Font.Gotham
+execValue.TextXAlignment = Enum.TextXAlignment.Right
+execValue.TextTruncate = Enum.TextTruncate.AtEnd
+execValue.Parent = rightColumn
+
+-- Status | Key required (como en la foto, ahi es donde se pone el status)
+local statusLabelR = Instance.new("TextLabel")
+statusLabelR.Position = UDim2.new(0, 28, 0, 126)
+statusLabelR.Size = UDim2.new(0, 90, 0, 14)
+statusLabelR.BackgroundTransparency = 1
+statusLabelR.Text = "Status"
+statusLabelR.TextColor3 = Color3.fromRGB(125, 115, 126)
+statusLabelR.TextSize = 11
+statusLabelR.Font = Enum.Font.Gotham
+statusLabelR.TextXAlignment = Enum.TextXAlignment.Left
+statusLabelR.Parent = rightColumn
+
+local statusValue = Instance.new("TextLabel")
+statusValue.Position = UDim2.new(0, 120, 0, 126)
+statusValue.Size = UDim2.new(0, 96, 0, 14)
+statusValue.BackgroundTransparency = 1
+statusValue.Text = "Key required"
+statusValue.TextColor3 = Color3.fromRGB(240, 176, 108)
+statusValue.TextSize = 11
+statusValue.Font = Enum.Font.Gotham
+statusValue.TextXAlignment = Enum.TextXAlignment.Right
+statusValue.TextTruncate = Enum.TextTruncate.AtEnd
+statusValue.Parent = rightColumn
+
+local line = Instance.new("Frame")
+line.Position = UDim2.new(0, 28, 0, 152); line.Size = UDim2.new(0, 188, 0, 1)
+line.BackgroundColor3 = Color3.fromRGB(40,32,41); line.BorderSizePixel = 0; line.Parent = rightColumn
+
+-- Abajo: SOLO made by billierxz, sin Discord, sin Website
+local madeButton = Instance.new("TextButton")
+madeButton.Position = UDim2.new(0, 28, 0, 166); madeButton.Size = UDim2.new(0, 188, 0, 48)
+madeButton.BackgroundColor3 = Color3.fromRGB(28,22,28); madeButton.Text = ""; madeButton.AutoButtonColor = false; madeButton.Parent = rightColumn
+local madeCorner = Instance.new("UICorner"); madeCorner.Parent = madeButton
+-- Borde negro quitado, solo 1 color
+local madePhoto = Instance.new("ImageLabel"); madePhoto.Name = "BewitchedMadePhoto"; madePhoto.Position = UDim2.new(0, 8, 0, 8); madePhoto.Size = UDim2.new(0, 32, 0, 32); madePhoto.BackgroundTransparency = 1; madePhoto.Image = BewitchedGetImage(BEWITCHED_PHOTO_URL); madePhoto.ScaleType = Enum.ScaleType.Crop; madePhoto.ZIndex = 5; madePhoto.Parent = madeButton; local madePhotoCorner = Instance.new("UICorner"); madePhotoCorner.CornerRadius = UDim.new(0, 8); madePhotoCorner.Parent = madePhoto;
+local madeTitle = Instance.new("TextLabel"); madeTitle.Position = UDim2.new(0, 48, 0, 10); madeTitle.Size = UDim2.new(0, 140, 0, 14); madeTitle.BackgroundTransparency = 1; madeTitle.Text = "made by billierxz"; madeTitle.TextColor3 = Color3.fromRGB(233,229,234); madeTitle.TextSize = 12; madeTitle.Font = Enum.Font.GothamBold; madeTitle.TextXAlignment = Enum.TextXAlignment.Left; madeTitle.Parent = madeButton
+local madeSub = Instance.new("TextLabel"); madeSub.Position = UDim2.new(0, 48, 0, 25); madeSub.Size = UDim2.new(0, 140, 0, 13); madeSub.BackgroundTransparency = 1; madeSub.Text = "Bewitched"; madeSub.TextColor3 = Color3.fromRGB(125,115,126); madeSub.TextSize = 11; madeSub.Font = Enum.Font.Gotham; madeSub.TextXAlignment = Enum.TextXAlignment.Left; madeSub.Parent = madeButton
+
+-- El boton de made by no hace nada, solo es credito. Si quieres que copie algo, aqui se pone.
+-- madeButton.MouseButton1Click:Connect(function() end)
+
+local function copyGetLink()
+    if type(setclipboard) == "function" then setclipboard(GET_KEY_LINK) end
+    statusLabel.Text = "¡Copiado!"
+    statusLabel.TextColor3 = Color3.fromRGB(233, 229, 234)
+    statusValue.Text = "¡Copiado!"
+    statusValue.TextColor3 = Color3.fromRGB(150, 220, 170)
+end
+getButton.MouseButton1Click:Connect(copyGetLink)
+
+local keyAccepted = false
+local function checkKey()
+    local typed = keyBox.Text or ""
+    typed = typed:gsub("%s+", "") -- quita espacios
+    if typed == CORRECT_KEY then
+        keyAccepted = true
+        getgenv().BewitchedKeyPassed = true
+        pcall(function() BewitchedCleanOldESP() end)
+        getgenv().BewitchedPausedForKey = false
+        pcall(function() local s = getgenv().BewitchedSavedBeforeKey if s then if s.ESPEnabled ~= nil then getgenv().ESPEnabled = s.ESPEnabled end if s.ESPStuffGrimoire ~= nil then getgenv().ESPStuffGrimoire = s.ESPStuffGrimoire end if s.ESPStuffAll ~= nil then getgenv().ESPStuffAll = s.ESPStuffAll end if s.ESPOnlyFriends ~= nil then getgenv().ESPOnlyFriends = s.ESPOnlyFriends end if s.IncColorEnabled ~= nil then getgenv().IncColorEnabled = s.IncColorEnabled end if s.IncColorPresetName then getgenv().IncColorPresetName = s.IncColorPresetName end end end)
+        statusLabel.Text = "✅ Key correcta! Bienvenido - by billierxz - Abriendo Bewitched..."
+    pcall(function() statusLabel.TextColor3 = Color3.fromRGB(0,255,150) end)
+    task.wait(1.2)
+        statusLabel.TextColor3 = Color3.fromRGB(233, 229, 234)
+        statusValue.Text = "Correcta"
+        statusValue.TextColor3 = Color3.fromRGB(150, 220, 170)
+        -- Animacion de exito: borde verde + pop
+        -- Sin brillo verde en la caja, solo el pop
+        local okScale = mainFrame:FindFirstChildOfClass("UIScale")
+        if not okScale then okScale = Instance.new("UIScale"); okScale.Parent = mainFrame end
+        TweenService:Create(okScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1.03}):Play()
+        task.wait(0.25)
+        TweenService:Create(okScale, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Scale = 0.95}):Play()
+        task.wait(0.15)
+        keyGui:Destroy()
+        -- aqui abajo se abre la ventana principal
+        openBewitchedMain()
+    else
+        statusLabel.Text = "Key incorrecta, intenta de nuevo"
+        statusLabel.TextColor3 = Color3.fromRGB(240, 120, 120)
+        statusValue.Text = "Incorrecta"
+        statusValue.TextColor3 = Color3.fromRGB(240, 120, 120)
+        -- Tiembla la caja de la key y tambien toda la ventana un poquito
+        shake(keyBox, UDim2.new(0, 28, 0, 122))
+        shake(mainFrame, UDim2.new(0.5, 0, 0.5, 0))
+        -- Borra la key
+        keyBox.Text = ""
+        keyBox.PlaceholderText = "Key incorrecta, intenta de nuevo..."
+        -- Hace que el cursor vuelva a la caja para escribir rapido
+        task.delay(0.4, function()
+            pcall(function() keyBox:CaptureFocus() end)
         end)
     end
 end
+checkButton.MouseButton1Click:Connect(checkKey)
+keyBox.FocusLost:Connect(function(enter) if enter then checkKey() end end)
 
+-- Esta funcion la definimos despues, pero la key GUI la necesita
+-- La declaramos como global local aqui para que no de error
+end)() -- fin [1] KEY GUI
 
 -- ================= [1b] LIBRARY AIRFLOW =================
 ;(function()
@@ -4149,38 +4406,6 @@ function Window:_buildHome(opts)
                     Parent = card,
                 })
             end
-            -- FIX V6.6: Info REAL como en el Key System: Detected game (caja con icono + nombre real) / Executor (real) / Status (real) + foto owner al lado de made by billierxz
-            if page.Name == "Info" then
-                local _gName = "Unknown game"
-                pcall(function() local _inf = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId) if _inf and _inf.Name then _gName = _inf.Name end end)
-                local _short = _gName if #_short > 12 then _short = string.sub(_short, 1, 12) .. "..." end
-                local _exec = getgenv().BewitchedExecutorName or detectExecutor()
-                local _isEn = getgenv().BewitchedLang == "English"
-                local _infoCard = create("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Theme.Surface2, BorderSizePixel = 0, LayoutOrder = 2, Parent = panel })
-                _infoCard:SetAttribute("NoDrag", true) corner(_infoCard) stroke(_infoCard) padding(_infoCard, 14, 14, 12, 14)
-                create("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 8), Parent = _infoCard })
-                label({ Size = UDim2.new(1, 0, 0, 16), Text = _isEn and "Detected game" or "Juego detectado", TextSize = 12, TextColor3 = Theme.Muted, Parent = _infoCard })
-                local _gameBox = create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(28, 22, 28), BorderSizePixel = 0, Parent = _infoCard })
-                corner(_gameBox, UDim.new(0, 10))
-                local _gIcon = create("ImageLabel", { Position = UDim2.fromOffset(10, 8), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1, Image = "rbxthumb://type=Asset&id=" .. tostring(game.PlaceId) .. "&w=150&h=150", Parent = _gameBox })
-                corner(_gIcon, UDim.new(0, 8))
-                label({ Position = UDim2.fromOffset(50, 8), Size = UDim2.new(1, -60, 0, 16), Text = _short, TextSize = 12, Parent = _gameBox })
-                label({ Position = UDim2.fromOffset(50, 25), Size = UDim2.new(1, -60, 0, 14), Text = "Bewitched", TextSize = 11, FontFace = Fonts.Regular, TextColor3 = Theme.Muted, Parent = _gameBox })
-                local _row1 = create("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Parent = _infoCard })
-                label({ Size = UDim2.new(0.5, 0, 1, 0), Text = "Executor", TextSize = 11, FontFace = Fonts.Regular, TextColor3 = Theme.Muted, Parent = _row1 })
-                label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0.5, 0, 1, 0), Text = tostring(_exec), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.AtEnd, Parent = _row1 })
-                local _row2 = create("Frame", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Parent = _infoCard })
-                label({ Size = UDim2.new(0.5, 0, 1, 0), Text = "Status", TextSize = 11, FontFace = Fonts.Regular, TextColor3 = Theme.Muted, Parent = _row2 })
-                label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.new(0.5, 0, 1, 0), Text = _isEn and "Ready" or "Listo", TextSize = 11, TextColor3 = Color3.fromRGB(150, 220, 170), TextXAlignment = Enum.TextXAlignment.Right, Parent = _row2 })
-                -- Foto del owner AL LADO de made by billierxz, dentro de Info (no en Details)
-                local _made = create("Frame", { Size = UDim2.new(1, 0, 0, 48), BackgroundColor3 = Color3.fromRGB(28, 22, 28), BorderSizePixel = 0, LayoutOrder = 3, Parent = panel })
-                _made:SetAttribute("NoDrag", true) corner(_made, UDim.new(0, 10))
-                local _photo = create("ImageLabel", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(32, 32), BackgroundTransparency = 1, Parent = _made })
-                corner(_photo, UDim.new(0, 8))
-                pcall(function() local _img = (getgenv().BewitchedGetImage and getgenv().BewitchedGetImage(BEWITCHED_PHOTO_URL)) or BEWITCHED_PHOTO_URL _photo.Image = _img end)
-                label({ Position = UDim2.fromOffset(48, 10), Size = UDim2.new(1, -60, 0, 14), Text = "made by billierxz", TextSize = 12, Parent = _made })
-                label({ Position = UDim2.fromOffset(48, 25), Size = UDim2.new(1, -60, 0, 13), Text = "Bewitched", TextSize = 11, FontFace = Fonts.Regular, TextColor3 = Theme.Muted, Parent = _made })
-            end
             if type(page.Entries) == "table" then
                 for index, entry in ipairs(page.Entries) do
                     local card = create("Frame", {
@@ -5199,7 +5424,19 @@ end
 -- Temas: 12 presets + Halloween + Winter + GTA VI + Morning / Day / Evening / Night
 -- Cada tema trae: Background, Surface, Item, Text, Muted, Accent. Se aplica a Airflow + boton minimizar + BG.
 getgenv().BewitchedThemeList = {
+    {Name="Negro", Background={18,18,18}, Surface={26,26,26}, Item={40,40,40}, Text={245,245,245}, Muted={145,145,145}, Accent={225,29,52}},
+    {Name="Rojo", Background={30,10,14}, Surface={42,16,20}, Item={60,22,28}, Text={255,240,240}, Muted={200,150,150}, Accent={225,29,52}},
+    {Name="Azul", Background={12,18,32}, Surface={18,28,48}, Item={28,42,72}, Text={235,245,255}, Muted={140,170,207}, Accent={45,125,245}},
+    {Name="Morado", Background={20,12,32}, Surface={30,18,48}, Item={44,26,70}, Text={245,240,255}, Muted={180,150,210}, Accent={155,100,245}},
+    {Name="Rosa", Background={32,12,22}, Surface={46,18,32}, Item={66,26,46}, Text={255,240,248}, Muted={205,150,195}, Accent={255,75,75}},
+    {Name="Verde", Background={10,28,18}, Surface={16,40,26}, Item={24,58,38}, Text={240,255,245}, Muted={150,200,165}, Accent={46,213,115}},
     {Name="Amarillo", Background={30,26,10}, Surface={44,38,16}, Item={62,54,22}, Text={255,250,230}, Muted={200,190,140}, Accent={255,205,50}},
+    {Name="Cyan", Background={10,28,30}, Surface={16,42,44}, Item={24,60,62}, Text={235,255,255}, Muted={140,200,200}, Accent={0,225,225}},
+    {Name="Rosado", Background={32,16,28}, Surface={46,24,40}, Item={66,34,58}, Text={255,240,250}, Muted={210,160,200}, Accent={255,130,200}},
+    {Name="Gris Azul", Background={18,22,32}, Surface={26,32,46}, Item={38,46,66}, Text={235,240,250}, Muted={150,165,190}, Accent={60,75,105}},
+    {Name="Uva", Background={24,14,30}, Surface={36,20,44}, Item={52,30,64}, Text={245,235,255}, Muted={180,150,200}, Accent={75,45,75}},
+    {Name="Blanco", Background={240,240,240}, Surface={250,250,250}, Item={230,230,230}, Text={20,20,20}, Muted={120,120,120}, Accent={255,255,255}},
+    {Name="Halloween", Decor="Halloween", Background={14,9,18}, Surface={26,16,30}, Item={40,24,42}, Text={255,238,220}, Muted={178,142,122}, Accent={255,122,24}},
     {Name="Winter", Decor="Winter", Background={8,15,30}, Surface={14,25,46}, Item={22,38,68}, Text={236,245,255}, Muted={140,170,207}, Accent={125,211,252}},
     {Name="GTA VI", Decor="GTA", Background={20,8,28}, Surface={32,12,42}, Item={48,18,62}, Text={255,240,248}, Muted={205,150,195}, Accent={255,72,150}},
     {Name="Morning", Decor="tod_morning", Background={255,243,230}, Surface={255,251,245}, Item={255,233,214}, Text={74,44,32}, Muted={150,110,92}, Accent={255,140,66}},
@@ -5207,7 +5444,7 @@ getgenv().BewitchedThemeList = {
     {Name="Evening", Decor="tod_evening", Background={40,22,52}, Surface={58,32,66}, Item={82,44,78}, Text={255,236,222}, Muted={216,160,150}, Accent={255,118,74}},
     {Name="Night", Decor="tod_night", Background={6,8,22}, Surface={13,16,38}, Item={22,27,58}, Text={226,232,255}, Muted={140,155,200}, Accent={120,140,255}},
 }
-getgenv().BewitchedThemeName = getgenv().BewitchedThemeName or "Amarillo" -- FIX V6.6: Negro quitado, default Amarillo
+getgenv().BewitchedThemeName = getgenv().BewitchedThemeName or "Negro"
 getgenv().BewitchedThemeTransition = getgenv().BewitchedThemeTransition or "Wave"
 getgenv().BewitchedCornerRadius = getgenv().BewitchedCornerRadius or 10
 getgenv().BewitchedWindowTransparency = getgenv().BewitchedWindowTransparency or 0
@@ -6494,7 +6731,7 @@ function BewitchedAddCornerHandles()
             else btn.Position = UDim2.new(1, 0, 1, 0) btn.AnchorPoint = Vector2.new(1, 1) end
             -- Las 2 rayitas de la L: horizontal + vertical, pegadas a la esquina.
             local function bar(size, pos)
-                local b = Instance.new("Frame") b.Size = size b.Position = pos b.BackgroundColor3 = Color3.fromRGB(255, 255, 255) b.BackgroundTransparency = 1 b.BorderSizePixel = 0 b.ZIndex = 502 b.Parent = btn -- FIX V6.6: rayitas blancas quitadas, agarre invisible
+                local b = Instance.new("Frame") b.Size = size b.Position = pos b.BackgroundColor3 = Color3.fromRGB(255, 255, 255) b.BackgroundTransparency = 0.55 b.BorderSizePixel = 0 b.ZIndex = 502 b.Parent = btn
                 local bc = Instance.new("UICorner") bc.CornerRadius = UDim.new(0, 2) bc.Parent = b
                 return b
             end
@@ -6511,15 +6748,15 @@ function BewitchedAddCornerHandles()
                 bars[3] = bar(UDim2.new(0, 10, 0, 3), UDim2.new(1, -12, 1, -11))
                 bars[4] = bar(UDim2.new(0, 3, 0, 10), UDim2.new(1, -11, 1, -12))
             end
-            local function setBars(t) for _, b in ipairs(bars) do b.BackgroundTransparency = 1 end end -- FIX V6.6: rayitas siempre invisibles
+            local function setBars(t) for _, b in ipairs(bars) do b.BackgroundTransparency = t end end
             local dragging = false
             local startMouse, startPos, startSize = nil, nil, nil
-            btn.MouseEnter:Connect(function() if not dragging then btn.BackgroundTransparency = 1 setBars(1) end end) -- FIX V6.6: sin marca blanca al pasar el mouse
-            btn.MouseLeave:Connect(function() if not dragging then btn.BackgroundTransparency = 1 setBars(1) end end)
+            btn.MouseEnter:Connect(function() if not dragging then btn.BackgroundTransparency = 0.82 setBars(0.05) end end)
+            btn.MouseLeave:Connect(function() if not dragging then btn.BackgroundTransparency = 1 setBars(0.55) end end)
             btn.InputBegan:Connect(function(inp)
                 if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
                     dragging = true
-                    btn.BackgroundTransparency = 1 setBars(1) -- FIX V6.6: sin marca al agarrar
+                    btn.BackgroundTransparency = 0.6 setBars(0)
                     startMouse = UIS:GetMouseLocation()
                     startPos = root.Position
                     startSize = root.AbsoluteSize
@@ -6575,7 +6812,7 @@ function BewitchedSyncEspStuffToggles(on)
     pcall(function()
         local tab = getgenv().BewitchedEspTabRef
         if not tab or not tab.List then return end
-        local names = {"GRIMOIRE", "TOTEM", "ANCESTOR", "BONES", "OAK TREE", "RED OAK", "SIGIL", "DAGGER", "BLOOD VIAL", "FREEZER / BLOODBAG"} -- FIX V6.6: ALL tambien prende visualmente Vial / Freezer
+        local names = {"GRIMOIRE", "TOTEM", "ANCESTOR", "BONES", "OAK TREE", "RED OAK", "SIGIL", "DAGGER"}
         local accent = getgenv().BewitchedAirflowLibrary and getgenv().BewitchedAirflowLibrary.Theme and getgenv().BewitchedAirflowLibrary.Theme.Accent or Color3.fromRGB(46, 213, 115)
         for _, row in ipairs(tab.List:GetDescendants()) do
             if row:IsA("TextLabel") then
@@ -6637,7 +6874,6 @@ function BewitchedRefreshGenericDecor()
 end
 
 function BewitchedApplyTheme(name, transition, _skipAnim)
-    if name and ({Negro=true,Rojo=true,Azul=true,Morado=true,Rosa=true,Verde=true,Cyan=true,Rosado=true,["Gris Azul"]=true,Uva=true,Blanco=true,Halloween=true})[name] then name = "Amarillo" end -- FIX V6.6 tema quitado -> Amarillo
     local t = BewitchedFindTheme(name)
     if not t then return end
     getgenv().BewitchedThemeName = t.Name
@@ -7034,7 +7270,6 @@ local function BewitchedOpenInlineEditor(frame, list, entry, isWheel, onDone)
 end
 function BewitchedBuildBgGalleryInAirflow()
     pcall(function()
-        local cardRefs = {} -- FIX V6.6: cardRefs era nil aqui y el pcall cortaba la galeria antes de crear los botones, por eso quedaba vacia
         local win = getgenv().BewitchedWindowRef
         local exTab = getgenv().BewitchedExTabRef
         if not win or not exTab or not exTab.List then return end
@@ -7678,7 +7913,7 @@ function BewitchedBuildNewThemeEditor()
         local abc2 = Instance.new("UICorner") abc2.CornerRadius = UDim.new(1, 0) abc2.Parent = addBtn
         cancelBtn.MouseButton1Click:Connect(function()
             -- Cancel: vuelve al tema actual, no guarda
-            local curName = getgenv().BewitchedThemeName or "Amarillo"
+            local curName = getgenv().BewitchedThemeName or "Negro"
             BewitchedApplyTheme(curName)
             local picker = frame:FindFirstChild("BewitchedColorPicker") if picker then picker:Destroy() end
         end)
@@ -8783,28 +9018,6 @@ local function BewitchedUnloadAll()
     if getgenv().AIOConfig then pcall(function() getgenv().AIOConfig.stompAll = false getgenv().AIOConfig.stompOnly = false end) end
     getgenv().SpammerEnabled = false
     getgenv().ESPEnabled = false
-    -- FIX V6.6 UNLOAD: apagar TODOS los ESP (personas, Stuff, Vial/Freezer/RedOak, NPCs, Testing, Only)
-    getgenv().ESPStuffAll = false getgenv().ESPStuffGrimoire = false getgenv().ESPTest = false getgenv().ESPOnlyMode = false getgenv().ESPOnlyFriends = false getgenv().ESPDot = false
-    getgenv().BewitchedV68StuffAll = false getgenv().BewitchedV68Vial = false getgenv().BewitchedV68Freezer = false getgenv().BewitchedV68RedOak = false getgenv().BewitchedV68NPCs = false getgenv().BewitchedV68NPCNames = false
-    if getgenv().AIOConfig and getgenv().AIOConfig.esp then for _k in pairs(getgenv().AIOConfig.esp) do getgenv().AIOConfig.esp[_k] = false end end
-    pcall(function() BewitchedSyncEspStuffToggles(false) end)
-    pcall(function() if BewitchedCleanOldESP then BewitchedCleanOldESP() end end)
-    pcall(function()
-        local parents = {}
-        local ok1, h = pcall(function() return gethui() end) if ok1 and h then table.insert(parents, h) end
-        local lp2 = game:GetService("Players").LocalPlayer if lp2 then local pg = lp2:FindFirstChild("PlayerGui") if pg then table.insert(parents, pg) end end
-        local cam = workspace.CurrentCamera if cam then table.insert(parents, cam) end
-        table.insert(parents, workspace)
-        for _, par in ipairs(parents) do
-            for _, g in ipairs(par:GetDescendants()) do
-                if g:IsA("BillboardGui") and (g.Name:sub(1,4) == "ESP_" or g.Name:sub(1,9) == "ESP_Grimo" or g.Name:sub(1,8) == "ESP_Info" or g.Name:sub(1,7) == "ESP_Dot" or g.Name:find("BloodVial") or g.Name:find("Freezer") or g.Name:find("RedOak") or g.Name:find("NPC")) then pcall(function() g:Destroy() end) end
-            end
-        end
-        local cs2 = game:GetService("CollectionService")
-        for _, tag in ipairs({"ESP34_Totem","ESP34_Ancestor","ESP34_Bones","ESP34_OakTree","ESP34_WhiteTree","ESP34_RedOak","ESP34_Sigil","ESP34_Dagger","ESP34_OldWitchHouse","ESP34_Grimoire","ESP_BloodVial","ESP_Freezer","ESP_RedOak","ESP_NPC","ESP34_NPC"}) do
-            for _, v in ipairs(cs2:GetTagged(tag)) do pcall(function() v:Destroy() end) end
-        end
-    end)
     -- V22: UNLOAD tambien quita la foto del wheel del juego
     pcall(function() local wf = (findWheelGui and findWheelGui()) or (findWheel and findWheel()) if wf then local old = wf:FindFirstChild("MyCustomBack") if old then old:Destroy() end end end)
 end
@@ -10020,7 +10233,7 @@ local CharacterModels = ReplicatedStorage.ClientAssets.CharacterModels
 local ReplicaClient = require(ReplicatedStorage.Libraries.ReplicaClient)
 local ClientEvent = NetworkFolder:WaitForChild("ClientEvent")
 
-getgenv().BewitchedVoicelines = (getgenv().BewitchedVoicelines == nil) and true or getgenv().BewitchedVoicelines -- FIX V6.6 Voicelines ON/OFF
+getgenv().BewitchedVoicelinesOn = getgenv().BewitchedVoicelinesOn == nil and true or getgenv().BewitchedVoicelinesOn -- FIX: boton Voicelines ON/OFF
 local STEAL_VOICELINE_URL = "https://raw.githubusercontent.com/billierxz/Bewitched-/57bc72bc10b92744337bfad4a9c4b14733adfbc7/shh%20aca%20estoy.mp3"
 local OUTFIT_VOICELINE_URL = "https://raw.githubusercontent.com/billierxz/Bewitched-/0bf97564c6954ad222ac0ec9ba57bf46d114826c/pos%20ya%20que.mp3"
 local httpRequest = http_request or request or (syn and syn.request)
@@ -10028,7 +10241,7 @@ local getCustomAsset = getcustomasset or get_custom_asset
 
 -- ===== VOICELINE STEAL EXITOSO =====
 local function playVoiceline()
-	if getgenv().BewitchedVoicelines == false then return end
+	if getgenv().BewitchedVoicelinesOn == false then return end
 	task.spawn(function()
 		pcall(function()
 			local sound = Instance.new("Sound")
@@ -10055,7 +10268,7 @@ end
 local lastOutfitSound = 0
 local OUTFIT_COOLDOWN = 3
 local function playOutfitVoiceline()
-	if getgenv().BewitchedVoicelines == false then return end
+	if getgenv().BewitchedVoicelinesOn == false then return end
 	if tick() - lastOutfitSound < OUTFIT_COOLDOWN then return end
 	lastOutfitSound = tick()
 	task.spawn(function()
@@ -10185,13 +10398,13 @@ end
 -- ===== ESCUCHA EL "You do not own this outfit!" DEL SERVER =====
 ClientEvent.OnClientEvent:Connect(function(typeArg, msg, timeArg)
 	if typeArg == "Notification" and msg == "You do not own this outfit!" then
-		playOutfitVoiceline()
+		-- FIX: texto Outfit Check / You dont quitado: ya no suena ni muestra ese texto
 		stopSpam = true
 		autoSteal = false
 		autoSpawn = false
 		if StealBtn then StealBtn.Text = "AUTO STEAL : OFF" StealBtn.BackgroundColor3 = Color3.fromRGB(45,45,50) end
 		if SpawnBtn then SpawnBtn.Text = "AUTO SPAWN (al morir) : OFF" SpawnBtn.BackgroundColor3 = Color3.fromRGB(45,45,50) end
-		setStatus("No tienes ese outfit! Spam parado", Color3.fromRGB(255,100,100))
+		setStatus("Spam parado", Color3.fromRGB(255,100,100))
 	end
 end)
 
@@ -10694,7 +10907,7 @@ getgenv().BewitchedWheelV2_SetCfg = function(kind, v) local item = cur() if not 
 getgenv().BewitchedWheelV2_RefreshPreview = function() aplicarRect() end
 end
 
-    local Window = Airflow:CreateWindow({ Name = "Bewitched", LoadingSubtitle = "by billierxz", ToggleUIKeybind = "RightControl", ConfigurationSaving = { Enabled = true, FolderName = "BewitchedByBillierxz", FileName = "default" }, Home = { Name = "Home", Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" }, Pages = { { Name = "Info", Icon = "info", Content = "Bewitched - by billierxz (Owner)" } } } })
+    local Window = Airflow:CreateWindow({ Name = "Bewitched", LoadingSubtitle = "by billierxz", ToggleUIKeybind = "RightControl", ConfigurationSaving = { Enabled = true, FolderName = "BewitchedByBillierxz", FileName = "default" }, Home = { Name = "Home", Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" }, Pages = { { Name = "Info", Icon = "info", Content = "BEWITCHED\nOwner: by billierxz\nFoto: Bewitched - by billierxz (owner)\nStatus: Real - Detected Game: Bewitched | Executor: Delta / Arceus X | FPS / Ping / Time en Home\nIdioma: Español / English en THEME/BG/CONFIG\nVoicelines: ON/OFF en SPAWN/STEAL | Auto Push: ON/OFF + Only Airflow en AUTO PUSH" } } } })
     getgenv().BewitchedWindowRef = Window -- V9: instancia real
     local Main = Window:CreateTab({ Name = "MAIN", Desc = "Stomp + Skill", Icon = "sparkles" })
     Main:CreateSection("STOMP")
@@ -10710,7 +10923,6 @@ end
     Main:CreateSection("SKILL CHECK")
     Main:CreateDropdown({ Name = "SKILL MODE", Desc = "GREAT / PERFECT / OFF", Options = {"GREAT", "PERFECT", "OFF"}, Default = getgenv().AIOConfig and getgenv().AIOConfig.skillMode or "GREAT", Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.skillMode = v end end })
     Main:CreateSection("SONIDO - SUENA AL DAR CLICK EN UN BOTON DE AIRFLOW")
-    Main:CreateToggle({ Name = "VOICELINES", Desc = "Si esta OFF no suenan las voicelines cuando deben sonar, si esta ON si suenan", Default = getgenv().BewitchedVoicelines ~= false, Callback = function(v) getgenv().BewitchedVoicelines = v end })
     Main:CreateToggle({ Name = "SONIDO CLICK", Desc = "Suena cuando le das click a un boton de esta GUI", Default = getgenv().AIOConfig and getgenv().AIOConfig.clickSound or false, Callback = function(v) if getgenv().AIOConfig then getgenv().AIOConfig.clickSound = v end end })
     local ESP = Window:CreateTab({ Name = "ESP", Desc = "ESP", Icon = "eye" })
     getgenv().BewitchedEspTabRef = ESP
@@ -10750,8 +10962,8 @@ end
     ESP:CreateSection("ESP - NPCs")
     ESP:CreateToggle({ Name = "ESP NPCs", Desc = "ESP para los NPCs", Default = getgenv().BewitchedV68NPCs or false, Callback = function(v) getgenv().BewitchedV68NPCs = v end })
     ESP:CreateToggle({ Name = "NPC NOMBRES", Desc = "Muestra nombres de NPCs", Default = getgenv().BewitchedV68NPCNames or false, Callback = function(v) getgenv().BewitchedV68NPCNames = v end })
-    ESP:CreateDropdown({ Name = "FILTRO NPCs", Desc = "ALL / Mortal / Werewolf / Witch / Vampire", Options = { "ALL", "Mortal", "Werewolf", "Witch", "Vampire" }, Default = getgenv().BewitchedV68NPCFilter or "ALL", Callback = function(v) getgenv().BewitchedV68NPCFilter = v end })
-    -- FIX V6.6: subtitulo "NPC FILTRO: ALL | NPCs: ON" de abajo quitado
+    ESP:CreateDropdown({ Name = "FILTRO NPCs", Desc = "ALL / Mortal / Werewolf / Witch / Vampire - selector estilo Airflow", Options = { "ALL", "Mortal", "Werewolf", "Witch", "Vampire" }, Default = getgenv().BewitchedV68NPCFilter or "ALL", Callback = function(v) getgenv().BewitchedV68NPCFilter = v end })
+    ESP:CreateLabel({ Text = "NPCs: ...", Update = function() return "NPC FILTRO: " .. (getgenv().BewitchedV68NPCFilter or "ALL") .. " | NPCs: " .. (getgenv().BewitchedV68NPCs and "ON" or "OFF") end, UpdateRate = 0.5 })
     local CC = Window:CreateTab({ Name = "CUSTOM COLOR", Desc = "Incendia - Presets", Icon = "palette" })
     getgenv().BewitchedCcTabRef = CC
     CC:CreateSection("CUSTOM COLOR - INCENDIA V78.4 - PRESETS")
@@ -11011,15 +11223,15 @@ end
       end
       local pushBtn, onlyBtn = nil, nil
       local function updateButtons()
-        pushBtn.Text = "Auto push stuff: " .. (getgenv().BewitchedV68AutoPushOn and "ON" or "OFF")
-        onlyBtn.Text = "Only: " .. (getgenv().BewitchedV68AutoPushOnly and "ON" or "OFF")
+        pushBtn.Text = "AUTO PUSH : " .. (getgenv().BewitchedV68AutoPushOn and "ON" or "OFF")
+        onlyBtn.Text = "AUTO PUSH ONLY AIRFLOW : " .. (getgenv().BewitchedV68AutoPushOnly and "ON" or "OFF")
       end
-      pushBtn = mkBtn(List, "Auto push stuff: OFF", Color3.fromRGB(22, 24, 34), UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 0, 28))
-      onlyBtn = mkBtn(List, "Only: OFF", Color3.fromRGB(22, 24, 34), UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 0, 28))
-      local addFrame = Instance.new("Frame") addFrame.Size = UDim2.new(1, -8, 0, 26) addFrame.BackgroundTransparency = 1 addFrame.Parent = List
+      pushBtn = mkBtn(List, "AUTO PUSH : OFF", Color3.fromRGB(22, 24, 34), UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 0, 28))
+      onlyBtn = mkBtn(List, "AUTO PUSH ONLY AIRFLOW : OFF", Color3.fromRGB(22, 24, 34), UDim2.new(0, 4, 0, 0), UDim2.new(1, -8, 0, 28))
+      local addFrame = Instance.new("Frame") addFrame.Size = UDim2.new(1, -8, 0, 0) addFrame.Visible = false -- FIX: agregar a lista quitado addFrame.BackgroundTransparency = 1 addFrame.Parent = List
       local addBox = Instance.new("TextBox") addBox.Size = UDim2.new(1, -40, 0, 26) addBox.Position = UDim2.new(0, 0, 0, 0) addBox.BackgroundColor3 = Color3.fromRGB(18, 20, 30) addBox.BorderSizePixel = 0 addBox.Text = "" addBox.PlaceholderText = "Item exacto (ej: Bone Dagger)" addBox.PlaceholderColor3 = Color3.fromRGB(150, 150, 150) addBox.TextColor3 = Color3.fromRGB(255, 255, 255) addBox.Font = Enum.Font.Code addBox.TextSize = 10 addBox.ClearTextOnFocus = false addBox.Parent = addFrame corner(addBox, 6)
       local plusBtn = mkBtn(addFrame, "+", Color3.fromRGB(0, 155, 100), UDim2.new(1, -34, 0, 0), UDim2.new(0, 30, 0, 26), 16)
-      local listScroll = Instance.new("ScrollingFrame") listScroll.Size = UDim2.new(1, -8, 0, 170) listScroll.BackgroundColor3 = Color3.fromRGB(14, 16, 24) listScroll.BorderSizePixel = 0 listScroll.ScrollBarThickness = 4 listScroll.CanvasSize = UDim2.new(0, 0, 0, 0) listScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y listScroll.Parent = List corner(listScroll, 8)
+      local listScroll = Instance.new("ScrollingFrame") listScroll.Size = UDim2.new(1, -8, 0, 0) listScroll.Visible = false -- FIX: lista Auto Push quitada, solo botones listScroll.BackgroundColor3 = Color3.fromRGB(14, 16, 24) listScroll.BorderSizePixel = 0 listScroll.ScrollBarThickness = 4 listScroll.CanvasSize = UDim2.new(0, 0, 0, 0) listScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y listScroll.Parent = List corner(listScroll, 8)
       local listLayout = Instance.new("UIListLayout") listLayout.Padding = UDim.new(0, 2) listLayout.SortOrder = Enum.SortOrder.LayoutOrder listLayout.Parent = listScroll
       local statusLbl = Instance.new("TextLabel") statusLbl.Size = UDim2.new(1, -8, 0, 28) statusLbl.BackgroundColor3 = Color3.fromRGB(17, 19, 27) statusLbl.BorderSizePixel = 0 statusLbl.Text = "Idle" statusLbl.TextColor3 = Color3.fromRGB(200, 200, 200) statusLbl.Font = Enum.Font.Code statusLbl.TextSize = 12 statusLbl.TextXAlignment = Enum.TextXAlignment.Left statusLbl.Parent = List corner(statusLbl, 8)
       local lastSig = ""
@@ -11062,6 +11274,7 @@ end
           xBtn.MouseButton1Click:Connect(function() table.remove(getgenv().BewitchedV68AutoPushList, idx) lastSig = "" refresh() end)
         end
         statusLbl.Text = statusTxt
+        return -- FIX: lista Auto Push quitada, no se dibujan filas
       end
       pushBtn.MouseButton1Click:Connect(function() getgenv().BewitchedV68AutoPushOn = not getgenv().BewitchedV68AutoPushOn if getgenv().BewitchedV68AutoPushOn then getgenv().BewitchedV68AutoPushLastFire = 0 end updateButtons() lastSig = "" refresh() end)
       onlyBtn.MouseButton1Click:Connect(function() getgenv().BewitchedV68AutoPushOnly = not getgenv().BewitchedV68AutoPushOnly updateButtons() lastSig = "" refresh() end)
@@ -11141,6 +11354,8 @@ end
       local stealBtn = mkBtn(List, "AUTO STEAL : OFF", Color3.fromRGB(45, 45, 50), 32, 12)
       stealBtn.MouseButton1Click:Connect(function() local selName = getgenv().BewitchedSpawnSteal_GetSelected() if selName == "Ninguno" then return end autoSteal = not autoSteal getgenv().BewitchedSpawnSteal_SetAutoSteal(autoSteal) stealBtn.Text = "AUTO STEAL : " .. (autoSteal and "ON" or "OFF") stealBtn.BackgroundColor3 = autoSteal and Color3.fromRGB(60, 140, 60) or Color3.fromRGB(45, 45, 50) end)
       local spawnBtn = mkBtn(List, "AUTO SPAWN (al morir) : OFF", Color3.fromRGB(45, 45, 50), 32, 12)
+      local voiceBtn = mkBtn(List, "VOICELINES : " .. (getgenv().BewitchedVoicelinesOn and "ON" or "OFF"), getgenv().BewitchedVoicelinesOn and Color3.fromRGB(60, 140, 60) or Color3.fromRGB(45, 45, 50), 32, 12)
+      voiceBtn.MouseButton1Click:Connect(function() getgenv().BewitchedVoicelinesOn = not getgenv().BewitchedVoicelinesOn voiceBtn.Text = "VOICELINES : " .. (getgenv().BewitchedVoicelinesOn and "ON" or "OFF") voiceBtn.BackgroundColor3 = getgenv().BewitchedVoicelinesOn and Color3.fromRGB(60, 140, 60) or Color3.fromRGB(45, 45, 50) end)
       spawnBtn.MouseButton1Click:Connect(function() autoSpawn = not autoSpawn getgenv().BewitchedSpawnSteal_SetAutoSpawn(autoSpawn) spawnBtn.Text = "AUTO SPAWN (al morir) : " .. (autoSpawn and "ON" or "OFF") spawnBtn.BackgroundColor3 = autoSpawn and Color3.fromRGB(60, 140, 60) or Color3.fromRGB(45, 45, 50) end)
       mkLabel(List, "Velocidad:", 12, Color3.fromRGB(200, 200, 200))
       SPAWNSTEAL:CreateSlider({ Name = "⚡ Auto Steal Spam", Desc = "Velocidad del Auto Steal", Min = 0, Max = 100, Default = 15, Callback = function(v) local _, sp = getgenv().BewitchedSpawnSteal_GetDelays() getgenv().BewitchedSpawnSteal_SetDelays(v / 100, sp) end })
@@ -11158,8 +11373,8 @@ end
       renderCharList("") renderSkinList() refreshOtherSide()
     end
 
-    -- V22: THEMES/BG es la ULTIMA pestana
-    local EX = Window:CreateTab({ Name = "THEME/BG/CONFIG", Desc = "Temas + BG", Icon = "settings" })
+    -- V22: THEME/BG/CONFIG es la ULTIMA pestana
+    local EX = Window:CreateTab({ Name = "THEME/BG/CONFIG", Desc = "Tema + BG + Config", Icon = "settings" })
     getgenv().BewitchedExTabRef = EX
     EX:CreateSection("TEMAS")
     for _, t in ipairs(getgenv().BewitchedThemeList) do local _t = t EX:CreateButton({ Name = "TEMA: " .. _t.Name, Desc = "Aplica el tema " .. _t.Name .. " a Airflow y al minimizar", Callback = function() BewitchedApplyTheme(_t.Name) end }) end
@@ -11179,14 +11394,14 @@ end
     EX:CreateSection("BG - GALERIA")
     EX:CreateLabel({ Text = "made by billierxz" })
     EX:CreateSection("IDIOMA / LANGUAGE")
-    EX:CreateLabel({ Text = "Idioma actual: ...", Update = function() return "IDIOMA: " .. (getgenv().BewitchedLang or "Español") end, UpdateRate = 1 })
-    EX:CreateButton({ Name = "IDIOMA: ESPAÑOL", Desc = "Cambia TODA la GUI a español (lo que estaba en inglés se traduce)", Callback = function() BewitchedSetLanguage("Español") end })
-    EX:CreateButton({ Name = "IDIOMA: ENGLISH", Desc = "Cambia TODA la GUI a inglés (lo que estaba en español se traduce)", Callback = function() BewitchedSetLanguage("English") end })
+    getgenv().BewitchedLang = getgenv().BewitchedLang or "ES"
+    EX:CreateDropdown({ Name = "IDIOMA / LANGUAGE", Desc = "Español o English. Se guarda y se aplica al Home / Info.", Options = {"Español", "English"}, Default = (getgenv().BewitchedLang == "EN" and "English" or "Español"), Callback = function(v) getgenv().BewitchedLang = (v == "English" and "EN" or "ES") pcall(function() if writefile then writefile("BewitchedLang.txt", getgenv().BewitchedLang) end end) end })
     EX:CreateSection("SISTEMA")
     EX:CreateKeybind({ Name = "TOGGLE UI", CurrentKeybind = "RightControl", OnChanged = function(Key) Window:SetKeybind(Key) end })
     EX:CreateButton({ Name = "CONFIGS - GUARDAR", Desc = "Guarda TODO: opciones activas, ESP, Wheel, tema y BG. Al volver a ejecutar, todo queda como lo dejaste.", Callback = function() Window:SaveConfig("default") pcall(function() BewitchedSaveAllConfig() end) end })
     EX:CreateButton({ Name = "UNLOAD - CERRAR TODO", Desc = "Cierra TODO: GUI, ESP, spammer, crosshair y loops", Callback = function() BewitchedUnloadAll() end })
     pcall(function() BewitchedBuildBgGalleryInAirflow() end)
+    task.spawn(function() for _ = 1, 6 do task.wait(2) pcall(function() local _l = getgenv().BewitchedExTabRef and getgenv().BewitchedExTabRef.List if _l and not _l:FindFirstChild("BewitchedBgGalleryInAirflow") then BewitchedBuildBgGalleryInAirflow() end end) end end) -- FIX: reintenta galeria BG (AGREGAR BG, BG ON/OFF, OPACIDAD, X, E, CROP)
     -- MERGE V1: galeria vieja de Wheel quitada, ahora es Wheel V2
     -- MERGE V1: editor viejo de Wheel quitado, ahora es Wheel V2 con sliders X/Y/Zoom en Airflow
     pcall(function() BewitchedBuildNewThemeEditor() end)
@@ -16131,7 +16346,6 @@ createGui()
 end)() -- fin [7] GRIMOIRE
 
 task.spawn(function()
-    -- FIX V6.6: sin Key System, este wait ya no bloquea (KeyPassed=true)
     while not getgenv().BewitchedKeyPassed do task.wait(0.5) end
     while true do task.wait(0.5) pcall(function()
         local parents = {} local ok1, h = pcall(function() return gethui() end) if ok1 and h then table.insert(parents, h) end
