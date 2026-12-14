@@ -1,7 +1,7 @@
--- BEWITCHED FINAL UNICA GUI - by billierxz - Key: NUBPAYEZSCRIPT
+-- BEWITCHED FINAL UNICA GUI - by billierxz - SIN KEY SYSTEM
 -- COMPAT DELTA + OPIUMWARE
--- GATE KEY: mientras estas en la Key, TODO queda pausado, nada se activa ni se destruye.
--- Si tenias ESP / Incendia / Stomp activos y re-ejecutas, quedan guardados y se restauran al pasar la key.
+-- SIN KEY: nada se pausa, la GUI abre directo.
+-- Si tenias ESP / Incendia / Stomp activos y re-ejecutas, quedan guardados y se restauran al abrir.
 getgenv().BewitchedKeyPassed = true -- FIX: Key System quitado, entra directo
 getgenv().BewitchedPausedForKey = false -- FIX: Key System quitado
 local function BewitchedCleanOldESP()
@@ -81,451 +81,17 @@ function BewitchedPlayClick()
     end)
 end
 
--- ================= [1] KEY GUI =================
-;(function()
-
--- ============================================================
--- BEWITCHED BY BILLIERXZ - KEY SYSTEM + LIBRERIA AIRFLOW
--- V1.2 - by billierxz
--- Flujo: 1) Sale GUI de Key -> 2) Pones NUBPAYEZSCRIPT -> 3) Se destruye y abre Bewitched
--- ============================================================
-local TweenService = game:GetService("TweenService")
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
-local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
-
-local CORRECT_KEY = "NUBPAYEZSCRIPT"
-local GET_KEY_LINK = "VAS A JURAR!" -- << Esto es lo que se copia con Get Key, porque tu pasas la key
-local DISCORD_LINK = "" -- Discord quitado, dejado vacio a proposito
-
--- ================= KEY GUI =================
-local keyGui = Instance.new("ScreenGui")
-keyGui.Name = "BewitchedKey" task.spawn(function() task.wait(0.05) pcall(function() keyGui:Destroy() end) end) -- FIX: Key quitada
-keyGui.IgnoreGuiInset = true
-keyGui.ResetOnSpawn = false
-keyGui.DisplayOrder = 999
-keyGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-keyGui.Parent = PlayerGui
-
-local mainFrame = Instance.new("Frame")
-mainFrame.Name = "Frame"
-mainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-mainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
-mainFrame.Size = UDim2.new(0, 600, 0, 340)
-mainFrame.BackgroundTransparency = 1
-mainFrame.Parent = keyGui
--- Movible / draggable
-mainFrame.Active = true
-mainFrame.Draggable = true
-
-local bgImage = Instance.new("ImageLabel")
-bgImage.Name = "ImageLabel"
-bgImage.Position = UDim2.new(0, -25, 0, -25)
-bgImage.Size = UDim2.new(1, 50, 1, 50)
-bgImage.BackgroundTransparency = 1
-bgImage.Image = "rbxassetid://6014261993"
-bgImage.ImageColor3 = Color3.fromRGB(0, 0, 0)
-bgImage.ImageTransparency = 0.6
-bgImage.ScaleType = Enum.ScaleType.Slice
-bgImage.SliceCenter = Rect.new(49, 49, 450, 450)
-bgImage.Parent = mainFrame
-
-local canvasGroup = Instance.new("CanvasGroup")
-canvasGroup.Name = "CanvasGroup"
-canvasGroup.Size = UDim2.new(1, 0, 1, 0)
-canvasGroup.BackgroundColor3 = Color3.fromRGB(20, 16, 20)
-canvasGroup.BorderSizePixel = 0
-canvasGroup.Parent = mainFrame
-
-local canvasCorner = Instance.new("UICorner")
-canvasCorner.CornerRadius = UDim.new(0, 10)
-canvasCorner.Parent = canvasGroup
-
--- Brillos decorativos
-for _, info in ipairs({
-    {Pos = UDim2.new(0, 300, 0, 348), Size = UDim2.new(0, 500, 0, 180), Trans = 0.86, Rot = 270},
-    {Pos = UDim2.new(0, -10, 0, 330), Size = UDim2.new(0, 130, 0, 60), Trans = 0.75, Rot = 90},
-    {Pos = UDim2.new(0, 586, 0, 10), Size = UDim2.new(0, 520, 0, 240), Trans = 0.92, Rot = 90},
-    {Pos = UDim2.new(0, 6, 0, -6), Size = UDim2.new(0, 90, 0, 180), Trans = 0.78, Rot = 90},
-}) do
-    local g = Instance.new("ImageLabel")
-    g.AnchorPoint = Vector2.new(0.5, 0.5)
-    g.Position = info.Pos
-    g.Size = info.Size
-    g.BackgroundTransparency = 1
-    g.Image = "rbxassetid://8992230677"
-    g.ImageColor3 = Color3.fromRGB(226, 218, 230)
-    g.ImageTransparency = info.Trans
-    g.Parent = canvasGroup
-    local grad = Instance.new("UIGradient")
-    grad.Color = ColorSequence.new(Color3.fromRGB(255,255,255), Color3.fromRGB(235,199,246))
-    grad.Rotation = info.Rot
-    grad.Parent = g
-end
-
--- Columna izquierda
-local leftColumn = Instance.new("Frame")
-leftColumn.Size = UDim2.new(0, 356, 0, 340)
-leftColumn.BackgroundTransparency = 1
-leftColumn.Parent = canvasGroup
-
-local logoImage = Instance.new("ImageLabel")
-logoImage.Position = UDim2.new(0, 28, 0, 26)
-logoImage.Size = UDim2.new(0, 44, 0, 40)
-logoImage.BackgroundTransparency = 1
-logoImage.Image = "rbxassetid://103859712365480"
-logoImage.ImageColor3 = Color3.fromRGB(235, 199, 246)
-logoImage.ScaleType = Enum.ScaleType.Fit
-logoImage.Parent = leftColumn
-
-local titleLabel = Instance.new("TextLabel")
-titleLabel.Position = UDim2.new(0, 82, 0, 28)
-titleLabel.Size = UDim2.new(0, 260, 0, 24)
-titleLabel.BackgroundTransparency = 1
-titleLabel.Text = "Bewitched"
-titleLabel.TextColor3 = Color3.fromRGB(233, 229, 234)
-titleLabel.TextSize = 22
-titleLabel.Font = Enum.Font.GothamBold
-titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-titleLabel.Parent = leftColumn
-
-local subtitleLabel = Instance.new("TextLabel")
-subtitleLabel.Position = UDim2.new(0, 82, 0, 52)
-subtitleLabel.Size = UDim2.new(0, 260, 0, 14)
-subtitleLabel.BackgroundTransparency = 1
-subtitleLabel.Text = "by billierxz"
-subtitleLabel.TextColor3 = Color3.fromRGB(235, 199, 246)
-subtitleLabel.TextSize = 12
-subtitleLabel.Font = Enum.Font.Gotham
-subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-subtitleLabel.Parent = leftColumn
-
-local licenseLabel = Instance.new("TextLabel")
-licenseLabel.Position = UDim2.new(0, 28, 0, 100)
-licenseLabel.Size = UDim2.new(0, 200, 0, 14)
-licenseLabel.BackgroundTransparency = 1
-licenseLabel.Text = "License key"
-licenseLabel.TextColor3 = Color3.fromRGB(125, 115, 126)
-licenseLabel.TextSize = 11
-licenseLabel.Font = Enum.Font.Gotham
-licenseLabel.TextXAlignment = Enum.TextXAlignment.Left
-licenseLabel.Parent = leftColumn
-
-local keyBox = Instance.new("TextBox")
-keyBox.Position = UDim2.new(0, 28, 0, 122)
-keyBox.Size = UDim2.new(0, 300, 0, 44)
-keyBox.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
-keyBox.PlaceholderText = "Pega tu key aqui..."
-keyBox.Text = ""
-keyBox.TextColor3 = Color3.fromRGB(233, 229, 234)
-keyBox.PlaceholderColor3 = Color3.fromRGB(125, 115, 126)
-keyBox.TextSize = 13
-keyBox.Font = Enum.Font.Gotham
-keyBox.TextXAlignment = Enum.TextXAlignment.Left
-keyBox.ClearTextOnFocus = false
-keyBox.Parent = leftColumn
-local keyCorner = Instance.new("UICorner"); keyCorner.CornerRadius = UDim.new(0, 8); keyCorner.Parent = keyBox
--- Borde negro quitado, solo 1 color
-local keyPadding = Instance.new("UIPadding"); keyPadding.PaddingLeft = UDim.new(0, 12); keyPadding.Parent = keyBox
-
-local statusLabel = Instance.new("TextLabel")
-statusLabel.Position = UDim2.new(0, 28, 0, 172)
-statusLabel.Size = UDim2.new(0, 300, 0, 14)
-statusLabel.BackgroundTransparency = 1
-statusLabel.Text = "Key required"
-statusLabel.TextColor3 = Color3.fromRGB(240, 176, 108)
-statusLabel.TextSize = 11
-statusLabel.Font = Enum.Font.Gotham
-statusLabel.TextXAlignment = Enum.TextXAlignment.Left
-statusLabel.Parent = leftColumn
-
--- Animacion de presionar: se hunde un poquito y regresa
-local function addPressAnim(btn, normalColor, pressColor)
-    local scale = Instance.new("UIScale")
-    scale.Scale = 1
-    scale.Parent = btn
-    btn.MouseButton1Down:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = pressColor}):Play()
-        TweenService:Create(scale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 0.96}):Play()
-    end)
-    btn.MouseButton1Up:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = normalColor}):Play()
-        TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
-    end)
-    btn.MouseLeave:Connect(function()
-        TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {BackgroundColor3 = normalColor}):Play()
-        TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Scale = 1}):Play()
-    end)
-end
-
--- Animacion de temblor para cuando la key esta mal
-local function shake(frame, originalPos)
-    -- Guarda la posicion original para regresar
-    local baseX = originalPos.X.Offset
-    local baseY = originalPos.Y.Offset
-    local baseSX = originalPos.X.Scale
-    local baseSY = originalPos.Y.Scale
-    task.spawn(function()
-        for i = 1, 6 do
-            local offset = (i % 2 == 0) and 8 or -8
-            TweenService:Create(frame, TweenInfo.new(0.04, Enum.EasingStyle.Linear), {Position = UDim2.new(baseSX, baseX + offset, baseSY, baseY)}):Play()
-            task.wait(0.05)
-        end
-        TweenService:Create(frame, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = originalPos}):Play()
-        -- Flash rojo en el borde
-        local stroke = frame:FindFirstChildOfClass("UIStroke")
-        if stroke then
-            local old = stroke.Color
-            TweenService:Create(stroke, TweenInfo.new(0.1), {Color = Color3.fromRGB(240, 120, 120)}):Play()
-            task.wait(0.35)
-            TweenService:Create(stroke, TweenInfo.new(0.3), {Color = old}):Play()
-        end
-    end)
-end
-
-local function makeButton(text, y, isPrimary)
-    local b = Instance.new("TextButton")
-    b.Position = UDim2.new(0, 28, 0, y)
-    b.Size = UDim2.new(0, 300, 0, 44)
-    -- Submit en BLANCO, Get Key en negro como antes
-    if isPrimary then
-        b.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-        b.TextColor3 = Color3.fromRGB(168, 92, 210) -- letras moradas, no negras, sin brillo
-    else
-        b.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
-        b.TextColor3 = Color3.fromRGB(233, 229, 234)
-    end
-    b.Text = text
-    b.TextSize = 13
-    b.Font = Enum.Font.GothamBold
-    b.AutoButtonColor = false
-    b.Parent = leftColumn
-    local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = b
-    -- Borde negro quitado de botones
-    -- Animacion de presionar para los 2 botones
-    if isPrimary then
-        addPressAnim(b, Color3.fromRGB(255, 255, 255), Color3.fromRGB(210, 210, 210))
-    else
-        addPressAnim(b, Color3.fromRGB(28, 22, 28), Color3.fromRGB(50, 40, 52))
-    end
-    return b
-end
-
-local checkButton = makeButton("Check Key  /  Entrar", 196, true)
-local getButton = makeButton("Get Key  /  Conseguir Key", 248, false)
-
--- Boton cerrar / minimizar
-local closeBtn = Instance.new("TextButton")
-closeBtn.Position = UDim2.new(1, -36, 0, 10)
-closeBtn.Size = UDim2.new(0, 26, 0, 26)
-closeBtn.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
-closeBtn.Text = "X"
-closeBtn.TextColor3 = Color3.fromRGB(233, 229, 234)
-closeBtn.TextSize = 13
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.Parent = canvasGroup
-local closeCorner = Instance.new("UICorner"); closeCorner.CornerRadius = UDim.new(0, 8); closeCorner.Parent = closeBtn
-closeBtn.MouseButton1Click:Connect(function() keyGui:Destroy() end)
-
--- Columna derecha (COMO ESTABA ANTES - segun la foto)
-local rightColumn = Instance.new("Frame")
-rightColumn.Position = UDim2.new(0, 356, 0, 0)
-rightColumn.Size = UDim2.new(0, 244, 0, 340)
-rightColumn.BackgroundTransparency = 1
-rightColumn.Parent = canvasGroup
-
--- Detectar juego real + executor real
-local gameName = "Unknown game"
+-- ================= [1] KEY GUI ELIMINADA =================
+-- FIX DEFINITIVO: la Key System ya NO existe. No se crea ninguna GUI de key, no se pide key.
+-- La GUI principal abre sola al final de GUI UNICA (pcall(openBewitchedMain)).
 pcall(function()
-    local info = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId)
-    if info and info.Name then gameName = info.Name end
+  local lp = game:GetService("Players").LocalPlayer
+  for _, par in ipairs({lp:FindFirstChild("PlayerGui"), game:GetService("CoreGui")}) do
+    if par then for _, g in ipairs(par:GetChildren()) do if g.Name == "BewitchedKey" then pcall(function() g:Destroy() end) end end end
+  end
 end)
-local executorName = "Delta"
-pcall(function()
-    if type(identifyexecutor) == "function" then executorName = tostring(identifyexecutor()) end
-    if executorName == "" or executorName == nil then executorName = "Delta" end
-end)
--- Acortar nombre del juego como en la foto: "[UP] Just a..."
-local shortGame = gameName
-if #shortGame > 12 then shortGame = string.sub(shortGame, 1, 12) .. "..." end
-
-local detectedLabel = Instance.new("TextLabel")
-detectedLabel.Position = UDim2.new(0, 28, 0, 24)
-detectedLabel.Size = UDim2.new(0, 188, 0, 14)
-detectedLabel.BackgroundTransparency = 1
-detectedLabel.Text = "Detected game"
-detectedLabel.TextColor3 = Color3.fromRGB(125, 115, 126)
-detectedLabel.TextSize = 11
-detectedLabel.Font = Enum.Font.Gotham
-detectedLabel.TextXAlignment = Enum.TextXAlignment.Left
-detectedLabel.Parent = rightColumn
-
--- Caja del juego detectado
-local gameBox = Instance.new("Frame")
-gameBox.Position = UDim2.new(0, 28, 0, 42)
-gameBox.Size = UDim2.new(0, 188, 0, 48)
-gameBox.BackgroundColor3 = Color3.fromRGB(28, 22, 28)
-gameBox.BorderSizePixel = 0
-gameBox.Parent = rightColumn
-local gameCorner = Instance.new("UICorner"); gameCorner.CornerRadius = UDim.new(0, 10); gameCorner.Parent = gameBox
--- Borde negro quitado, solo 1 color
-
-local gameIcon = Instance.new("ImageLabel")
-gameIcon.Position = UDim2.new(0, 10, 0, 8)
-gameIcon.Size = UDim2.new(0, 32, 0, 32)
-gameIcon.BackgroundTransparency = 1
-gameIcon.Image = "rbxthumb://type=Asset&id=" .. tostring(game.PlaceId) .. "&w=150&h=150"
-gameIcon.Parent = gameBox
-local iconCorner = Instance.new("UICorner"); iconCorner.CornerRadius = UDim.new(0, 8); iconCorner.Parent = gameIcon
-
-local gameTitle = Instance.new("TextLabel")
-gameTitle.Position = UDim2.new(0, 50, 0, 8)
-gameTitle.Size = UDim2.new(0, 130, 0, 16)
-gameTitle.BackgroundTransparency = 1
-gameTitle.Text = shortGame
-gameTitle.TextColor3 = Color3.fromRGB(233, 229, 234)
-gameTitle.TextSize = 12
-gameTitle.Font = Enum.Font.GothamBold
-gameTitle.TextXAlignment = Enum.TextXAlignment.Left
-gameTitle.TextTruncate = Enum.TextTruncate.AtEnd
-gameTitle.Parent = gameBox
-
-local gameSub = Instance.new("TextLabel")
-gameSub.Position = UDim2.new(0, 50, 0, 25)
-gameSub.Size = UDim2.new(0, 130, 0, 14)
-gameSub.BackgroundTransparency = 1
-gameSub.Text = "Bewitched"
-gameSub.TextColor3 = Color3.fromRGB(125, 115, 126)
-gameSub.TextSize = 11
-gameSub.Font = Enum.Font.Gotham
-gameSub.TextXAlignment = Enum.TextXAlignment.Left
-gameSub.Parent = gameBox
-
--- Executor | Delta (como en la foto)
-local execLabel = Instance.new("TextLabel")
-execLabel.Position = UDim2.new(0, 28, 0, 104)
-execLabel.Size = UDim2.new(0, 90, 0, 14)
-execLabel.BackgroundTransparency = 1
-execLabel.Text = "Executor"
-execLabel.TextColor3 = Color3.fromRGB(125, 115, 126)
-execLabel.TextSize = 11
-execLabel.Font = Enum.Font.Gotham
-execLabel.TextXAlignment = Enum.TextXAlignment.Left
-execLabel.Parent = rightColumn
-
-local execValue = Instance.new("TextLabel")
-execValue.Position = UDim2.new(0, 120, 0, 104)
-execValue.Size = UDim2.new(0, 96, 0, 14)
-execValue.BackgroundTransparency = 1
-execValue.Text = executorName
-execValue.TextColor3 = Color3.fromRGB(233, 229, 234)
-execValue.TextSize = 11
-execValue.Font = Enum.Font.Gotham
-execValue.TextXAlignment = Enum.TextXAlignment.Right
-execValue.TextTruncate = Enum.TextTruncate.AtEnd
-execValue.Parent = rightColumn
-
--- Status | Key required (como en la foto, ahi es donde se pone el status)
-local statusLabelR = Instance.new("TextLabel")
-statusLabelR.Position = UDim2.new(0, 28, 0, 126)
-statusLabelR.Size = UDim2.new(0, 90, 0, 14)
-statusLabelR.BackgroundTransparency = 1
-statusLabelR.Text = "Status"
-statusLabelR.TextColor3 = Color3.fromRGB(125, 115, 126)
-statusLabelR.TextSize = 11
-statusLabelR.Font = Enum.Font.Gotham
-statusLabelR.TextXAlignment = Enum.TextXAlignment.Left
-statusLabelR.Parent = rightColumn
-
-local statusValue = Instance.new("TextLabel")
-statusValue.Position = UDim2.new(0, 120, 0, 126)
-statusValue.Size = UDim2.new(0, 96, 0, 14)
-statusValue.BackgroundTransparency = 1
-statusValue.Text = "Key required"
-statusValue.TextColor3 = Color3.fromRGB(240, 176, 108)
-statusValue.TextSize = 11
-statusValue.Font = Enum.Font.Gotham
-statusValue.TextXAlignment = Enum.TextXAlignment.Right
-statusValue.TextTruncate = Enum.TextTruncate.AtEnd
-statusValue.Parent = rightColumn
-
-local line = Instance.new("Frame")
-line.Position = UDim2.new(0, 28, 0, 152); line.Size = UDim2.new(0, 188, 0, 1)
-line.BackgroundColor3 = Color3.fromRGB(40,32,41); line.BorderSizePixel = 0; line.Parent = rightColumn
-
--- Abajo: SOLO made by billierxz, sin Discord, sin Website
-local madeButton = Instance.new("TextButton")
-madeButton.Position = UDim2.new(0, 28, 0, 166); madeButton.Size = UDim2.new(0, 188, 0, 48)
-madeButton.BackgroundColor3 = Color3.fromRGB(28,22,28); madeButton.Text = ""; madeButton.AutoButtonColor = false; madeButton.Parent = rightColumn
-local madeCorner = Instance.new("UICorner"); madeCorner.Parent = madeButton
--- Borde negro quitado, solo 1 color
-local madePhoto = Instance.new("ImageLabel"); madePhoto.Name = "BewitchedMadePhoto"; madePhoto.Position = UDim2.new(0, 8, 0, 8); madePhoto.Size = UDim2.new(0, 32, 0, 32); madePhoto.BackgroundTransparency = 1; madePhoto.Image = BewitchedGetImage(BEWITCHED_PHOTO_URL); madePhoto.ScaleType = Enum.ScaleType.Crop; madePhoto.ZIndex = 5; madePhoto.Parent = madeButton; local madePhotoCorner = Instance.new("UICorner"); madePhotoCorner.CornerRadius = UDim.new(0, 8); madePhotoCorner.Parent = madePhoto;
-local madeTitle = Instance.new("TextLabel"); madeTitle.Position = UDim2.new(0, 48, 0, 10); madeTitle.Size = UDim2.new(0, 140, 0, 14); madeTitle.BackgroundTransparency = 1; madeTitle.Text = "made by billierxz"; madeTitle.TextColor3 = Color3.fromRGB(233,229,234); madeTitle.TextSize = 12; madeTitle.Font = Enum.Font.GothamBold; madeTitle.TextXAlignment = Enum.TextXAlignment.Left; madeTitle.Parent = madeButton
-local madeSub = Instance.new("TextLabel"); madeSub.Position = UDim2.new(0, 48, 0, 25); madeSub.Size = UDim2.new(0, 140, 0, 13); madeSub.BackgroundTransparency = 1; madeSub.Text = "Bewitched"; madeSub.TextColor3 = Color3.fromRGB(125,115,126); madeSub.TextSize = 11; madeSub.Font = Enum.Font.Gotham; madeSub.TextXAlignment = Enum.TextXAlignment.Left; madeSub.Parent = madeButton
-
--- El boton de made by no hace nada, solo es credito. Si quieres que copie algo, aqui se pone.
--- madeButton.MouseButton1Click:Connect(function() end)
-
-local function copyGetLink()
-    if type(setclipboard) == "function" then setclipboard(GET_KEY_LINK) end
-    statusLabel.Text = "¡Copiado!"
-    statusLabel.TextColor3 = Color3.fromRGB(233, 229, 234)
-    statusValue.Text = "¡Copiado!"
-    statusValue.TextColor3 = Color3.fromRGB(150, 220, 170)
-end
-getButton.MouseButton1Click:Connect(copyGetLink)
-
-local keyAccepted = false
-local function checkKey()
-    local typed = keyBox.Text or ""
-    typed = typed:gsub("%s+", "") -- quita espacios
-    if typed == CORRECT_KEY then
-        keyAccepted = true
-        getgenv().BewitchedKeyPassed = true
-        pcall(function() BewitchedCleanOldESP() end)
-        getgenv().BewitchedPausedForKey = false
-        pcall(function() local s = getgenv().BewitchedSavedBeforeKey if s then if s.ESPEnabled ~= nil then getgenv().ESPEnabled = s.ESPEnabled end if s.ESPStuffGrimoire ~= nil then getgenv().ESPStuffGrimoire = s.ESPStuffGrimoire end if s.ESPStuffAll ~= nil then getgenv().ESPStuffAll = s.ESPStuffAll end if s.ESPOnlyFriends ~= nil then getgenv().ESPOnlyFriends = s.ESPOnlyFriends end if s.IncColorEnabled ~= nil then getgenv().IncColorEnabled = s.IncColorEnabled end if s.IncColorPresetName then getgenv().IncColorPresetName = s.IncColorPresetName end end end)
-        statusLabel.Text = "✅ Key correcta! Bienvenido - by billierxz - Abriendo Bewitched..."
-    pcall(function() statusLabel.TextColor3 = Color3.fromRGB(0,255,150) end)
-    task.wait(1.2)
-        statusLabel.TextColor3 = Color3.fromRGB(233, 229, 234)
-        statusValue.Text = "Correcta"
-        statusValue.TextColor3 = Color3.fromRGB(150, 220, 170)
-        -- Animacion de exito: borde verde + pop
-        -- Sin brillo verde en la caja, solo el pop
-        local okScale = mainFrame:FindFirstChildOfClass("UIScale")
-        if not okScale then okScale = Instance.new("UIScale"); okScale.Parent = mainFrame end
-        TweenService:Create(okScale, TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1.03}):Play()
-        task.wait(0.25)
-        TweenService:Create(okScale, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {Scale = 0.95}):Play()
-        task.wait(0.15)
-        keyGui:Destroy()
-        -- aqui abajo se abre la ventana principal
-        openBewitchedMain()
-    else
-        statusLabel.Text = "Key incorrecta, intenta de nuevo"
-        statusLabel.TextColor3 = Color3.fromRGB(240, 120, 120)
-        statusValue.Text = "Incorrecta"
-        statusValue.TextColor3 = Color3.fromRGB(240, 120, 120)
-        -- Tiembla la caja de la key y tambien toda la ventana un poquito
-        shake(keyBox, UDim2.new(0, 28, 0, 122))
-        shake(mainFrame, UDim2.new(0.5, 0, 0.5, 0))
-        -- Borra la key
-        keyBox.Text = ""
-        keyBox.PlaceholderText = "Key incorrecta, intenta de nuevo..."
-        -- Hace que el cursor vuelva a la caja para escribir rapido
-        task.delay(0.4, function()
-            pcall(function() keyBox:CaptureFocus() end)
-        end)
-    end
-end
-checkButton.MouseButton1Click:Connect(checkKey)
-keyBox.FocusLost:Connect(function(enter) if enter then checkKey() end end)
-
--- Esta funcion la definimos despues, pero la key GUI la necesita
--- La declaramos como global local aqui para que no de error
-end)() -- fin [1] KEY GUI
-
+getgenv().BewitchedKeyPassed = true
+getgenv().BewitchedPausedForKey = false
 -- ================= [1b] LIBRARY AIRFLOW =================
 ;(function()
 local TweenService = game:GetService("TweenService")
@@ -10907,7 +10473,20 @@ getgenv().BewitchedWheelV2_SetCfg = function(kind, v) local item = cur() if not 
 getgenv().BewitchedWheelV2_RefreshPreview = function() aplicarRect() end
 end
 
-    local Window = Airflow:CreateWindow({ Name = "Bewitched", LoadingSubtitle = "by billierxz", ToggleUIKeybind = "RightControl", ConfigurationSaving = { Enabled = true, FolderName = "BewitchedByBillierxz", FileName = "default" }, Home = { Name = "Home", Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" }, Pages = { { Name = "Info", Icon = "info", Content = "BEWITCHED\nOwner: by billierxz\nFoto: Bewitched - by billierxz (owner)\nStatus: Real - Detected Game: Bewitched | Executor: Delta / Arceus X | FPS / Ping / Time en Home\nIdioma: Español / English en THEME/BG/CONFIG\nVoicelines: ON/OFF en SPAWN/STEAL | Auto Push: ON/OFF + Only Airflow en AUTO PUSH" } } } })
+    local Window = Airflow:CreateWindow({ Name = "Bewitched", LoadingSubtitle = "by billierxz", ToggleUIKeybind = "RightControl", ConfigurationSaving = { Enabled = true, FolderName = "BewitchedByBillierxz", FileName = "default" }, Home = { Name = "Home", Stats = { "FPS", "Ping", "Executor", "Game", "Region", "Time" }, Pages = { { Name = "Info", Icon = "info", Build = function(panel)
+  pcall(function()
+    local card = Instance.new("Frame") card.Size = UDim2.new(1,0,0,150) card.BackgroundColor3 = Color3.fromRGB(28,22,28) card.BorderSizePixel = 0 card.Parent = panel Instance.new("UICorner", card).CornerRadius = UDim.new(0,10)
+    local photo = Instance.new("ImageLabel") photo.Name = "BewitchedInfoPhoto" photo.Position = UDim2.new(0,10,0,10) photo.Size = UDim2.new(0,56,0,56) photo.BackgroundTransparency = 1 photo.Image = BewitchedGetImage(BEWITCHED_PHOTO_URL) photo.ScaleType = Enum.ScaleType.Crop photo.Parent = card Instance.new("UICorner", photo).CornerRadius = UDim.new(0,8)
+    local function txt(x,y,w,h,t,sz,bold,col,align) local l = Instance.new("TextLabel") l.Position = UDim2.new(0,x,0,y) l.Size = UDim2.new(0,w,0,h) l.BackgroundTransparency = 1 l.Text = t l.TextSize = sz or 12 l.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham l.TextColor3 = col or Color3.fromRGB(233,229,234) l.TextXAlignment = align or Enum.TextXAlignment.Left l.TextTruncate = Enum.TextTruncate.AtEnd l.Parent = card return l end
+    txt(76,10,220,18,"BEWITCHED",15,true) txt(76,30,220,14,"by billierxz",11,false,Color3.fromRGB(235,199,246))
+    txt(76,48,220,14,"made by billierxz",11,false,Color3.fromRGB(180,170,185))
+    local gameName = "Bewitched" pcall(function() local info = game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId) if info and info.Name then gameName = info.Name end end)
+    local execName = "Delta" pcall(function() if type(identifyexecutor)=="function" then local e = tostring(identifyexecutor()) if e and e~="" then execName = e end end end)
+    txt(10,76,120,14,"Detected game",11,false,Color3.fromRGB(125,115,126)) txt(140,76,180,14,gameName,11,false,Color3.fromRGB(233,229,234),Enum.TextXAlignment.Right)
+    txt(10,96,120,14,"Executor",11,false,Color3.fromRGB(125,115,126)) txt(140,96,180,14,execName,11,false,Color3.fromRGB(233,229,234),Enum.TextXAlignment.Right)
+    txt(10,116,120,14,"Status",11,false,Color3.fromRGB(125,115,126)) txt(140,116,180,14,"Listo - Sin key",11,false,Color3.fromRGB(150,220,170),Enum.TextXAlignment.Right)
+  end)
+end } })
     getgenv().BewitchedWindowRef = Window -- V9: instancia real
     local Main = Window:CreateTab({ Name = "MAIN", Desc = "Stomp + Skill", Icon = "sparkles" })
     Main:CreateSection("STOMP")
@@ -11421,6 +11000,7 @@ local _body = Window.Body or Window.Root
     autoSpamLoop()
 end
 
+pcall(openBewitchedMain) -- FIX: sin key, abre sola
 end)() -- fin GUI UNICA
 
 -- ================= [2] V35 =================
@@ -16355,7 +15935,7 @@ task.spawn(function()
                 local isOld = false
                 pcall(function() if g:GetAttribute("V34") == true then isOld = true end end)
                 if g.Name == "BillierxzESPGui" or g.Name == "BillierxzIncColorGui" or g.Name == "AutoDrawGui" or g.Name == "AutoSpamGui" or g.Name == "GrimoireAutoLearnGui" or g.Name == "ForceGUI" or g.Name == "IncendiaColorGui" or g.Name == "ESPGui" or g.Name == "AutoDrawSkipGui" then isOld = true end
-                if isOld and g.Name ~= "BewitchedKey" then g:Destroy() end
+                if isOld then g:Destroy() end
                 local oldPhoto = g:FindFirstChild("BewitchedBluePhoto") if oldPhoto then oldPhoto:Destroy() end
             end
         end end
