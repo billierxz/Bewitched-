@@ -2643,7 +2643,7 @@ function Library.Window(_, opts)
     self.Body = body
     corner(body, UDim.new(0, 10))
     self.BodyStroke = stroke(body, Theme.Stroke)
-    -- FIX BLANCO BORDES (archivo correcto SIN KEY): edgeHighlight era linea blanca 1px arriba del Body, quitada
+    -- FIX BLANCO BORDES: edgeHighlight era linea blanca 1px arriba del Body, quitada
 
     -- FIX BLANCO BORDES: glows blancos del Body quitados, se veian blancos al mover
 
@@ -9686,8 +9686,7 @@ getgenv().BewitchedV68RenderConn = RunService.RenderStepped:Connect(function(dt)
     -- NPCs
     if getgenv().BewitchedV68NPCs then
         local gameFolder = workspace:FindFirstChild("Game")
-        -- FIX NPC ESP: antes solo buscaba en Game.Characters, donde casi nunca estan los NPCs.
-        -- Ahora busca en Game.Characters + Game.NPCs + Characters + NPCs
+        -- FIX NPC ESP: antes solo buscaba en Game.Characters, donde casi nunca estan los NPCs. Ahora busca en Game.Characters + Game.NPCs + Characters + NPCs
         local charsFolders = {}
         if gameFolder then if gameFolder:FindFirstChild("Characters") then table.insert(charsFolders, gameFolder:FindFirstChild("Characters")) end if gameFolder:FindFirstChild("NPCs") then table.insert(charsFolders, gameFolder:FindFirstChild("NPCs")) end end
         if workspace:FindFirstChild("Characters") then table.insert(charsFolders, workspace:FindFirstChild("Characters")) end
@@ -10244,7 +10243,25 @@ end)
 
 -- FIX AUTOSPAWN: watcher cada 0.5s, por si CharacterAdded no dispara o ya estabas muerto al prenderlo
 local autoSpawnBusy = false
-task.spawn(function() while true do task.wait(0.5) if userClosed then break end if autoSpawn and not stopSpam and not autoSpawnBusy then local target = lastChar or selected if target and getMyName() ~= target.Name then local char = lp.Character local hum = char and char:FindFirstChildOfClass("Humanoid") if isInLobby() or not char or not hum or hum.Health <= 0 then autoSpawnBusy = true doAutoSpawnAfterDeath(target, lastSkin or selectedSkin or "Default") task.wait(1) autoSpawnBusy = false end end end end end end)
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if userClosed then break end
+        if autoSpawn and not stopSpam and not autoSpawnBusy then
+            local target = lastChar or selected
+            if target and getMyName() ~= target.Name then
+                local char = lp.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if isInLobby() or not char or not hum or hum.Health <= 0 then
+                    autoSpawnBusy = true
+                    doAutoSpawnAfterDeath(target, lastSkin or selectedSkin or "Default")
+                    task.wait(1)
+                    autoSpawnBusy = false
+                end
+            end
+        end
+    end
+end)
 lp.CharacterAdded:Connect(function()
 	if userClosed then return end
 	if stopSpam then return end
@@ -10275,9 +10292,20 @@ getgenv().BewitchedSpawnSteal_TrySteal = trySteal
 getgenv().BewitchedSpawnSteal_FireSpawn = fireSpawn
 getgenv().BewitchedSpawnSteal_SetAutoSteal = function(v) autoSteal=v end
 getgenv().BewitchedSpawnSteal_SetAutoSpawn = function(v) autoSpawn=v
-    -- FIX AUTOSPAWN: antes solo guardaba la flag y esperaba a CharacterAdded (por eso tardaba minutos).
-    -- Ahora si lo prendes y ya estas muerto / en lobby / sin personaje, dispara YA.
-    if v then task.spawn(function() task.wait(0.1) local target = lastChar or selected if target and getMyName() ~= target.Name then local char = lp.Character local hum = char and char:FindFirstChildOfClass("Humanoid") if isInLobby() or not char or not hum or hum.Health <= 0 then doAutoSpawnAfterDeath(target, lastSkin or selectedSkin or "Default") end end end) end
+    -- FIX AUTOSPAWN: antes solo guardaba la flag y esperaba a CharacterAdded (por eso tardaba minutos). Ahora si ya estas muerto / en lobby / sin personaje, dispara YA.
+    if v then
+        task.spawn(function()
+            task.wait(0.1)
+            local target = lastChar or selected
+            if target and getMyName() ~= target.Name then
+                local char = lp.Character
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                if isInLobby() or not char or not hum or hum.Health <= 0 then
+                    doAutoSpawnAfterDeath(target, lastSkin or selectedSkin or "Default")
+                end
+            end
+        end)
+    end
 end
 getgenv().BewitchedSpawnSteal_SetDelays = function(a,b) stealDelay=a spawnDelay=b end
 getgenv().BewitchedSpawnSteal_GetDelays = function() return stealDelay, spawnDelay end
@@ -10526,7 +10554,7 @@ end
     txt(10,96,120,14,"Executor",11,false,Color3.fromRGB(125,115,126)) txt(140,96,180,14,execName,11,false,Color3.fromRGB(233,229,234),Enum.TextXAlignment.Right)
     txt(10,116,120,14,"Status",11,false,Color3.fromRGB(125,115,126)) txt(140,116,180,14,"Listo - Sin key",11,false,Color3.fromRGB(150,220,170),Enum.TextXAlignment.Right)
   end)
-end } })
+end } } } })
     getgenv().BewitchedWindowRef = Window -- V9: instancia real
     local Main = Window:CreateTab({ Name = "MAIN", Desc = "Stomp + Skill", Icon = "sparkles" })
     Main:CreateSection("STOMP")
