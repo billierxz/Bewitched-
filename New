@@ -3071,8 +3071,11 @@ function Window:_enableDrag()
         if _dragStartPoint and (pointerPosition() - _dragStartPoint).Magnitude < 10 and not _dragMoved then return end
         _dragMoved = true
         target = pointerPosition() - grabOffset
-        -- FIX DRAG: posicion directa sin Lerp, el Lerp dejaba estela blanca al mover
-        self.Root.Position = UDim2.fromOffset(target.X, target.Y)
+        -- DRAG AIRFLOW ORIGINAL restaurado: Lerp suave de Airflow (el fix directo anterior quitado)
+        local current = centre()
+        local alpha = 1 - math.exp(-deltaTime * 45)
+        local step = current:Lerp(target, alpha)
+        self.Root.Position = UDim2.fromOffset(step.X, step.Y)
     end)
 end
 
@@ -6385,7 +6388,7 @@ function BewitchedSyncEspStuffToggles(on)
     pcall(function()
         local tab = getgenv().BewitchedEspTabRef
         if not tab or not tab.List then return end
-        local names = {"GRIMOIRE", "TOTEM", "ANCESTOR", "BONES", "OAK TREE", "RED OAK", "SIGIL", "DAGGER"}
+        local names = {"GRIMOIRE", "TOTEM", "ANCESTOR", "BONES", "OAK TREE", "RED OAK", "SIGIL", "DAGGER", "OLD WITCH HOUSE"}
         local accent = getgenv().BewitchedAirflowLibrary and getgenv().BewitchedAirflowLibrary.Theme and getgenv().BewitchedAirflowLibrary.Theme.Accent or Color3.fromRGB(46, 213, 115)
         for _, row in ipairs(tab.List:GetDescendants()) do
             if row:IsA("TextLabel") then
@@ -6949,6 +6952,13 @@ function BewitchedBuildBgGalleryInAirflow()
             table.insert(list2, nuevo)
             BewitchedOpenInlineEditor(frame, list2, nuevo, false, function() BewitchedBuildBgGalleryInAirflow() end)
         end)
+        -- FIX NEW THEME: boton en la galeria, abajo de AGREGAR BG, para volver a abrir el editor despues de darle a Add/Cancel (ya no hay que bajar hasta el boton de abajo)
+        local newThemeBtn = Instance.new("TextButton")
+        newThemeBtn.Size = UDim2.new(0, 150, 0, 24) newThemeBtn.Position = UDim2.new(0, 146, 0, 180)
+        newThemeBtn.BackgroundColor3 = Color3.fromRGB(155,100,245) newThemeBtn.Text = "NEW THEME" newThemeBtn.Font = Enum.Font.GothamBold newThemeBtn.TextSize = 12 newThemeBtn.TextColor3 = Color3.fromRGB(255,255,255) newThemeBtn.Parent = frame
+        local ntC = Instance.new("UICorner") ntC.CornerRadius = UDim.new(0, 6) ntC.Parent = newThemeBtn
+        pcall(function() BewitchedPressAnim(newThemeBtn) end)
+        newThemeBtn.MouseButton1Click:Connect(function() BewitchedBuildNewThemeEditor() end)
         -- V10: BOTON BG ON/OFF en la galeria: si esta apagado, la foto no se ve Y el slider de opacidad se esconde.
         -- Antes el slider siempre estaba ahi aunque la foto no se viera, y no habia forma de apagar la foto sin borrarla.
         local bgToggleBtn = Instance.new("TextButton")
@@ -6999,6 +7009,8 @@ function BewitchedBuildWheelGalleryInAirflow()
         local old = list:FindFirstChild("BewitchedWheelGalleryInAirflow")
         if old then old:Destroy() end
         local list2 = getgenv().BewitchedWheelListRef or {}
+        -- FIX WHEEL GUARDADO: si la lista en memoria viene vacia (primer ejecutar), recargar del archivo guardado en vez de dibujar la galeria vacia
+        if #list2 == 0 then local _l = loadWheelList() if _l and #_l > 0 then list2 = _l getgenv().BewitchedWheelListRef = list2 end end
         local frame = Instance.new("Frame")
         frame.Name = "BewitchedWheelGalleryInAirflow"
         frame.Size = UDim2.new(1, -8, 0, 320)
@@ -7483,9 +7495,9 @@ function BewitchedBuildNewThemeEditor()
         end
         paintDecor()
         -- Cancel / Add
-        local cancelBtn = Instance.new("TextButton") cancelBtn.Size = UDim2.new(0.27,0,0,28) cancelBtn.Position = UDim2.new(0,8,0,300) cancelBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) cancelBtn.Text = "Cancel" cancelBtn.Font = Enum.Font.GothamBold cancelBtn.TextSize = 12 cancelBtn.TextColor3 = Color3.fromRGB(255,255,255) cancelBtn.Parent = frame
+        local cancelBtn = Instance.new("TextButton") cancelBtn.Size = UDim2.new(0.27,0,0,28) cancelBtn.Position = UDim2.new(0,8,0,300) cancelBtn.BackgroundColor3 = Color3.fromRGB(200,40,60) cancelBtn.Text = "Cancel" cancelBtn.Font = Enum.Font.GothamBold cancelBtn.TextSize = 12 cancelBtn.TextColor3 = Color3.fromRGB(255,255,255) cancelBtn.AutoButtonColor = false cancelBtn.BorderSizePixel = 0 cancelBtn.Parent = frame
         local cbc = Instance.new("UICorner") cbc.CornerRadius = UDim.new(1, 0) cbc.Parent = cancelBtn
-        local addBtn = Instance.new("TextButton") addBtn.Size = UDim2.new(0.27,0,0,28) addBtn.Position = UDim2.new(0.29,0,0,300) addBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) addBtn.Text = "Add" addBtn.Font = Enum.Font.GothamBold addBtn.TextSize = 12 addBtn.TextColor3 = Color3.fromRGB(20,20,20) addBtn.Parent = frame
+        local addBtn = Instance.new("TextButton") addBtn.Size = UDim2.new(0.27,0,0,28) addBtn.Position = UDim2.new(0.29,0,0,300) addBtn.BackgroundColor3 = Color3.fromRGB(46,213,115) addBtn.Text = "Add" addBtn.Font = Enum.Font.GothamBold addBtn.TextSize = 12 addBtn.TextColor3 = Color3.fromRGB(255,255,255) addBtn.AutoButtonColor = false addBtn.BorderSizePixel = 0 addBtn.Parent = frame
         local abc2 = Instance.new("UICorner") abc2.CornerRadius = UDim.new(1, 0) abc2.Parent = addBtn
         cancelBtn.MouseButton1Click:Connect(function()
             -- Cancel: vuelve al tema actual, no guarda
@@ -7610,9 +7622,9 @@ function BewitchedBuildNewPresetEditor()
         makePresetColorRow(1, 84)
         makePresetColorRow(2, 124)
         makePresetColorRow(3, 164)
-        local cancelBtn = Instance.new("TextButton") cancelBtn.Size = UDim2.new(0.27,0,0,28) cancelBtn.Position = UDim2.new(0,8,0,252) cancelBtn.BackgroundColor3 = Color3.fromRGB(35,35,42) cancelBtn.Text = "Cancel" cancelBtn.Font = Enum.Font.GothamBold cancelBtn.TextSize = 12 cancelBtn.TextColor3 = Color3.fromRGB(255,255,255) cancelBtn.Parent = frame
+        local cancelBtn = Instance.new("TextButton") cancelBtn.Size = UDim2.new(0.27,0,0,28) cancelBtn.Position = UDim2.new(0,8,0,252) cancelBtn.BackgroundColor3 = Color3.fromRGB(200,40,60) cancelBtn.Text = "Cancel" cancelBtn.Font = Enum.Font.GothamBold cancelBtn.TextSize = 12 cancelBtn.TextColor3 = Color3.fromRGB(255,255,255) cancelBtn.AutoButtonColor = false cancelBtn.BorderSizePixel = 0 cancelBtn.Parent = frame
         local cbc = Instance.new("UICorner") cbc.CornerRadius = UDim.new(1, 0) cbc.Parent = cancelBtn
-        local addBtn = Instance.new("TextButton") addBtn.Size = UDim2.new(0.27,0,0,28) addBtn.Position = UDim2.new(0.29,0,0,252) addBtn.BackgroundColor3 = Color3.fromRGB(240,240,240) addBtn.Text = "Add" addBtn.Font = Enum.Font.GothamBold addBtn.TextSize = 12 addBtn.TextColor3 = Color3.fromRGB(20,20,20) addBtn.Parent = frame
+        local addBtn = Instance.new("TextButton") addBtn.Size = UDim2.new(0.27,0,0,28) addBtn.Position = UDim2.new(0.29,0,0,252) addBtn.BackgroundColor3 = Color3.fromRGB(46,213,115) addBtn.Text = "Add" addBtn.Font = Enum.Font.GothamBold addBtn.TextSize = 12 addBtn.TextColor3 = Color3.fromRGB(255,255,255) addBtn.AutoButtonColor = false addBtn.BorderSizePixel = 0 addBtn.Parent = frame
         local abc2 = Instance.new("UICorner") abc2.CornerRadius = UDim.new(1, 0) abc2.Parent = addBtn
         pcall(function() BewitchedPressAnim(cancelBtn) end)
         pcall(function() BewitchedPressAnim(addBtn) end)
@@ -7784,10 +7796,12 @@ local WHEEL_CURRENT_FILE = "bewitched_wheel_current.txt"
 local function loadWheelList()
     local list = {}
     pcall(function() if isfile and isfile(WHEEL_SAVE_FILE) then local d = game:GetService("HttpService"):JSONDecode(readfile(WHEEL_SAVE_FILE)) if type(d) == "table" and #d > 0 then list = d end end end)
+    -- FIX WHEEL GUARDADO: si no hay archivo viejo, cargar del archivo por usuario (bewitched_wheel_list_<tu id>.json), que es donde el otro sistema guarda. Antes la galeria arrancaba vacia y habia que agregar las fotos de nuevo en cada ejecucion.
+    if #list == 0 then pcall(function() local f = "bewitched_wheel_list_" .. tostring(game:GetService("Players").LocalPlayer.UserId) .. ".json" if isfile and isfile(f) then local d = game:GetService("HttpService"):JSONDecode(readfile(f)) if type(d) == "table" and #d > 0 then list = d end end end) end
     if #list == 0 then list = {{name = "Default Wheel", url = BEWITCHED_PHOTO_URL}} end
     return list
 end
-local function saveWheelList(list) pcall(function() if writefile then writefile(WHEEL_SAVE_FILE, game:GetService("HttpService"):JSONEncode(list)) end end) end
+local function saveWheelList(list) pcall(function() if writefile then writefile(WHEEL_SAVE_FILE, game:GetService("HttpService"):JSONEncode(list)) end end) pcall(function() if writefile then local f = "bewitched_wheel_list_" .. tostring(game:GetService("Players").LocalPlayer.UserId) .. ".json" writefile(f, game:GetService("HttpService"):JSONEncode(list)) end end) end
 local function wheelNames(list) local n = {} for _, b in ipairs(list) do table.insert(n, b.name) end return n end
 local function findWheelItem(list, name) for _, b in ipairs(list) do if b.name == name then return b end end return list[1] end
 local function findWheelGui()
@@ -9693,6 +9707,19 @@ getgenv().BewitchedV68RenderConn = RunService.RenderStepped:Connect(function(dt)
         if workspace:FindFirstChild("NPCs") then table.insert(charsFolders, workspace:FindFirstChild("NPCs")) end
         local seen = {}
         local filterType = getgenv().BewitchedV68NPCFilter or "ALL"
+        -- FIX NPC ESP 2: los NPCs de Bewitched no siempre estan en Game.Characters / Game.NPCs, pueden estar en Game.Map.NPCs o en otra carpeta. Ahora tambien se buscan por descendientes de workspace cuyo padre se llame NPCs / NPC / Villagers / Mobs.
+        for _, model in ipairs(workspace:GetDescendants()) do
+            if model:IsA("Model") then
+                local pn = model.Parent and model.Parent.Name or ""
+                if pn == "NPCs" or pn == "NPC" or pn == "Villagers" or pn == "Mobs" then
+                    local already = false
+                    for _, f in ipairs(charsFolders) do if f == model.Parent then already = true break end end
+                    if not already then table.insert(charsFolders, model.Parent) end
+                end
+            end
+        end
+        -- FIX NPC ESP 2b: sin duplicados de carpeta (un NPC en 2 carpetas se veia doble)
+        do local _seenF, _uniqF = {}, {} for _, f in ipairs(charsFolders) do if f and not _seenF[f] then _seenF[f] = true table.insert(_uniqF, f) end end charsFolders = _uniqF end
         for _, charsFolder in ipairs(charsFolders) do
             for _, model in ipairs(charsFolder:GetChildren()) do
                 if Players:GetPlayerFromCharacter(model) == nil and not Players:FindFirstChild(model.Name) then
@@ -10593,7 +10620,7 @@ end } } } })
     local espStuffAllToggle
     espStuffAllToggle = ESP:CreateToggle({ Name = "ESP STUFF ALL", Desc = "Activa TODOS los de ESP Stuff y se ven como activados", Default = getgenv().ESPStuffAll or false, Callback = function(v) getgenv().ESPStuffAll = v if getgenv().AIOConfig and getgenv().AIOConfig.esp then for k,_ in pairs(getgenv().AIOConfig.esp) do getgenv().AIOConfig.esp[k] = v end end getgenv().ESPStuffGrimoire = v
         -- V9: los botones individuales TAMBIEN se activan visualmente (antes solo cambiaba el global, los toggles se quedaban apagados)
-        pcall(function() BewitchedSyncEspStuffToggles(v) end) getgenv().BewitchedV68StuffAll=v getgenv().BewitchedV68Vial=v getgenv().BewitchedV68Freezer=v getgenv().BewitchedV68RedOak=v getgenv().BewitchedV68NPCs=v
+        pcall(function() BewitchedSyncEspStuffToggles(v) end) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.OldWitchHouse = v end getgenv().BewitchedV68StuffAll=v getgenv().BewitchedV68Vial=v getgenv().BewitchedV68Freezer=v getgenv().BewitchedV68RedOak=v getgenv().BewitchedV68NPCs=v
     end })
     ESP:CreateToggle({ Name = "GRIMOIRE", Desc = "Se ve desde muy lejos, sigue en mano / backpack", Default = getgenv().ESPStuffGrimoire or false, Callback = function(v) getgenv().ESPStuffGrimoire = v if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
     ESP:CreateToggle({ Name = "TOTEM", Desc = "TOTEM", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.Totem or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Totem = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
@@ -10606,10 +10633,12 @@ end } } } })
     ESP:CreateToggle({ Name = "RED OAK", Desc = "ESP para la estaca roja", Default = getgenv().BewitchedV68RedOak or false, Callback = function(v) getgenv().BewitchedV68RedOak = v if not v then getgenv().ESPStuffAll = false end end })
     ESP:CreateToggle({ Name = "SIGIL", Desc = "SIGIL", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.Sigil or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Sigil = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
     ESP:CreateToggle({ Name = "DAGGER", Desc = "DAGGER", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.Dagger or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.Dagger = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
+    -- FIX ESP STUFF: faltaba el boton de OLD WITCH HOUSE. Se prendia con ESP STUFF ALL pero no habia forma de prenderlo/apagarlo solo. Ahora si tiene su boton.
+    ESP:CreateToggle({ Name = "OLD WITCH HOUSE", Desc = "ESP de la casa de la bruja (Old Witch House)", Default = getgenv().AIOConfig and getgenv().AIOConfig.esp and getgenv().AIOConfig.esp.OldWitchHouse or false, Callback = function(v) if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.OldWitchHouse = v end if not v then getgenv().ESPStuffAll = false if getgenv().AIOConfig and getgenv().AIOConfig.esp then getgenv().AIOConfig.esp.All = false end pcall(function() if espStuffAllToggle then espStuffAllToggle:Set(false, true) end end) end end })
     ESP:CreateSection("ESP - NPCs")
     ESP:CreateToggle({ Name = "ESP NPCs", Desc = "ESP para los NPCs", Default = getgenv().BewitchedV68NPCs or false, Callback = function(v) getgenv().BewitchedV68NPCs = v end })
     ESP:CreateToggle({ Name = "NPC NOMBRES", Desc = "Muestra nombres de NPCs", Default = getgenv().BewitchedV68NPCNames or false, Callback = function(v) getgenv().BewitchedV68NPCNames = v end })
-    ESP:CreateDropdown({ Name = "FILTRO NPCs", Desc = "ALL / Mortal / Werewolf / Witch / Vampire - selector estilo Airflow", Options = { "ALL", "Mortal", "Werewolf", "Witch", "Vampire" }, Default = getgenv().BewitchedV68NPCFilter or "ALL", Callback = function(v) getgenv().BewitchedV68NPCFilter = v end })
+    ESP:CreateDropdown({ Name = "FILTRO NPCs", Desc = "ALL / Mortal / Werewolf / Witch / Vampire", Options = { "ALL", "Mortal", "Werewolf", "Witch", "Vampire" }, Default = getgenv().BewitchedV68NPCFilter or "ALL", Callback = function(v) getgenv().BewitchedV68NPCFilter = v end })
     ESP:CreateLabel({ Text = "NPCs: ...", Update = function() return "NPC FILTRO: " .. (getgenv().BewitchedV68NPCFilter or "ALL") .. " | NPCs: " .. (getgenv().BewitchedV68NPCs and "ON" or "OFF") end, UpdateRate = 0.5 })
     local CC = Window:CreateTab({ Name = "CUSTOM COLOR", Desc = "Incendia - Presets", Icon = "palette" })
     getgenv().BewitchedCcTabRef = CC
@@ -11052,6 +11081,28 @@ local _LangES2EN = {
     ["Cierra TODO: GUI, ESP, spammer, crosshair y loops"] = "Closes EVERYTHING: GUI, ESP, spammer, crosshair and loops",
     ["Abre de nuevo el editor de New Theme (si lo cerraste con Add/Cancel, aqui vuelve a aparecer)"] = "Opens the New Theme editor again (if you closed it with Add/Cancel, it comes back here)",
     ["Aplica el tema "] = "Applies the theme ",
+    -- FIX IDIOMA: textos que no se traducian al pasar a English
+    ["Velocidad"] = "Speed",
+    ["Velocidad:"] = "Speed:",
+    ["VELOCIDAD AUTO SPAM"] = "AUTO SPAM SPEED",
+    ["AUTO SPAM - 0 = MAS RAPIDO, 100 = MAS LENTO"] = "AUTO SPAM - 0 = FASTEST, 100 = SLOWEST",
+    ["AUTO SPAM: 0 = turbo mas rapido (cada frame), 100 = lento (1 seg entre spam). Solo funciona cuando la barra dice SPAM."] = "AUTO SPAM: 0 = turbo fastest (every frame), 100 = slow (1 sec between spam). Only works when the bar says SPAM.",
+    ["0 = turbo mas rapido, 100 = lento"] = "0 = turbo fastest, 100 = slow",
+    ["Velocidad del spam (0-100)"] = "Spam speed (0-100)",
+    ["Velocidad del Auto Steal"] = "Auto Steal speed",
+    ["Velocidad del Auto Spawn"] = "Auto Spawn speed",
+    ["Auto Steal Spam"] = "Auto Steal Spam",
+    ["Auto Spawn Spam"] = "Auto Spawn Spam",
+    ["auto spam by billierxz"] = "auto spam by billierxz",
+    ["Auto Spam: OFF"] = "Auto Spam: OFF",
+    ["Auto Spam: ON"] = "Auto Spam: ON",
+    ["OPACIDAD BG"] = "BG OPACITY",
+    ["BG - GALERIA (toca una foto para usarla, se ve aqui mismo en Airflow)"] = "BG - GALLERY (tap a photo to use it, it shows right here in Airflow)",
+    ["WHEEL - GALERIA (selecciona una foto y dale a APLICAR)"] = "WHEEL - GALLERY (select a photo and press APPLY)",
+    ["AGREGAR BG"] = "ADD BG",
+    ["NEW THEME"] = "NEW THEME",
+    ["BG: ACTIVADO"] = "BG: ON",
+    ["BG: APAGADO"] = "BG: OFF",
 }
 local _LangEN2ES = {}
 for _k, _v in pairs(_LangES2EN) do _LangEN2ES[_v] = _k end
@@ -11059,8 +11110,15 @@ function BewitchedApplyLanguage(lang)
     local win = getgenv().BewitchedWindowRef
     if not win or not win.Gui then return end
     local dict = (lang == "EN") and _LangES2EN or _LangEN2ES
+    local function tr(t)
+        if dict[t] then return dict[t] end
+        -- FIX IDIOMA: "▼  Selecciona personaje..." no matcheaba exacto por el ▼. Se quita el prefijo, se traduce, y se vuelve a poner.
+        local pre, rest = t:match("^(▼%s*)(.+)$")
+        if pre and dict[rest] then return pre .. dict[rest] end
+        return t
+    end
     for _, d in ipairs(win.Gui:GetDescendants()) do
-        if (d:IsA("TextLabel") or d:IsA("TextButton")) and dict[d.Text] then d.Text = dict[d.Text] end
+        if (d:IsA("TextLabel") or d:IsA("TextButton")) then d.Text = tr(d.Text) end
     end
     for _, tab in ipairs(win.Tabs or {}) do
         if tab._label and dict[tab._label.Text] then tab._label.Text = dict[tab._label.Text] end
@@ -13403,6 +13461,8 @@ for _,lg in ipairs({"es","en"}) do
         playClick()
         getgenv().AIOConfig.lang = lg
         getgenv().BewitchedLang = lg -- FIX IDIOMA: sincroniza idioma global
+        getgenv().BewitchedLang = (lg == "en") and "EN" or "ES"
+        pcall(function() BewitchedApplyLanguage(getgenv().BewitchedLang) end) -- FIX IDIOMA: traduce toda la GUI de Airflow (Velocidad, Auto Spam, etc.), no solo la variable
         pcall(function() if getgenv().BewitchedSpawnSteal_RefreshLang then getgenv().BewitchedSpawnSteal_RefreshLang() end end) -- FIX IDIOMA: refresca textos Spawn/Steal que antes no cambiaban
         for _,c in pairs(OtherList:GetChildren()) do
             if c:IsA("TextButton") and (c.Text=="ESPAÑOL" or c.Text=="ENGLISH") then
@@ -14004,6 +14064,8 @@ local function isInOnlyList(plr)
     return false
 end
 local function isPlayerTargeted(plr)
+    -- FIX ESP ONLY FRIENDS: antes el render volvia a prender el ESP de todos cada frame y el hilo que los apagaba perdia la carrera. Ahora el filtro vive aqui y el render ya no muestra a no-amigos.
+    if getgenv().ESPOnlyFriends then return isFriendPlr(plr) end
     if getgenv().ESPOnlyMode then return isInOnlyList(plr) end
     if getgenv().ESPEnabled then return true end
     return false
